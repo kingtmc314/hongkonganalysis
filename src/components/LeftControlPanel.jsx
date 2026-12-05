@@ -26,7 +26,7 @@ const LAYER_CATEGORIES = [
     label_en: 'Transport (Rail · Tram · Ferry · Park)',
     items: [
       { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
-      { key: 'light_rail', zh: '輕鐵實時到站 (24 主要站)', en: 'Light Rail Live ETA (24)', dot: '#d97706', live: true },
+      { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
       { key: 'tram', zh: '香港電車路線 + 115 站', en: 'HK Tramways (6 Lines / 115)', dot: '#047857' },
       { key: 'ferry', zh: '渡輪航線 + 77 碼頭', en: 'Ferry Routes & 77 Piers', dot: '#0284c7' },
       { key: 'carparks', zh: '實時停車場空位 (576+)', en: 'Live Carparks (576+)', dot: '#0ea5e9', live: true },

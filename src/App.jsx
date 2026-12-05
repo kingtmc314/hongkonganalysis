@@ -26,7 +26,7 @@ export default function App() {
   const [overlays, setOverlays] = useState({
     mtr: true,
     weather: true,
-    light_rail: false,
+    light_rail: true,
     tram: false,
     ferry: false,
     carparks: false,

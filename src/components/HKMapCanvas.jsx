@@ -99,6 +99,7 @@ export default function HKMapCanvas({
   const hospLayerRef = useRef(null);
   const carparkLayerRef = useRef(null);
   const mtrLayerRef = useRef(null);
+  const lightRailLayerRef = useRef(null);
   const tramFerryLayerRef = useRef(null);
   const poiLayerRef = useRef(null);
   const bankLayerRef = useRef(null);
@@ -108,6 +109,7 @@ export default function HKMapCanvas({
 
   const [geoJson, setGeoJson] = useState(null);
   const [mtrGeoJson, setMtrGeoJson] = useState(null);
+  const [lightRailData, setLightRailData] = useState(null);
   const [tramFerryData, setTramFerryData] = useState(null);
   const [civicPois, setCivicPois] = useState(null);
   const [bankPois, setBankPois] = useState(null);
@@ -152,6 +154,15 @@ export default function HKMapCanvas({
       .catch((err) => console.error('Failed to load MTR GeoJSON:', err));
   }, []);
 
+  useEffect(() => {
+    if (overlays.light_rail && !lightRailData) {
+      fetch('./data/hk-light-rail.json')
+        .then((r) => r.json())
+        .then((d) => setLightRailData(d))
+        .catch(() => {});
+    }
+  }, [overlays.light_rail, lightRailData]);
+
   // Lazy-load Tram/Ferry, Civic POIs, and HKMA Banks only when user toggles them ON
   useEffect(() => {
     if ((overlays.tram || overlays.ferry) && !tramFerryData) {
@@ -164,7 +175,6 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     const needsCivic =
-      overlays.light_rail ||
       overlays.green_stations ||
       overlays.recycling ||
       overlays.nature ||
@@ -863,60 +873,135 @@ export default function HKMapCanvas({
       });
     });
 
-    // Live Light Rail Stations (Click fetches real-time LRT Next Train API!)
-    if (overlays.light_rail) {
-      (civicPois.light_rail || []).forEach((st) => {
-        const m = L.circleMarker([st.lat, st.lng], {
-          pane: 'mtrStationPane',
-          radius: 6.5,
-          fillColor: '#d97706',
-          color: '#ffffff',
-          weight: 2,
-          fillOpacity: 1,
-        });
-        m.bindPopup(
-          `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong><br/>` +
-            `<span style="color:#64748b;font-size:11.5px">${isZh ? '載入實時輕鐵班次中…' : 'Loading live Light Rail ETA…'}</span>`
-        );
-        m.on('click', async () => {
-          try {
-            const res = await fetch(
-              `https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule?station_id=${st.id}`
-            );
-            const data = await res.json();
-            const plats = data.platform_list || [];
-            const lines = [];
-            plats.forEach((p) => {
-              (p.route_list || []).slice(0, 2).forEach((r) => {
-                if (r.route_no) {
-                  lines.push(
-                    `<div><strong>${r.route_no}</strong> → ${isZh ? r.dest_ch : r.dest_en} · <strong style="color:#0d9468">${isZh ? r.time_ch : r.time_en}</strong> (P${p.platform_id})</div>`
-                  );
-                }
-              });
-            });
-            m.setPopupContent(
-              `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong>` +
-                `<div style="margin-top:5px;font-size:12px;line-height:1.5">${
-                  lines.length ? lines.slice(0, 6).join('') : isZh ? '暫無實時班次' : 'No live trains'
-                }</div>` +
-                `<div style="color:#64748b;font-size:10.5px;margin-top:4px">MTR Light Rail Live API</div>`
-            );
-          } catch {
-            m.setPopupContent(
-              `<strong>🚊 ${isZh ? st.name_zh : st.name_en}</strong><br/><span>${
-                isZh ? '未能載入輕鐵實時班次' : 'Failed to fetch Light Rail ETA'
-              }</span>`
-            );
-          }
-        });
-        m.addTo(group);
-      });
-    }
-
     group.addTo(map);
     poiLayerRef.current = group;
   }, [overlays, civicPois, isZh]);
+
+  // Render COMPLETE HK Light Rail Network (Exact Curved Tracks + All 68 Live-ETA Stations)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (lightRailLayerRef.current) {
+      map.removeLayer(lightRailLayerRef.current);
+      lightRailLayerRef.current = null;
+    }
+    if (!overlays.light_rail || !lightRailData) return;
+
+    const group = L.layerGroup();
+
+    // Crisp white halo + official Light Rail Amber tracks aligned to LandsD map
+    if (lightRailData.tracks) {
+      L.geoJSON(lightRailData.tracks, {
+        pane: 'mtrTrackPane',
+        style: () => ({
+          color: '#ffffff',
+          weight: 4.8,
+          opacity: 0.78,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }),
+        interactive: false,
+      }).addTo(group);
+
+      L.geoJSON(lightRailData.tracks, {
+        pane: 'mtrTrackPane',
+        style: () => ({
+          color: '#d97706',
+          weight: 2.6,
+          opacity: 0.94,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }),
+        onEachFeature: (feature, layer) => {
+          layer.bindTooltip(
+            isZh ? feature.properties.name_zh : feature.properties.name_en,
+            { sticky: true }
+          );
+        },
+      }).addTo(group);
+    }
+
+    // All 68 Light Rail Stations with touch-friendly 28x28px hit targets + Live ETA API
+    const isTouchDevice =
+      typeof window !== 'undefined' &&
+      ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
+    (lightRailData.stations || []).forEach((st) => {
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="hk-mtr-hit"><span class="hk-mtr-dot" style="border-color:#d97706;width:10px;height:10px;"></span></div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+
+      const m = L.marker([st.lat, st.lng], {
+        icon,
+        pane: 'mtrStationPane',
+      });
+
+      const routeBadges = (st.routes || [])
+        .map(
+          (r) =>
+            `<span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:4px;padding:0 4px;font-size:10px;font-weight:700;margin-right:3px">${r}</span>`
+        )
+        .join('');
+
+      if (!isTouchDevice) {
+        m.bindTooltip(
+          `🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} LRT`} (${(st.routes || []).join('/')})`,
+          { direction: 'top', offset: [0, -8] }
+        );
+      }
+
+      m.bindPopup(
+        `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong>` +
+          `<div style="margin:4px 0">${routeBadges}</div>` +
+          `<span style="color:#64748b;font-size:11.5px">${isZh ? '載入實時輕鐵班次中…' : 'Loading live Light Rail ETA…'}</span>`
+      );
+
+      m.on('click', async (e) => {
+        L.DomEvent.stopPropagation(e);
+        m.openPopup();
+        try {
+          const res = await fetch(
+            `https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule?station_id=${st.id}`
+          );
+          const data = await res.json();
+          const plats = data.platform_list || [];
+          const lines = [];
+          plats.forEach((p) => {
+            (p.route_list || []).slice(0, 2).forEach((r) => {
+              if (r.route_no) {
+                const cars = r.train_length ? ` (${r.train_length}${isZh ? '卡' : 'c'})` : '';
+                lines.push(
+                  `<div><strong>${r.route_no}</strong> → ${isZh ? r.dest_ch : r.dest_en} · <strong style="color:#0d9468">${isZh ? r.time_ch : r.time_en}</strong> <span style="color:#64748b">P${p.platform_id}${cars}</span></div>`
+                );
+              }
+            });
+          });
+          m.setPopupContent(
+            `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong>` +
+              `<div style="margin:4px 0">${routeBadges}</div>` +
+              `<div style="margin-top:4px;font-size:12px;line-height:1.55">${
+                lines.length ? lines.slice(0, 8).join('') : isZh ? '暫無實時班次' : 'No live trains'
+              }</div>` +
+              `<div style="color:#64748b;font-size:10px;margin-top:4px">MTR Light Rail Live API (#${st.id})</div>`
+          );
+        } catch {
+          m.setPopupContent(
+            `<strong>🚊 ${isZh ? st.name_zh : st.name_en}</strong>` +
+              `<div style="margin:4px 0">${routeBadges}</div>` +
+              `<span>${isZh ? '未能載入輕鐵實時班次' : 'Failed to fetch Light Rail ETA'}</span>`
+          );
+        }
+      });
+
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    lightRailLayerRef.current = group;
+  }, [overlays.light_rail, lightRailData, isZh]);
 
   // Render 1,051 Official HKMA Bank Branches at 60fps via Canvas Renderer
   useEffect(() => {
