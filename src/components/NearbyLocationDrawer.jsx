@@ -84,7 +84,7 @@ export default function NearbyLocationDrawer({
       fetch('./data/hk-banks.json').then((r) => r.json()),
       fetch('./data/hk-light-rail.json').then((r) => r.json()),
       fetch('./data/hk-tram-ferry.json').then((r) => r.json()),
-      fetch('./data/hk-bus-stops.json?v=3').then((r) => r.json()),
+      fetch('./data/hk-bus-stops.json?v=4').then((r) => r.json()),
       fetch('./data/hk-traffic-cctv.json').then((r) => r.json()),
       fetch('./data/hk-extra-pois.json').then((r) => r.json()),
     ]).then(([civic, banks, lightRail, tramFerry, busStops, cctv, extraPois]) => {
@@ -562,8 +562,8 @@ export default function NearbyLocationDrawer({
                 </div>
 
                 {renderPoiGroup(
-                  '最近巴士站 (九巴/城巴/嶼巴 · 點擊查實時到站)',
-                  'Nearest Bus Stops (KMB/CTB/NLB Live ETA)',
+                  '最近巴士站 (九巴/城巴/嶼巴/港鐵巴士 · 實時到站)',
+                  'Nearest Bus Stops (KMB/CTB/NLB/MTR Bus Live ETA)',
                   '🚌',
                   '#dc2626',
                   'bus_stops',
@@ -571,7 +571,15 @@ export default function NearbyLocationDrawer({
                   (it) => {
                     const ops = it.ops?.length ? it.ops : [it.op || 'kmb'];
                     const opLabel = ops
-                      .map((o) => (o === 'ctb' ? (isZh ? '城巴' : 'CTB') : o === 'nlb' ? (isZh ? '嶼巴' : 'NLB') : (isZh ? '九巴' : 'KMB')))
+                      .map((o) =>
+                        o === 'ctb'
+                          ? isZh ? '城巴' : 'CTB'
+                          : o === 'nlb'
+                          ? isZh ? '嶼巴' : 'NLB'
+                          : o === 'mtrb'
+                          ? isZh ? '港鐵巴士' : 'MTR Bus'
+                          : isZh ? '九巴' : 'KMB'
+                      )
                       .join('+');
                     const sharedTag = ops.length > 1 ? (isZh ? ' 共用站' : ' Shared') : '';
                     return `${opLabel}${sharedTag} · 💰 ${getBusStopFareSummary(it, lang)}`;

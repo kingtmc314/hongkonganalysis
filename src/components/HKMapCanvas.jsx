@@ -243,7 +243,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if (overlays.bus_stops && !busStops) {
-      fetch('./data/hk-bus-stops.json?v=3')
+      fetch('./data/hk-bus-stops.json?v=4')
         .then((r) => r.json())
         .then((d) => setBusStops(d))
         .catch(() => {});
@@ -1663,15 +1663,30 @@ export default function HKMapCanvas({
     };
 
     const opNameOf = (o) =>
-      o === 'ctb' ? (isZh ? '城巴' : 'CTB') : o === 'nlb' ? (isZh ? '嶼巴' : 'NLB') : (isZh ? '九巴' : 'KMB');
-    const opBadgeBg = (o) => (o === 'ctb' ? '#d97706' : o === 'nlb' ? '#0284c7' : '#dc2626');
+      o === 'ctb'
+        ? isZh ? '城巴' : 'CTB'
+        : o === 'nlb'
+        ? isZh ? '嶼巴' : 'NLB'
+        : o === 'mtrb'
+        ? isZh ? '港鐵巴士' : 'MTR Bus'
+        : isZh ? '九巴' : 'KMB';
+    const opBadgeBg = (o) =>
+      o === 'ctb' ? '#d97706' : o === 'nlb' ? '#0284c7' : o === 'mtrb' ? '#00888a' : '#dc2626';
 
     busStops.forEach((st) => {
       const op = st.op || 'kmb';
       const ops = st.ops?.length ? st.ops : [op];
       const isShared = op === 'shared' || ops.length > 1;
       const bayCount = st.subStops?.length || 1;
-      const fillColor = isShared ? '#7c3aed' : op === 'ctb' ? '#eab308' : op === 'nlb' ? '#0284c7' : '#dc2626';
+      const fillColor = isShared
+        ? '#7c3aed'
+        : op === 'ctb'
+        ? '#eab308'
+        : op === 'nlb'
+        ? '#0284c7'
+        : op === 'mtrb'
+        ? '#00888a'
+        : '#dc2626';
       const opLabel = isShared
         ? `${ops.map(opNameOf).join('+')} ${isZh ? '共用站' : 'Shared'}`
         : opNameOf(op);
@@ -1700,7 +1715,7 @@ export default function HKMapCanvas({
           const now = Date.now();
           const targets = st.subStops?.length
             ? st.subStops
-            : [{ op, id: st.id, routes: st.routes, rid: st.rid, rno: st.rno }];
+            : [{ op, id: st.id, routes: st.routes, rid: st.rid, rno: st.rno, mtrStops: st.mtrStops }];
 
           const fetches = [];
           targets.forEach((sub) => {
@@ -1726,11 +1741,30 @@ export default function HKMapCanvas({
                   .then((r) => r.json())
                   .then((d) => ({ op: 'nlb', rno: sub.rno || 'NLB', rows: d?.estimatedArrivals || [] }))
               );
+            } else if (sub.op === 'mtrb' && sub.mtrStops?.length) {
+              // Group mtrStops by routeName so we call POST getSchedule once per route
+              const byRoute = {};
+              sub.mtrStops.forEach((ms) => {
+                if (!byRoute[ms.r]) byRoute[ms.r] = [];
+                byRoute[ms.r].push(ms.id);
+              });
+              Object.entries(byRoute)
+                .slice(0, 8)
+                .forEach(([rt, stopIds]) => {
+                  fetches.push(
+                    fetch('https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ language: isZh ? 'zh' : 'en', routeName: rt }),
+                    })
+                      .then((r) => r.json())
+                      .then((d) => ({ op: 'mtrb', route: rt, stopIds, data: d }))
+                  );
+                });
             }
           });
 
           const settled = await Promise.allSettled(fetches);
-          // Group arrivals by (op + route + dest) with up to 3 next buses each!
           const grouped = new Map();
 
           const pushArrival = (opCode, route, dest, mins, clockStr, rmk) => {
@@ -1748,7 +1782,7 @@ export default function HKMapCanvas({
 
           settled.forEach((res) => {
             if (res.status !== 'fulfilled') return;
-            const { op: opCode, rows, rno } = res.value;
+            const { op: opCode, rows, rno, route: mtrRoute, stopIds, data: mtrData } = res.value;
             if (opCode === 'kmb' || opCode === 'ctb') {
               rows.forEach((e) => {
                 if (!e.eta || e.eta_seq > 3) return;
@@ -1763,6 +1797,24 @@ export default function HKMapCanvas({
                 const iso = e.estimatedArrivalTime.replace(' ', 'T') + '+08:00';
                 const mins = Math.round((new Date(iso).getTime() - now) / 60000);
                 pushArrival('nlb', rno, e.routeVariantName || (isZh ? '嶼巴班次' : 'NLB'), mins, fmtClock(iso), e.departed === '1' ? (isZh ? '已開出' : 'Departed') : '');
+              });
+            } else if (opCode === 'mtrb' && mtrData?.busStop?.length) {
+              const idSet = new Set(stopIds || []);
+              mtrData.busStop.forEach((bs) => {
+                if (!idSet.has(bs.busStopId)) return;
+                const dirTag = /-U\d/.test(bs.busStopId)
+                  ? isZh ? '去程方向' : 'Outbound'
+                  : isZh ? '回程方向' : 'Inbound';
+                (bs.bus || []).slice(0, 3).forEach((b) => {
+                  const arrSec = Number(b.arrivalTimeInSecond);
+                  const depSec = Number(b.departureTimeInSecond);
+                  const sec = arrSec > 0 && arrSec < 7200 ? arrSec : depSec > 0 && depSec < 7200 ? depSec : null;
+                  if (sec == null) return;
+                  const mins = Math.round(sec / 60);
+                  const clockStr = fmtClock(new Date(now + sec * 1000).toISOString());
+                  const rmk = b.busRemark || (b.isScheduled === '1' ? (isZh ? '原定班次' : 'Scheduled') : '');
+                  pushArrival('mtrb', mtrRoute, `${isZh ? '港鐵巴士' : 'MTR Bus'} (${dirTag})`, mins, clockStr, rmk);
+                });
               });
             }
           });

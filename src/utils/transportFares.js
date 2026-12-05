@@ -85,6 +85,9 @@ export const KNOWN_BUS_FARES = {
  */
 export function getBusRouteFare(route, operator = 'KMB', lang = 'zh') {
   const r = String(route || '').trim().toUpperCase();
+  if (operator === 'MTRB') {
+    return lang === 'zh' ? 'HK$5.1（轉港鐵免費）' : 'HK$5.1 (Free MTR xfer)';
+  }
   if (!r) return lang === 'zh' ? 'HK$5.0–$15.0' : 'HK$5.0–$15.0';
 
   if (operator === 'NLB') {
@@ -126,7 +129,10 @@ export function getBusStopFareSummary(stop, lang = 'zh') {
   if (routes.length === 1) {
     return getBusRouteFare(routes[0], op, lang);
   }
-  if (op === 'NLB') {
+  if (op === 'mtrb' || op === 'MTRB') {
+    return lang === 'zh' ? 'HK$5.1（八達通轉港鐵/輕鐵免費）' : 'HK$5.1 (Free MTR/LRT transfer)';
+  }
+  if (op === 'NLB' || op === 'nlb') {
     return lang === 'zh' ? 'HK$3.7–$18.7（大嶼山假日另計）' : 'HK$3.7–$18.7 (Holiday higher)';
   }
   if (op === 'CTB') {

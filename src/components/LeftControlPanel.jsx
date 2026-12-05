@@ -47,7 +47,7 @@ const HUB_LAYERS = {
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
-    { key: 'bus_stops', zh: '九巴 / 城巴 / 嶼巴 實時巴士站 (3,085)', en: 'KMB · Citybus · NLB Live Stops (3,085)', dot: '#dc2626', live: true },
+    { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (2,963)', en: 'KMB · CTB · NLB · MTR Bus Live (2,963)', dot: '#dc2626', live: true },
     { key: 'trunk_routes', zh: '1–10號公路幹線 + 實時擠塞路況', en: 'Routes 1–10 + Live Traffic Speed', dot: '#16a34a', live: true },
     { key: 'traffic_cctv', zh: '運輸署實時交通快拍 CCTV (1,013)', en: 'TD Live Traffic CCTV (1,013)', dot: '#0284c7', live: true },
     { key: 'border_ports', zh: '全港出入境口岸 實時輪候與人流 (12)', en: 'Border Control Points Live Flow (12)', dot: '#0f766e', live: true },
