@@ -24,7 +24,7 @@ const HUB_TABS = [
   { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'trunk_routes', 'traffic_cctv', 'airport', 'tram', 'ferry', 'carparks', 'ev_chargers'] },
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
-  { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'clinics', 'aed', 'pharmacies'] },
+  { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
   { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'aqhi', 'green_stations', 'recycling', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
 
@@ -35,25 +35,26 @@ const HUB_LAYERS = {
     { key: 'bus_stops', zh: '九巴 / 城巴 / 嶼巴 實時巴士站 (3,085)', en: 'KMB · Citybus · NLB Live Stops (3,085)', dot: '#dc2626', live: true },
     { key: 'trunk_routes', zh: '1–10號公路幹線 + 實時擠塞路況', en: 'Routes 1–10 + Live Traffic Speed', dot: '#16a34a', live: true },
     { key: 'traffic_cctv', zh: '運輸署實時交通快拍 CCTV (1,013)', en: 'TD Live Traffic CCTV (1,013)', dot: '#0284c7', live: true },
-    { key: 'airport', zh: '香港國際機場設施 (HKG · 13點)', en: 'HK Intl Airport Facilities (13)', dot: '#0369a1' },
+    { key: 'airport', zh: '香港國際機場 (14設施 + 65巴士線)', en: 'HK Intl Airport (14 Hubs + 65 Buses)', dot: '#0369a1' },
     { key: 'carparks', zh: '實時停車場空位 (576+)', en: 'Live Carparks (576+)', dot: '#0ea5e9', live: true },
     { key: 'ev_chargers', zh: '全港電動車充電站 快/中充 (52)', en: 'EV Charging Stations (52)', dot: '#10b981' },
-    { key: 'tram', zh: '香港電車路線 + 115 站', en: 'HK Tramways (6 Lines / 115)', dot: '#047857' },
-    { key: 'ferry', zh: '渡輪航線 + 77 碼頭', en: 'Ferry Routes & 77 Piers', dot: '#0284c7' },
+    { key: 'tram', zh: '香港電車路線 + 115 站 ($3.3)', en: 'HK Tramways (6 Lines / $3.3)', dot: '#047857' },
+    { key: 'ferry', zh: '渡輪航線 + 77 碼頭 (含船費)', en: 'Ferry Routes & 77 Piers (Fares)', dot: '#0284c7' },
   ],
   fitness: [
-    { key: 'running_routes', zh: '已選智能跑步 / 行山路線', en: 'Selected Running / Hiking Trail', dot: '#ea580c' },
+    { key: 'running_routes', zh: '已選智能跑步 / 行山路線 (支援全段)', en: 'Selected Running / Hiking Trail', dot: '#ea580c' },
     { key: 'toilets', zh: '全港公廁 / 跑步洗手間 (1,621)', en: 'Public Toilets & Restrooms (1,621)', dot: '#0d9488' },
     { key: 'supply_stations', zh: '補給站 / 24h 便利店 (938)', en: 'Supply Stations & 24h Stores (938)', dot: '#d97706' },
     { key: 'water_free', zh: '免費飲水機 / 加水站 (353)', en: 'Free Water Stations (353)', dot: '#0284c7' },
     { key: 'water_paid', zh: '付款智能加水站 (16)', en: 'Paid Water Refill (16)', dot: '#4f46e5' },
     { key: 'fitness_247', zh: '24/7 Fitness 官方全港分店 (160)', en: '24/7 Fitness Official HK (160)', dot: '#111827' },
-    { key: 'sports_grounds', zh: '田徑運動場 400m (21)', en: 'Sports Grounds 400m (21)', dot: '#dc2626' },
+    { key: 'sports_grounds', zh: '田徑運動場 400m (含保養日提示)', en: 'Sports Grounds 400m (Maint. Alerts)', dot: '#dc2626' },
     { key: 'sports', zh: '康文署體育館 (200)', en: 'LCSD Sports Centres (200)', dot: '#0891b2' },
     { key: 'sports_lockers', zh: '運動用 Locker / 淋浴站 (71)', en: 'Sports Lockers & Showers (71)', dot: '#7c3aed' },
   ],
   medical: [
     { key: 'hospitals', zh: '公立醫院急症室實時輪候 (18)', en: 'Public Hospital A&E Live (18)', dot: '#b91c1c', live: true },
+    { key: 'private_hospitals', zh: '全港私家醫院 24h門診/急症 (13)', en: 'Private Hospitals 24h A&E/OPD (13)', dot: '#9333ea', live: true },
     { key: 'clinics', zh: '全港診所及普通科門診 (198)', en: 'Clinics & Out-Patient (198)', dot: '#16a34a', live: true },
     { key: 'aed', zh: 'AED 自動心臟除顫器 (210)', en: 'Public AED Defibrillators (210)', dot: '#ef4444' },
     { key: 'pharmacies', zh: '社區及 24 小時藥房 (98)', en: 'Community & 24h Pharmacies (98)', dot: '#059669' },
@@ -91,6 +92,7 @@ export default function LeftControlPanel({
   schoolFilters,
   setSchoolFilters,
   supportData,
+  privateHospitalsData,
   clinicOpenOnly,
   setClinicOpenOnly,
   onSelectEntity,
@@ -566,6 +568,42 @@ export default function LeftControlPanel({
                 />
               </label>
             </div>
+
+            {overlays.private_hospitals && privateHospitalsData?.length > 0 && (
+              <div className="ui-card" style={{ padding: '8px 9px', borderColor: '#d8b4fe', background: '#faf5ff' }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#7e22ce', marginBottom: 6 }}>
+                  🏥 {isZh ? `全港私家醫院名錄 (${privateHospitalsData.length}間)` : `HK Private Hospitals (${privateHospitalsData.length})`}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflowY: 'auto' }}>
+                  {privateHospitalsData.map((h) => (
+                    <button
+                      key={h.id}
+                      onClick={() => onFocusPoi(h.lat, h.lng, 'private_hospitals')}
+                      style={{
+                        textAlign: 'left',
+                        padding: '5px 7px',
+                        borderRadius: 6,
+                        border: '1px solid #e9d5ff',
+                        background: '#ffffff',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: '#1e1b4b' }}>
+                          {isZh ? h.zh : h.en}
+                        </span>
+                        <span style={{ fontSize: 9.5, fontWeight: 700, padding: '1px 5px', borderRadius: 999, background: h.has24h ? '#dcfce7' : '#fef3c7', color: h.has24h ? '#15803d' : '#b45309', flexShrink: 0 }}>
+                          {h.has24h ? '24h' : isZh ? '門診' : 'OPD'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 10, color: '#64748b', marginTop: 1 }}>
+                        📞 {h.phone} · {isZh ? h.feeZh.split('·')[0] : h.feeEn.split('·')[0]}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

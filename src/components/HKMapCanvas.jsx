@@ -5,6 +5,7 @@ import { Car, Compass, Cross, Footprints, LocateFixed, Plane, TrainFront, Trash2
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { formatStatusPopupHtml, getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
+import { getBusRouteFare, getFerryFare, LIGHT_RAIL_FARE, TRAM_FARE } from '../utils/transportFares';
 import {
   METRIC_BY_KEY,
   getAqhiBadgeStyle,
@@ -83,12 +84,14 @@ export default function HKMapCanvas({
   schoolsData,
   hikingData,
   airportData,
+  privateHospitalsData,
   schoolFilters,
   clinicOpenOnly,
   selectedEntity,
   selectedMtrStation,
   selectedRunRouteId,
   selectedHikeId,
+  selectedHikeObj,
   userLocation,
   locLoading,
   showNearbyDrawer,
@@ -112,6 +115,7 @@ export default function HKMapCanvas({
   const weatherLayerRef = useRef(null);
   const aqhiLayerRef = useRef(null);
   const hospLayerRef = useRef(null);
+  const privateHospitalsLayerRef = useRef(null);
   const carparkLayerRef = useRef(null);
   const mtrLayerRef = useRef(null);
   const lightRailLayerRef = useRef(null);
@@ -176,7 +180,7 @@ export default function HKMapCanvas({
       .then((data) => setGeoJson(data))
       .catch((err) => console.error('Failed to load HK GeoJSON:', err));
 
-    fetch('./data/hk-mtr-routes.geojson?v=2')
+    fetch('./data/hk-mtr-routes.geojson?v=5')
       .then((r) => r.json())
       .then((data) => setMtrGeoJson(data))
       .catch((err) => console.error('Failed to load MTR GeoJSON:', err));
@@ -799,6 +803,41 @@ export default function HKMapCanvas({
     hospLayerRef.current = group;
   }, [overlays.hospitals, liveData, isZh]);
 
+  // Render All 13 HK Private Hospitals (私家醫院)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (privateHospitalsLayerRef.current) {
+      map.removeLayer(privateHospitalsLayerRef.current);
+      privateHospitalsLayerRef.current = null;
+    }
+    if (!overlays.private_hospitals || !privateHospitalsData?.length) return;
+
+    const group = L.layerGroup();
+    privateHospitalsData.forEach((h) => {
+      const st = getFacilityOpenStatus('private_hospitals', h, isZh ? 'zh' : 'en');
+      const icon = L.divIcon({
+        className: 'hospital-badge',
+        html: `<div style="background:#7e22ce;color:#ffffff;border:2px solid #ffffff;border-radius:7px;padding:2px 6px;font-size:10.5px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(126,34,206,0.35)">🏥 ${isZh ? h.zh.slice(0, 6) : h.en.split(' ')[0]}</div>`,
+        iconSize: [0, 0],
+        iconAnchor: [32, 12],
+      });
+      const m = L.marker([h.lat, h.lng], { icon, pane: 'mtrStationPane' });
+      m.bindPopup(
+        `<div style="min-width:210px">` +
+          `<div style="font-weight:800;font-size:13px;color:#581c87">🏥 ${isZh ? h.zh : h.en}</div>` +
+          `<div style="font-size:11px;color:#7e22ce;font-weight:600;margin-top:2px">${isZh ? h.aeLabelZh : h.aeLabelEn}</div>` +
+          `${formatStatusPopupHtml(st)}` +
+          `<div style="margin-top:5px;padding:4px 7px;border-radius:6px;background:#faf5ff;border:1px solid #e9d5ff;font-size:11px;color:#4c1d95">💰 ${isZh ? h.feeZh : h.feeEn}</div>` +
+          `<div style="font-size:11px;color:#475569;margin-top:4px">📍 ${isZh ? h.addrZh : h.addrEn}<br/>📞 <a href="tel:${h.phone.replace(/\s+/g, '')}" style="color:#0284c7;font-weight:600">${h.phone}</a> · <a href="${h.url}" target="_blank" rel="noopener noreferrer" style="color:#7e22ce;font-weight:600">${isZh ? '官方網站 ↗' : 'Website ↗'}</a></div>` +
+        `</div>`
+      );
+      m.addTo(group);
+    });
+    group.addTo(map);
+    privateHospitalsLayerRef.current = group;
+  }, [overlays.private_hospitals, privateHospitalsData, isZh]);
+
   // Live Transport Department Carpark Vacancy Overlay (576 Carparks)
   useEffect(() => {
     const map = mapRef.current;
@@ -890,9 +929,16 @@ export default function HKMapCanvas({
         weight: 1.4,
         fillOpacity: 0.95,
       });
+      const isTram = st.mode === 'tram';
+      const fareStr = isTram
+        ? (isZh ? TRAM_FARE.zh : TRAM_FARE.en)
+        : getFerryFare(`${st.name_zh} ${st.name_en}`, isZh ? 'zh' : 'en');
+      const openSt = getFacilityOpenStatus(isTram ? 'tram' : 'ferry', st, isZh ? 'zh' : 'en');
       m.bindPopup(
-        `<strong>${st.mode === 'tram' ? '🚃 ' : '⛴️ '}${isZh ? st.name_zh : st.name_en}</strong><br/>` +
-          `<span style="color:#64748b;font-size:11px">${isZh ? st.name_en : st.name_zh} · TD Official</span>`
+        `<strong>${isTram ? '🚃 ' : '⛴️ '}${isZh ? st.name_zh : st.name_en}</strong><br/>` +
+          `<div style="margin:4px 0;padding:2px 7px;border-radius:6px;background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;font-weight:700;font-size:11px;display:inline-block">💰 ${fareStr}</div>` +
+          `${formatStatusPopupHtml(openSt)}` +
+          `<span style="color:#64748b;font-size:10.5px">${isZh ? st.name_en : st.name_zh} · TD Official</span>`
       );
       m.addTo(group);
     });
@@ -1058,6 +1104,7 @@ export default function HKMapCanvas({
           m.setPopupContent(
             `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong>` +
               `<div style="margin:4px 0">${routeBadges}</div>` +
+              `<div style="margin:3px 0;padding:2px 7px;border-radius:6px;background:#fefce8;border:1px solid #fde047;color:#854d0e;font-weight:700;font-size:10.5px;display:inline-block">💰 ${isZh ? LIGHT_RAIL_FARE.zh : LIGHT_RAIL_FARE.en}</div>` +
               `<div style="margin-top:4px;font-size:12px;line-height:1.55">${
                 lines.length ? lines.slice(0, 8).join('') : isZh ? '暫無實時班次' : 'No live trains'
               }</div>` +
@@ -1473,39 +1520,85 @@ export default function HKMapCanvas({
     schoolsLayerRef.current = group;
   }, [overlays.schools, schoolsData, schoolFilters, lang, isZh]);
 
-  // Render Selected HK Hiking Trail (MacLehose / HK Trail / Wilson / Lantau) with Start/Finish & fitBounds
+  // Render Selected HK Hiking Trail (Single Stage OR Full Multi-Stage Trail) with Start/Finish & fitBounds
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (!selectedHikeId || !hikingData?.length) return;
-    const h = hikingData.find((item) => item.id === selectedHikeId);
+    if (!selectedHikeId) return;
+    const h =
+      (selectedHikeObj && selectedHikeObj.id === selectedHikeId ? selectedHikeObj : null) ||
+      (hikingData || []).find((item) => item.id === selectedHikeId);
     if (!h || !h.coords?.length) return;
 
     const group = L.layerGroup();
-    L.polyline(h.coords, {
-      pane: 'mtrTrackPane',
-      color: '#ffffff',
-      weight: 8.5,
-      opacity: 0.9,
-      lineCap: 'round',
-      lineJoin: 'round',
-      interactive: false,
-    }).addTo(group);
+    const trailColor = h.color || '#15803d';
 
-    const line = L.polyline(h.coords, {
-      pane: 'mtrTrackPane',
-      color: '#15803d',
-      weight: 4.8,
-      opacity: 0.98,
-      lineCap: 'round',
-      lineJoin: 'round',
-    });
-    line.bindPopup(
-      `<strong>⛰️ ${isZh ? h.name_zh : h.name_en}</strong><br/>` +
-        `<span style="color:#15803d;font-weight:700;font-size:11.5px">${h.distKm} km · ${h.hours} · 最高 ${h.maxElevM}m (+${h.gainM}m)</span><br/>` +
-        `<div style="font-size:11px;color:#475569;margin-top:3px"><strong>${isZh ? '撤退點：' : 'Exits: '}</strong>${isZh ? h.exit_zh : h.exit_en}</div>`
-    );
-    line.addTo(group);
+    if (h.isFullTrail && h.segments?.length) {
+      h.segments.forEach((seg, idx) => {
+        if (!seg.coords?.length) return;
+        L.polyline(seg.coords, {
+          pane: 'mtrTrackPane',
+          color: '#ffffff',
+          weight: 8,
+          opacity: 0.88,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(group);
+
+        const segLine = L.polyline(seg.coords, {
+          pane: 'mtrTrackPane',
+          color: trailColor,
+          weight: 4.5,
+          opacity: 0.96,
+          lineCap: 'round',
+          lineJoin: 'round',
+        });
+        segLine.bindPopup(
+          `<strong>⛰️ ${isZh ? seg.name_zh : seg.name_en}</strong><br/>` +
+            `<span style="color:${trailColor};font-weight:700;font-size:11.5px">${seg.distKm} km · ${isZh ? h.name_zh : h.name_en}</span>`
+        );
+        segLine.addTo(group);
+
+        // Numbered stage badge at each section start (except very first start)
+        if (idx > 0) {
+          const stageIcon = L.divIcon({
+            className: 'stage-pin',
+            html: `<div style="background:${trailColor};color:#fff;border:2px solid #fff;border-radius:999px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,0.3)">S${seg.sec}</div>`,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10],
+          });
+          L.marker(seg.coords[0], { icon: stageIcon, pane: 'mtrStationPane' })
+            .bindPopup(`<strong>📍 ${isZh ? seg.name_zh : seg.name_en}</strong><br/>${seg.distKm} km`)
+            .addTo(group);
+        }
+      });
+    } else {
+      L.polyline(h.coords, {
+        pane: 'mtrTrackPane',
+        color: '#ffffff',
+        weight: 8.5,
+        opacity: 0.9,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(group);
+
+      const line = L.polyline(h.coords, {
+        pane: 'mtrTrackPane',
+        color: trailColor,
+        weight: 4.8,
+        opacity: 0.98,
+        lineCap: 'round',
+        lineJoin: 'round',
+      });
+      line.bindPopup(
+        `<strong>⛰️ ${isZh ? h.name_zh : h.name_en}</strong><br/>` +
+          `<span style="color:${trailColor};font-weight:700;font-size:11.5px">${h.distKm} km · ${h.hours} · 最高 ${h.maxElevM}m (+${h.gainM}m)</span><br/>` +
+          `<div style="font-size:11px;color:#475569;margin-top:3px"><strong>${isZh ? '撤退點：' : 'Exits: '}</strong>${isZh ? h.exit_zh : h.exit_en}</div>`
+      );
+      line.addTo(group);
+    }
 
     L.circleMarker(h.coords[0], {
       pane: 'mtrStationPane',
@@ -1530,12 +1623,12 @@ export default function HKMapCanvas({
       .addTo(group);
 
     group.addTo(map);
-    map.fitBounds(L.latLngBounds(h.coords), { padding: [52, 52], maxZoom: 14 });
+    map.fitBounds(L.latLngBounds(h.coords), { padding: [52, 52], maxZoom: h.isFullTrail ? 12 : 14 });
 
     return () => {
       map.removeLayer(group);
     };
-  }, [selectedHikeId, hikingData, isZh]);
+  }, [selectedHikeId, selectedHikeObj, hikingData, isZh]);
 
   // Render 3,085 Official Bus Stops (KMB + Citybus + NLB) with 1-Click Multi-Operator Live ETA
   useEffect(() => {
@@ -1619,12 +1712,12 @@ export default function HKMapCanvas({
           const html = rows.length
             ? rows
                 .slice(0, 8)
-                .map(
-                  (r) =>
-                    `<div><strong style="color:${fillColor === '#eab308' ? '#b45309' : fillColor}">${r.route}</strong> → ${r.dest} · <strong style="color:#0d9468">${
-                      r.mins === 0 ? (isZh ? '即將到站' : 'Arriving') : `${r.mins}${isZh ? '分鐘' : 'm'}`
-                    }</strong></div>`
-                )
+                .map((r) => {
+                  const fare = getBusRouteFare(r.route, op.toUpperCase(), isZh ? 'zh' : 'en');
+                  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 0;border-bottom:1px dashed #e2e8f0"><span><strong style="color:${fillColor === '#eab308' ? '#b45309' : fillColor}">${r.route}</strong> → ${r.dest}</span><span style="white-space:nowrap"><span style="font-size:10px;color:#0f766e;background:#f0fdfa;padding:1px 4px;border-radius:4px;margin-right:4px">${fare}</span><strong style="color:#0d9468">${
+                    r.mins === 0 ? (isZh ? '即將到站' : 'Arriving') : `${r.mins}${isZh ? '分鐘' : 'm'}`
+                  }</strong></span></div>`;
+                })
                 .join('')
             : isZh
             ? `暫無${opLabel}實時巴士班次`

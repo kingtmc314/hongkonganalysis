@@ -60,6 +60,7 @@ export default function App() {
     schools: false,
     banks: false,
     subdistricts: false,
+    private_hospitals: false,
   });
 
   const [liveData, setLiveData] = useState(null);
@@ -69,6 +70,7 @@ export default function App() {
   const [schoolsData, setSchoolsData] = useState(null);
   const [hikingData, setHikingData] = useState(null);
   const [airportData, setAirportData] = useState(null);
+  const [privateHospitalsData, setPrivateHospitalsData] = useState(null);
   const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
 
@@ -76,6 +78,7 @@ export default function App() {
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
   const [selectedRunRouteId, setSelectedRunRouteId] = useState(null);
   const [selectedHikeId, setSelectedHikeId] = useState(null);
+  const [selectedHikeObj, setSelectedHikeObj] = useState(null);
   const [showRunningDrawer, setShowRunningDrawer] = useState(false);
   const [showAirportDrawer, setShowAirportDrawer] = useState(false);
   const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, simulated? }
@@ -119,10 +122,15 @@ export default function App() {
       .then((data) => setHikingData(data))
       .catch((err) => console.error('Failed to load hiking trails dataset:', err));
 
-    fetch('./data/hk-airport.json?v=1')
+    fetch('./data/hk-airport.json?v=2')
       .then((r) => r.json())
       .then((data) => setAirportData(data))
       .catch((err) => console.error('Failed to load airport dataset:', err));
+
+    fetch('./data/hk-private-hospitals.json?v=1')
+      .then((r) => r.json())
+      .then((data) => setPrivateHospitalsData(data))
+      .catch((err) => console.error('Failed to load private hospitals dataset:', err));
   }, []);
 
   useEffect(() => {
@@ -290,6 +298,7 @@ export default function App() {
     setShowAirportDrawer(false);
     setShowRunningDrawer(true);
     setSelectedHikeId(null);
+    setSelectedHikeObj(null);
     setSelectedRunRouteId((prev) => {
       const next = prev === route.id ? null : route.id;
       if (next) {
@@ -308,7 +317,11 @@ export default function App() {
   }, []);
 
   const handleSelectHike = useCallback((hike) => {
-    if (!hike) return;
+    if (!hike) {
+      setSelectedHikeId(null);
+      setSelectedHikeObj(null);
+      return;
+    }
     setSelectedKey(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
@@ -317,6 +330,7 @@ export default function App() {
     setSelectedRunRouteId(null);
     setSelectedHikeId((prev) => {
       const next = prev === hike.id ? null : hike.id;
+      setSelectedHikeObj(next ? hike : null);
       if (next) {
         setOverlays((ov) => ({
           ...ov,
@@ -481,6 +495,7 @@ export default function App() {
             schoolFilters={schoolFilters}
             setSchoolFilters={setSchoolFilters}
             supportData={supportData}
+            privateHospitalsData={privateHospitalsData}
             clinicOpenOnly={clinicOpenOnly}
             setClinicOpenOnly={setClinicOpenOnly}
             onSelectEntity={handleSelectEntity}
@@ -510,12 +525,14 @@ export default function App() {
             schoolsData={schoolsData}
             hikingData={hikingData}
             airportData={airportData}
+            privateHospitalsData={privateHospitalsData}
             schoolFilters={schoolFilters}
             clinicOpenOnly={clinicOpenOnly}
             selectedEntity={selectedEntity}
             selectedMtrStation={selectedMtrStation}
             selectedRunRouteId={selectedRunRouteId}
             selectedHikeId={selectedHikeId}
+            selectedHikeObj={selectedHikeObj}
             userLocation={userLocation}
             locLoading={locLoading}
             showNearbyDrawer={showNearbyDrawer}
@@ -573,6 +590,7 @@ export default function App() {
               fitnessData={fitnessData}
               supportData={supportData}
               schoolsData={schoolsData}
+              privateHospitalsData={privateHospitalsData}
               onSelectEntity={handleSelectEntity}
               onSelectMtrStation={handleSelectMtrStation}
               onSelectRunRoute={handleSelectRunRoute}

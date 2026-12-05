@@ -127,6 +127,53 @@ export default function SmartRunningDrawer({
       });
   }, [fitnessData, supportData, districtMap, userLocation, regionFilter, distFilter]);
 
+  const fullTrails = useMemo(() => {
+    const list = hikingData || [];
+    const defs = [
+      { id: 'full-maclehose', trail: 'maclehose', zh: '麥理浩徑 全段 (第1–10段)', en: 'MacLehose Trail Full (Sec 1–10)', color: '#15803d', hours: '25–35h (多日)' },
+      { id: 'full-hktrail', trail: 'hktrail', zh: '港島徑 全段 (第1–8段)', en: 'Hong Kong Trail Full (Sec 1–8)', color: '#0284c7', hours: '13–16h' },
+      { id: 'full-wilson', trail: 'wilson', zh: '衛奕信徑 全段 (第1–10段)', en: 'Wilson Trail Full (Sec 1–10)', color: '#7c3aed', hours: '22–28h (多日)' },
+      { id: 'full-lantau', trail: 'lantau', zh: '鳳凰徑 全段 (第1–12段)', en: 'Lantau Trail Full (Sec 1–12)', color: '#d97706', hours: '20–26h (多日)' },
+    ];
+    return defs.map((def) => {
+      const segs = list.filter((h) => h.trail === def.trail);
+      if (!segs.length) return null;
+      const distKm = Math.round(segs.reduce((s, x) => s + (x.distKm || 0), 0) * 10) / 10;
+      const maxElevM = Math.max(...segs.map((x) => x.maxElevM || 0));
+      const gainM = segs.reduce((s, x) => s + (x.gainM || 0), 0);
+      const allElev = segs.flatMap((x) => x.elevProfile || []);
+      const step = Math.max(1, Math.floor(allElev.length / 28));
+      const elevProfile = allElev.filter((_, i) => i % step === 0);
+      const coords = segs.flatMap((x) => x.coords || []);
+      return {
+        id: def.id,
+        trail: def.trail,
+        isFullTrail: true,
+        color: def.color,
+        name_zh: def.zh,
+        name_en: def.en,
+        distKm,
+        hours: def.hours,
+        maxElevM,
+        gainM,
+        diff: 5,
+        elevProfile,
+        coords,
+        segments: segs.map((x, i) => ({
+          sec: i + 1,
+          name_zh: x.name_zh,
+          name_en: x.name_en,
+          distKm: x.distKm,
+          coords: x.coords || [],
+        })),
+        highlights_zh: `全段共 ${segs.length} 段，總長 ${distKm} km，累計爬升 +${gainM}m`,
+        highlights_en: `Full ${segs.length} stages, total ${distKm} km, +${gainM}m gain`,
+        exit_zh: '各分段起終點均設巴士/小巴撤退點',
+        exit_en: 'Bus/minibus exits at every stage junction',
+      };
+    }).filter(Boolean);
+  }, [hikingData]);
+
   const filteredHikes = useMemo(() => {
     const list = hikingData || [];
     const q = hikeQuery.trim().toLowerCase();
@@ -411,6 +458,53 @@ export default function SmartRunningDrawer({
                 </button>
               ))}
             </div>
+
+            {/* Optional Full-Trail Display Mode for the 4 Major HK Trails */}
+            {trailFilter !== 'featured' && fullTrails.length > 0 && (
+              <div className="ui-card" style={{ padding: 9, background: '#f8fafc', borderColor: '#cbd5e1' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#0f172a', marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>🗺️ {isZh ? '四大長途徑 · 全段顯示（可選）' : '4 Major Trails · Full-Trail Mode (Optional)'}</span>
+                  {selectedHikeId?.startsWith('full-') && (
+                    <button
+                      className="btn btn-sm"
+                      style={{ padding: '1px 6px', fontSize: 10 }}
+                      onClick={() => onSelectHike(null)}
+                    >
+                      {isZh ? '取消全段' : 'Clear'}
+                    </button>
+                  )}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                  {fullTrails
+                    .filter((ft) => trailFilter === 'all' || ft.trail === trailFilter)
+                    .map((ft) => {
+                      const isSel = selectedHikeId === ft.id;
+                      return (
+                        <button
+                          key={ft.id}
+                          onClick={() => onSelectHike(isSel ? null : ft)}
+                          style={{
+                            textAlign: 'left',
+                            padding: '6px 8px',
+                            borderRadius: 8,
+                            border: `1.5px solid ${isSel ? ft.color : '#e2e8f0'}`,
+                            background: isSel ? `${ft.color}14` : '#fff',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s',
+                          }}
+                        >
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: isSel ? ft.color : '#0f172a', lineHeight: 1.25 }}>
+                            {isZh ? ft.name_zh.split(' ')[0] : ft.name_en.split(' ')[0]} {isZh ? '全段' : 'Full'}
+                          </div>
+                          <div className="num" style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>
+                            {ft.distKm} km · +{ft.gainM}m · {ft.segments.length}{isZh ? '段' : ' sec'}
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
 
             <div className="child-list" style={{ gap: 9 }}>
               {filteredHikes.map((h) => {

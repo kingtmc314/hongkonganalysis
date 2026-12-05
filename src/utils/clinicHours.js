@@ -1,35 +1,109 @@
-// Universal Real-Time Hong Kong Time (UTC+8) Open/Closed Evaluator for ALL Facilities
+// Universal Real-Time Hong Kong Time (UTC+8) Open/Closed & Maintenance Evaluator for ALL Facilities
 
 export function getHktNow() {
   const now = new Date();
   const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
   const hkt = new Date(utcMs + 8 * 3600000);
   const day = hkt.getDay(); // 0=Sun, 1=Mon ... 6=Sat
+  const month = hkt.getMonth() + 1; // 1-12
   const mins = hkt.getHours() * 60 + hkt.getMinutes();
   const hh = String(hkt.getHours()).padStart(2, '0');
   const mm = String(hkt.getMinutes()).padStart(2, '0');
-  return { day, mins, timeStr: `${hh}:${mm}` };
+  return { day, month, mins, timeStr: `${hh}:${mm}` };
 }
 
 function inRange(mins, startH, startM, endH, endM) {
   return mins >= startH * 60 + startM && mins < endH * 60 + endM;
 }
 
-function buildResult(isOpen, hoursZh, hoursEn, lang, openLabelZh = '現正營業', closedLabelZh = '現已休息') {
+// Known HK facilities currently under renovation, redevelopment, or phased opening
+const KNOWN_MAINTENANCE_OVERRIDES = [
+  {
+    pattern: /二號客運大樓|Terminal 2/i,
+    status: 'maintenance',
+    noteZh: '擴建工程進行中，客運離港設施分階段啟用',
+    noteEn: 'Under expansion; departure facilities opening in phases',
+  },
+  {
+    pattern: /11 SKIES|航天城/i,
+    status: 'seasonal',
+    noteZh: '商場及娛樂設施分階段啟用中，出發前請查閱官網',
+    noteEn: 'Opening in phases; check official website before visiting',
+  },
+  {
+    pattern: /香港大球場|Hong Kong Stadium/i,
+    status: 'maintenance',
+    noteZh: '場地改建/大型賽事管制，平日不對外開放',
+    noteEn: 'Redevelopment / event-only venue; closed to general public',
+  },
+  {
+    pattern: /九龍城街市|Kowloon City Market/i,
+    status: 'seasonal',
+    noteZh: '配合市建局重建計劃，部分檔位搬遷/調整中',
+    noteEn: 'URA redevelopment area; some stalls relocated',
+  },
+];
+
+// Official LCSD Sports Grounds Weekly Maintenance Days (0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri)
+// On maintenance days, LCSD running tracks & grass pitches close for turf/track upkeep.
+const LCSD_TRACK_MAINT_DAYS = [
+  { pattern: /灣仔運動場|Wan Chai Sports/i, day: 1, dayZh: '逢星期一', dayEn: 'Every Mon' },
+  { pattern: /香港仔運動場|Aberdeen Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
+  { pattern: /小西灣運動場|Siu Sai Wan Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
+  { pattern: /九龍灣運動場|Kowloon Bay Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
+  { pattern: /斧山道運動場|Hammer Hill Road Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
+  { pattern: /深水埗運動場|Sham Shui Po Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
+  { pattern: /九龍仔運動場|Kowloon Tsai Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
+  { pattern: /青衣運動場|Tsing Yi Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
+  { pattern: /葵涌運動場|Kwai Chung Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
+  { pattern: /城門谷運動場|Shing Mun Valley Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /沙田運動場|Sha Tin Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /馬鞍山運動場|Ma On Shan Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
+  { pattern: /大埔運動場|Tai Po Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /北區運動場|North District Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
+  { pattern: /將軍澳運動場|Tseung Kwan O Sports/i, day: 1, dayZh: '逢星期一', dayEn: 'Every Mon' },
+  { pattern: /屯門鄧肇堅運動場|Tuen Mun Tang Shiu Kin/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /元朗大球場|Yuen Long Stadium/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
+  { pattern: /天水圍運動場|Tin Shui Wai Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+];
+
+function buildResult(isOpen, hoursZh, hoursEn, lang, openLabelZh = '現正營業', closedLabelZh = '現已休息', extra = {}) {
   const isZh = lang === 'zh';
   const { timeStr } = getHktNow();
+  const statusType = extra.statusType || (isOpen ? 'open' : 'closed');
+
+  let badge = isOpen
+    ? (isZh ? `🟢 ${openLabelZh}` : '🟢 Open Now')
+    : (isZh ? `🔴 ${closedLabelZh}` : '🔴 Closed');
+  let color = isOpen ? '#15803d' : '#be123c';
+  let bg = isOpen ? '#dcfce7' : '#ffe4e6';
+
+  if (statusType === 'maintenance') {
+    badge = isZh ? `🔧 ${extra.labelZh || '維修／保養中'}` : `🔧 ${extra.labelEn || 'Under Maintenance'}`;
+    color = '#b45309';
+    bg = '#fef3c7';
+  } else if (statusType === 'seasonal') {
+    badge = isZh ? `⚠️ ${extra.labelZh || '部分開放／請先查詢'}` : `⚠️ ${extra.labelEn || 'Partial / Check Official'}`;
+    color = '#c2410c';
+    bg = '#ffedd5';
+  } else if (statusType === 'closed_perm') {
+    badge = isZh ? `⛔ ${extra.labelZh || '暫停開放'}` : `⛔ ${extra.labelEn || 'Temporarily Closed'}`;
+    color = '#991b1b';
+    bg = '#fee2e2';
+  }
+
   return {
-    isOpen,
+    isOpen: statusType === 'open' ? true : (statusType === 'seasonal' ? isOpen : false),
+    statusType,
     timeStr,
-    badge: isOpen
-      ? isZh ? `🟢 ${openLabelZh}` : '🟢 Open Now'
-      : isZh ? `🔴 ${closedLabelZh}` : '🔴 Closed',
+    badge,
     actionText: isOpen
-      ? isZh ? '現時開放，可即時前往' : 'Open now for visit'
-      : isZh ? '現時非開放時段' : 'Currently outside opening hours',
-    color: isOpen ? '#15803d' : '#be123c',
-    bg: isOpen ? '#dcfce7' : '#ffe4e6',
+      ? (isZh ? '現時開放，可即時前往' : 'Open now for visit')
+      : (isZh ? '現時非開放時段或保養中' : 'Outside hours or under maintenance'),
+    color,
+    bg,
     hours: isZh ? hoursZh : hoursEn,
+    notice: isZh ? (extra.noticeZh || '') : (extra.noticeEn || ''),
   };
 }
 
@@ -68,7 +142,7 @@ export function getClinicLiveStatus(clinic, lang = 'zh') {
 
   return buildResult(
     isOpen,
-    clinic?.h_zh || '一至五 09:00–13:00, 15:00–19:30；六 09:00–13:30',
+    clinic?.h_zh || '一至五 09:00–13:00, 15:00–19:30；六 09:00–13:30（公眾假期或有變動）',
     clinic?.h_en || 'Mon–Fri 09:00–13:00, 15:00–19:30; Sat 09:00–13:30',
     lang,
     '現正開診',
@@ -77,36 +151,137 @@ export function getClinicLiveStatus(clinic, lang = 'zh') {
 }
 
 /**
- * Universal real-time open/closed evaluator for ALL Hong Kong facility layers.
+ * Universal real-time open/closed & maintenance evaluator for ALL Hong Kong facility layers.
  */
 export function getFacilityOpenStatus(category, item = {}, lang = 'zh') {
-  const { day, mins } = getHktNow();
+  const { day, month, mins } = getHktNow();
   const name = `${item?.name_zh || item?.zh || ''} ${item?.name_en || item?.en || ''}`;
+
+  // 1. Check explicit item-level status overrides (e.g. maintenance / closed / seasonal)
+  if (item?.status === 'maintenance' || item?.status === 'closed') {
+    return buildResult(
+      false,
+      item.hours || '暫停開放（維修/工程中）',
+      item.hours || 'Temporarily closed for works',
+      lang,
+      '',
+      '',
+      {
+        statusType: item.status === 'closed' ? 'closed_perm' : 'maintenance',
+        labelZh: item.status === 'closed' ? '暫停開放' : '維修／工程中',
+        labelEn: item.status === 'closed' ? 'Temporarily Closed' : 'Under Works',
+        noticeZh: item.statusNoteZh || '場地現正進行維修或工程，請出發前查閱官方最新公布',
+        noticeEn: item.statusNoteEn || 'Under maintenance/works; please check official notices',
+      }
+    );
+  }
+
+  if (item?.status === 'seasonal') {
+    return buildResult(
+      true,
+      item.hours || '部分開放',
+      item.hours || 'Partially open',
+      lang,
+      '部分開放',
+      '暫停開放',
+      {
+        statusType: 'seasonal',
+        labelZh: '分階段開放／請查詢',
+        labelEn: 'Phased / Check Official',
+        noticeZh: item.statusNoteZh || '部分設施分階段開放或受季節影響',
+        noticeEn: item.statusNoteEn || 'Phased opening or seasonal schedule applies',
+      }
+    );
+  }
+
+  // 2. Check registry of known HK facilities under redevelopment/works
+  for (const ov of KNOWN_MAINTENANCE_OVERRIDES) {
+    if (ov.pattern.test(name)) {
+      return buildResult(
+        ov.status === 'seasonal',
+        ov.noteZh,
+        ov.noteEn,
+        lang,
+        '部分開放',
+        '暫停開放',
+        {
+          statusType: ov.status,
+          labelZh: ov.status === 'maintenance' ? '工程／暫停開放' : '改建／分階段開放',
+          labelEn: ov.status === 'maintenance' ? 'Under Works' : 'Phased / Notice',
+          noticeZh: ov.noteZh,
+          noticeEn: ov.noteEn,
+        }
+      );
+    }
+  }
 
   switch (category) {
     case 'clinics':
       return getClinicLiveStatus(item, lang);
 
     case 'hospitals':
-      return buildResult(true, '24 小時急症服務', '24/7 Emergency A&E', lang, '24h 開放');
+      return buildResult(true, '24 小時公立急症室服務', '24/7 Public Emergency A&E', lang, '24h 開放');
+
+    case 'private_hospitals': {
+      if (item?.has24h) {
+        return buildResult(
+          true,
+          item?.hours || '24 小時私家醫院門診/急診',
+          '24/7 Private Hospital Outpatient/Urgent Care',
+          lang,
+          '24h 開放'
+        );
+      }
+      const isOpen = (day >= 1 && day <= 6 && inRange(mins, 8, 0, 22, 0)) || (day === 0 && inRange(mins, 8, 0, 18, 0));
+      return buildResult(
+        isOpen,
+        item?.hours || '一至六 08:00–22:00；日 08:00–18:00',
+        'Mon–Sat 08:00–22:00; Sun 08:00–18:00',
+        lang,
+        '現正開診',
+        '門診休息'
+      );
+    }
 
     case 'fitness_247':
       return buildResult(true, '24 小時全年無休營業', 'Open 24/7 All Year', lang, '24h 營業');
 
-    case 'sports_grounds':
+    case 'sports_grounds': {
+      // Check official LCSD weekly maintenance day!
+      const maint = LCSD_TRACK_MAINT_DAYS.find(m => m.pattern.test(name));
+      if (maint && maint.day === day) {
+        return buildResult(
+          false,
+          `每日 06:30–22:30（${maint.dayZh}為每週定期保養日）`,
+          `Daily 06:30–22:30 (${maint.dayEn} Weekly Maintenance)`,
+          lang,
+          '',
+          '',
+          {
+            statusType: 'maintenance',
+            labelZh: '今日定期保養日',
+            labelEn: 'Weekly Maintenance Day',
+            noticeZh: `康文署每週草地及跑道保養日（${maint.dayZh}），跑道通常暫停開放，建議轉往附近海濱長廊或查閱康文署公布`,
+            noticeEn: `LCSD weekly turf/track maintenance (${maint.dayEn}); track usually closed to public`,
+          }
+        );
+      }
+      const maintNoteZh = maint ? `（${maint.dayZh}定期保養）` : '（每週設一日保養日）';
+      const maintNoteEn = maint ? ` (${maint.dayEn} maint.)` : ' (Weekly maint. day applies)';
       return buildResult(
         inRange(mins, 6, 30, 22, 30),
-        '每日 06:30–22:30 (康文署運動場)',
-        'Daily 06:30–22:30 (LCSD Track)',
+        `每日 06:30–22:30${maintNoteZh}`,
+        `Daily 06:30–22:30${maintNoteEn}`,
         lang,
         '現正開放'
       );
+    }
 
     case 'sports':
       return buildResult(
         inRange(mins, 7, 0, 23, 0),
-        '每日 07:00–23:00 (康文署體育館)',
-        'Daily 07:00–23:00 (LCSD Sports Centre)',
+        '每日 07:00–23:00（每月逢第1及第3個或第2及第4個星期一/二上午定期保養）',
+        'Daily 07:00–23:00 (Bi-monthly morning maintenance applies)',
         lang,
         '現正開放'
       );
@@ -166,7 +341,7 @@ export function getFacilityOpenStatus(category, item = {}, lang = 'zh') {
       else isOpen = inRange(mins, 9, 0, 20, 0);
       return buildResult(
         isOpen,
-        '一至三、五六 09:00–20:00；四 12:00–20:00；日 09:00–17:00',
+        '一至三、五六 09:00–20:00；四 12:00–20:00；日 09:00–17:00（小型館逢一或四休館）',
         'Mon–Wed, Fri–Sat 09:00–20:00; Thu 12:00–20:00; Sun 09:00–17:00',
         lang,
         '現正開放'
@@ -204,8 +379,28 @@ export function getFacilityOpenStatus(category, item = {}, lang = 'zh') {
     case 'ev_chargers':
       return buildResult(true, '24 小時開放充電', 'Open 24/7 EV Charging', lang, '24h 開放');
 
-    case 'nature':
+    case 'nature': {
+      const isBeach = /泳灘|Beach|灣|Bay/i.test(name);
+      const isWinter = month >= 11 || month <= 3;
+      if (isBeach && isWinter) {
+        return buildResult(
+          true,
+          '24 小時開放（冬季 11–3 月部分泳灘暫停救生員服務）',
+          'Open 24/7 (Winter Nov–Mar: reduced lifeguard service)',
+          lang,
+          '開放（冬季）',
+          '休息',
+          {
+            statusType: 'seasonal',
+            labelZh: '冬季泳灘（救生服務減少）',
+            labelEn: 'Winter Beach Season',
+            noticeZh: '冬季期間（11月至3月）大部分康文署泳灘暫停救生員當值，下水請加倍小心',
+            noticeEn: 'Most LCSD beaches have suspended lifeguard service in winter (Nov–Mar)',
+          }
+        );
+      }
       return buildResult(true, '24 小時開放 (泳灘救生服務 09:00–18:00)', 'Open 24/7 (Lifeguards 09:00–18:00)', lang, '24h 開放');
+    }
 
     case 'schools': {
       const isUni = item?.lvl === 'uni';
@@ -221,6 +416,26 @@ export function getFacilityOpenStatus(category, item = {}, lang = 'zh') {
       );
     }
 
+    case 'mtr': {
+      const isOpen = mins >= 5 * 60 + 50 || mins <= 55;
+      return buildResult(isOpen, '每日約 05:50–00:55 (視乎首尾班車)', 'Daily ~05:50–00:55', lang, '正常服務', '收車時段');
+    }
+
+    case 'light_rail': {
+      const isOpen = mins >= 5 * 60 + 30 || mins <= 40;
+      return buildResult(isOpen, '每日約 05:30–00:40', 'Daily ~05:30–00:40', lang, '正常服務', '收車時段');
+    }
+
+    case 'tram': {
+      const isOpen = mins >= 6 * 60 || mins <= 10;
+      return buildResult(isOpen, '每日約 06:00–00:00', 'Daily ~06:00–00:00', lang, '正常服務', '收車時段');
+    }
+
+    case 'ferry': {
+      const isOpen = inRange(mins, 6, 30, 23, 30);
+      return buildResult(isOpen, '每日約 06:30–23:30 (部分離島線設通宵班次)', 'Daily ~06:30–23:30', lang, '正常航行', '尾班已過');
+    }
+
     case 'carparks':
       return buildResult(true, '24 小時實時泊車資訊', '24/7 Live Carpark Status', lang, '24h 開放');
 
@@ -230,8 +445,12 @@ export function getFacilityOpenStatus(category, item = {}, lang = 'zh') {
 }
 
 export function formatStatusPopupHtml(status) {
+  const noticeHtml = status.notice
+    ? `<div style="margin-top:4px;padding:4px 7px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:10.5px;line-height:1.4">⚠️ ${status.notice}</div>`
+    : '';
   return (
-    `<div style="display:inline-block;margin:4px 0 2px;padding:2px 7px;border-radius:999px;background:${status.bg};color:${status.color};font-weight:700;font-size:10.5px">${status.badge} · ${status.timeStr} HKT</div>` +
-    `<div style="font-size:10.5px;color:#64748b">${status.hours}</div>`
+    `<div style="display:inline-flex;align-items:center;gap:4px;margin:4px 0 2px;padding:2px 8px;border-radius:999px;background:${status.bg};color:${status.color};font-weight:700;font-size:10.5px">${status.badge} · ${status.timeStr} HKT</div>` +
+    `<div style="font-size:10.5px;color:#64748b;margin-top:2px">🕒 ${status.hours}</div>` +
+    noticeHtml
   );
 }

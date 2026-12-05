@@ -18,6 +18,13 @@ import { DISTRICT_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import { getAqhiBadgeStyle, haversineKm } from '../utils/metrics';
+import {
+  getBusStopFareSummary,
+  getFerryFare,
+  getMtrStationFare,
+  LIGHT_RAIL_FARE,
+  TRAM_FARE,
+} from '../utils/transportFares';
 
 function formatDist(km) {
   if (km == null || Number.isNaN(km)) return '—';
@@ -50,6 +57,7 @@ export default function NearbyLocationDrawer({
   fitnessData,
   supportData,
   schoolsData,
+  privateHospitalsData,
   onSelectEntity,
   onSelectMtrStation,
   onSelectRunRoute,
@@ -193,6 +201,7 @@ export default function NearbyLocationDrawer({
 
     // Medical
     const nearestHospitals = topNearest(liveData?.hospitals, pt, 2);
+    const nearestPrivateHospitals = topNearest(privateHospitalsData, pt, 3);
     const nearestClinics = topNearest(supportData?.clinics, pt, 3);
 
     // Civic, Environment & Banks
@@ -237,6 +246,7 @@ export default function NearbyLocationDrawer({
       nearestSportsCentres,
       nearest247,
       nearestHospitals,
+      nearestPrivateHospitals,
       nearestClinics,
       nearestAed,
       nearestPharmacies,
@@ -249,7 +259,7 @@ export default function NearbyLocationDrawer({
       nearestSchools,
       nearestNature,
     };
-  }, [userLocation, districts, subdistricts, liveData, fitnessData, supportData, schoolsData, extraData]);
+  }, [userLocation, districts, subdistricts, liveData, fitnessData, supportData, schoolsData, privateHospitalsData, extraData]);
 
   const aqhiStyle = getAqhiBadgeStyle(nearby?.nearestAqhi?.aqhi);
 
@@ -523,19 +533,22 @@ export default function NearbyLocationDrawer({
                         className="child-row"
                         onClick={() => onSelectMtrStation(st.code)}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                           <span
                             className="region-swatch"
-                            style={{ width: 10, height: 10, background: st.lines[0]?.color || '#0b5cab' }}
+                            style={{ width: 10, height: 10, background: st.lines[0]?.color || '#0b5cab', flexShrink: 0 }}
                           />
-                          <div>
+                          <div style={{ minWidth: 0 }}>
                             <div className="child-name">{isZh ? `${st.name_zh}站` : `${st.name_en} Stn`}</div>
                             <div className="child-sub">
                               {st.lines.map((l) => (isZh ? l.name_zh : l.code)).join(' · ')}
                             </div>
+                            <div style={{ fontSize: 10, color: '#0f766e', fontWeight: 600, marginTop: 1 }}>
+                              💰 {getMtrStationFare({ code: st.code, lines: st.lines.map((l) => l.code) }, lang)}
+                            </div>
                           </div>
                         </div>
-                        <div style={{ textAlign: 'right' }}>
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
                           <div className="num" style={{ fontWeight: 700, fontSize: 12, color: 'var(--accent-primary)' }}>
                             {formatDist(st.distKm)}
                           </div>
@@ -549,13 +562,16 @@ export default function NearbyLocationDrawer({
                 </div>
 
                 {renderPoiGroup(
-                  '最近九巴巴士站 (點擊地圖即睇實時到站)',
-                  'Nearest KMB Bus Stops (Tap for Live ETA)',
+                  '最近巴士站 (九巴/城巴/嶼巴 · 點擊查實時到站)',
+                  'Nearest Bus Stops (KMB/CTB/NLB Live ETA)',
                   '🚌',
                   '#dc2626',
                   'bus_stops',
                   nearby.nearestBus,
-                  () => (isZh ? '九巴官方實時到站 API' : 'KMB Live ETA API')
+                  (it) => {
+                    const opName = it.op === 'ctb' ? (isZh ? '城巴' : 'CTB') : it.op === 'nlb' ? (isZh ? '嶼巴' : 'NLB') : (isZh ? '九巴' : 'KMB');
+                    return `${opName} · 💰 ${getBusStopFareSummary(it, lang)}`;
+                  }
                 )}
 
                 {renderPoiGroup(
@@ -577,11 +593,27 @@ export default function NearbyLocationDrawer({
                   '#d97706',
                   'light_rail',
                   nearby.nearestLrt,
-                  (it) => (it.routes ? `${isZh ? '路線' : 'Routes'}: ${it.routes.join(' / ')}` : '')
+                  (it) => `${it.routes ? `${isZh ? '路線' : 'Routes'}: ${it.routes.join('/')} · ` : ''}💰 ${isZh ? LIGHT_RAIL_FARE.shortZh : LIGHT_RAIL_FARE.shortEn}`
                 )}
 
-                {renderPoiGroup('最近電車站', 'Nearest Tram Stops', '🚃', '#047857', 'tram', nearby.nearestTram)}
-                {renderPoiGroup('最近渡輪碼頭', 'Nearest Ferry Piers', '⛴️', '#0284c7', 'ferry', nearby.nearestFerry)}
+                {renderPoiGroup(
+                  '最近電車站',
+                  'Nearest Tram Stops',
+                  '🚃',
+                  '#047857',
+                  'tram',
+                  nearby.nearestTram,
+                  () => `💰 ${isZh ? TRAM_FARE.zh : TRAM_FARE.en}`
+                )}
+                {renderPoiGroup(
+                  '最近渡輪碼頭',
+                  'Nearest Ferry Piers',
+                  '⛴️',
+                  '#0284c7',
+                  'ferry',
+                  nearby.nearestFerry,
+                  (it) => `💰 ${getFerryFare(`${it.name_zh || ''} ${it.name_en || ''}`, lang)}`
+                )}
 
                 {nearby.nearestCarparks.length > 0 && (
                   <div>
@@ -694,6 +726,45 @@ export default function NearbyLocationDrawer({
                             </div>
                             <strong className="num" style={{ color: '#b91c1c', fontSize: 12.5 }}>
                               {h.t45p50 || '—'}
+                            </strong>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {nearby.nearestPrivateHospitals?.length > 0 && (
+                  <div>
+                    <div className="section-title">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#7e22ce' }}>
+                        <span>🏥</span>
+                        <span>{isZh ? '最近私家醫院 (24h門診/急症)' : 'Nearest Private Hospitals'}</span>
+                      </span>
+                    </div>
+                    <div className="child-list">
+                      {(tab === 'all' ? nearby.nearestPrivateHospitals.slice(0, 2) : nearby.nearestPrivateHospitals).map((h) => {
+                        const st = getFacilityOpenStatus('private_hospitals', h, lang);
+                        return (
+                          <button
+                            key={h.id}
+                            className="child-row"
+                            onClick={() => onFocusPoi(h.lat, h.lng, 'private_hospitals')}
+                          >
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div className="child-name">{isZh ? h.zh : h.en}</div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2, flexWrap: 'wrap' }}>
+                                <span style={{ padding: '0 6px', borderRadius: 999, fontSize: 10, fontWeight: 700, background: st.bg, color: st.color }}>
+                                  {st.badge}
+                                </span>
+                                <span style={{ fontSize: 10.5, color: '#64748b' }}>📞 {h.phone}</span>
+                              </div>
+                              <div className="child-sub" style={{ color: '#6b21a8', marginTop: 2 }}>
+                                💰 {isZh ? h.feeZh : h.feeEn}
+                              </div>
+                            </div>
+                            <strong className="num" style={{ color: '#7e22ce', fontSize: 12, flexShrink: 0 }}>
+                              {formatDist(h.distKm)}
                             </strong>
                           </button>
                         );

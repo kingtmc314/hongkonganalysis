@@ -86,11 +86,11 @@ export const MTR_STATIONS = {
   NAC: { code: 'NAC', name_zh: '南昌', name_en: 'Nam Cheong', lat: 22.32636, lng: 114.15358, districtId: 'ssp' },
   TWW: { code: 'TWW', name_zh: '荃灣西', name_en: 'Tsuen Wan West', lat: 22.36835, lng: 114.10993, districtId: 'tw' },
   KSR: { code: 'KSR', name_zh: '錦上路', name_en: 'Kam Sheung Road', lat: 22.43480, lng: 114.06342, districtId: 'yl' },
-  YUL: { code: 'YUL', name_zh: '元朗', name_en: 'Yuen Long', lat: 22.44565, lng: 114.03464, districtId: 'yl' },
+  YUL: { code: 'YUL', name_zh: '元朗', name_en: 'Yuen Long', lat: 22.44622, lng: 114.03529, districtId: 'yl' },
   LOP: { code: 'LOP', name_zh: '朗屏', name_en: 'Long Ping', lat: 22.44767, lng: 114.02545, districtId: 'yl' },
-  TIS: { code: 'TIS', name_zh: '天水圍', name_en: 'Tin Shui Wai', lat: 22.44940, lng: 114.00604, districtId: 'yl' },
-  SIH: { code: 'SIH', name_zh: '兆康', name_en: 'Siu Hong', lat: 22.41201, lng: 113.97827, districtId: 'tm' },
-  TUM: { code: 'TUM', name_zh: '屯門', name_en: 'Tuen Mun', lat: 22.39382, lng: 113.97311, districtId: 'tm' },
+  TIS: { code: 'TIS', name_zh: '天水圍', name_en: 'Tin Shui Wai', lat: 22.44770, lng: 114.00426, districtId: 'yl' },
+  SIH: { code: 'SIH', name_zh: '兆康', name_en: 'Siu Hong', lat: 22.41186, lng: 113.97882, districtId: 'tm' },
+  TUM: { code: 'TUM', name_zh: '屯門', name_en: 'Tuen Mun', lat: 22.39495, lng: 113.97311, districtId: 'tm' },
 
   // Tung Chung Line (TCL) & Airport Express (AEL)
   HOK: { code: 'HOK', name_zh: '香港', name_en: 'Hong Kong', lat: 22.28499, lng: 114.15817, districtId: 'cw' },

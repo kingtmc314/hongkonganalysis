@@ -6,6 +6,8 @@ import {
   MTR_STATION_LIST,
   fetchMtrStationSchedule,
 } from '../data/mtrData';
+import { getMtrStationFare } from '../utils/transportFares';
+import { getFacilityOpenStatus } from '../utils/clinicHours';
 
 export default function MtrLiveDrawer({
   lang,
@@ -20,6 +22,8 @@ export default function MtrLiveDrawer({
 
   const station =
     MTR_STATION_LIST.find((s) => s.code === stationCode) || MTR_STATION_LIST[4];
+  const fareText = getMtrStationFare({ code: station.code, lines: station.lines.map((l) => l.code) }, lang);
+  const serviceStatus = getFacilityOpenStatus('mtr', station, lang);
 
   useEffect(() => {
     if (
@@ -123,6 +127,23 @@ export default function MtrLiveDrawer({
               {isZh ? l.name_zh : l.name_en}
             </span>
           ))}
+        </div>
+
+        {/* Official Fare & Live Service Status Bar */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 }}>
+          <span className="fare-pill num">💰 {fareText}</span>
+          <span
+            style={{
+              padding: '2px 7px',
+              borderRadius: 999,
+              fontSize: 10.5,
+              fontWeight: 700,
+              background: serviceStatus.bg,
+              color: serviceStatus.color,
+            }}
+          >
+            {serviceStatus.badge}
+          </span>
         </div>
       </div>
 
