@@ -149,6 +149,22 @@ export default function HKMapCanvas({
       maxZoom: 18,
       zoomControl: false,
     });
+
+    // Strict GIS Z-Order Panes so interactive points are NEVER buried under polygons or label tiles
+    const panes = [
+      ['choroplethPane', 310, 'auto'],
+      ['landsdLabelPane', 340, 'none'],
+      ['mtrTrackPane', 420, 'auto'],
+      ['subdistrictPane', 440, 'auto'],
+      ['carparkPane', 455, 'auto'],
+      ['mtrStationPane', 480, 'auto'],
+    ];
+    panes.forEach(([name, zIndex, pe]) => {
+      const p = map.createPane(name);
+      p.style.zIndex = String(zIndex);
+      p.style.pointerEvents = pe;
+    });
+
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 
@@ -224,8 +240,7 @@ export default function HKMapCanvas({
         minZoom: cfg.minZoom,
         maxZoom: cfg.maxZoom,
         opacity: 0.92,
-        pane: 'overlayPane',
-        zIndex: 350,
+        pane: 'landsdLabelPane',
       });
       lblLayer.addTo(map);
       labelTileRef.current = lblLayer;
@@ -303,6 +318,7 @@ export default function HKMapCanvas({
     }
 
     const layer = L.geoJSON(geoJson, {
+      pane: 'choroplethPane',
       filter: (feature) => {
         if (regionFilter === 'all') return true;
         const d = districtMap[feature.properties.id];
@@ -416,10 +432,11 @@ export default function HKMapCanvas({
         selectedEntity?.level === 'subdistrict' && selectedEntity.id === sub.id;
       const radius =
         geoLevel === 'subdistrict'
-          ? Math.max(7, Math.min(16, 6 + (sub.population / 290000) * 10))
-          : 6;
+          ? Math.max(8, Math.min(16, 7 + (sub.population / 290000) * 9))
+          : 7;
 
       const marker = L.circleMarker([sub.lat, sub.lng], {
+        pane: 'subdistrictPane',
         radius: isSelected ? radius + 3 : radius,
         fillColor,
         color: isSelected ? '#0f172a' : '#ffffff',
@@ -431,7 +448,8 @@ export default function HKMapCanvas({
         if (!measureMode) setHovered(sub);
       });
       marker.on('mouseout', () => setHovered(null));
-      marker.on('click', () => {
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
         if (!measureMode) onSelectEntity(sub);
       });
 
@@ -469,6 +487,7 @@ export default function HKMapCanvas({
     if (mtrGeoJson) {
       // Crisp white halo casing so colored tracks sit cleanly over LandsD basemap
       L.geoJSON(mtrGeoJson, {
+        pane: 'mtrTrackPane',
         style: () => ({
           color: '#ffffff',
           weight: 5.5,
@@ -481,6 +500,7 @@ export default function HKMapCanvas({
 
       // Exact curved official MTR tracks
       L.geoJSON(mtrGeoJson, {
+        pane: 'mtrTrackPane',
         style: (feature) => ({
           color: feature.properties.color || '#0f172a',
           weight: 3.3,
@@ -497,15 +517,16 @@ export default function HKMapCanvas({
       }).addTo(group);
     }
 
-    // Clickable MTR stations (96 stations aligned to exact tracks)
+    // Clickable MTR stations (96 stations ALWAYS on top in mtrStationPane!)
     MTR_STATION_LIST.forEach((st) => {
       const isSelected = selectedMtrStation === st.code;
       const primaryColor = st.lines[0]?.color || '#0f172a';
       const marker = L.circleMarker([st.lat, st.lng], {
-        radius: isSelected ? 7.5 : st.isInterchange ? 5.2 : 3.6,
+        pane: 'mtrStationPane',
+        radius: isSelected ? 8.5 : st.isInterchange ? 6.5 : 5,
         fillColor: isSelected ? '#0b5cab' : '#ffffff',
         color: isSelected ? '#ffffff' : primaryColor,
-        weight: isSelected ? 3 : st.isInterchange ? 2.4 : 1.8,
+        weight: isSelected ? 3 : st.isInterchange ? 2.6 : 2,
         fillOpacity: 1,
       });
 
@@ -513,7 +534,7 @@ export default function HKMapCanvas({
         `${isZh ? st.name_zh : st.name_en} (${st.lines.map((l) => (isZh ? l.name_zh : l.code)).join(' · ')}) — ${
           isZh ? '點擊睇實時到站' : 'Click for live ETA'
         }`,
-        { direction: 'top', offset: [0, -6] }
+        { direction: 'top', offset: [0, -7] }
       );
 
       marker.on('click', (e) => {
@@ -644,11 +665,12 @@ export default function HKMapCanvas({
       const color =
         cp.vacancy >= 30 ? '#0d9468' : cp.vacancy > 0 ? '#d97706' : '#dc2626';
       const marker = L.circleMarker([cp.lat, cp.lng], {
-        radius: 5,
+        pane: 'carparkPane',
+        radius: 6,
         fillColor: color,
         color: '#ffffff',
-        weight: 1.3,
-        fillOpacity: 0.9,
+        weight: 1.5,
+        fillOpacity: 0.92,
       });
       marker.bindPopup(
         `<strong>${cp.name}</strong><br/>` +

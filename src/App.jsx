@@ -152,6 +152,7 @@ export default function App() {
     setSelectedKey(null);
     setSelectedMtrStation(code);
     setActiveView('map');
+    setOverlays((prev) => (prev.mtr ? prev : { ...prev, mtr: true }));
     const st = MTR_STATIONS[code];
     if (st) {
       setFlyTarget({ center: [st.lat, st.lng], zoom: 14, ts: Date.now() });

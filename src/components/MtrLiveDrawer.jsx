@@ -21,8 +21,18 @@ export default function MtrLiveDrawer({
   const station =
     MTR_STATION_LIST.find((s) => s.code === stationCode) || MTR_STATION_LIST[4];
 
-  const loadSchedule = useCallback(async () => {
+  useEffect(() => {
+    if (
+      selectedLineFilter !== 'ALL' &&
+      !station.lines.some((l) => l.code === selectedLineFilter)
+    ) {
+      setSelectedLineFilter('ALL');
+    }
+  }, [station, selectedLineFilter]);
+
+  const loadSchedule = useCallback(async (clearFirst = false) => {
     if (!station) return;
+    if (clearFirst) setSchedules([]);
     setLoading(true);
     try {
       const data = await fetchMtrStationSchedule(station.code, station.lines);
@@ -33,8 +43,8 @@ export default function MtrLiveDrawer({
   }, [station]);
 
   useEffect(() => {
-    loadSchedule();
-    const timer = setInterval(loadSchedule, 20000);
+    loadSchedule(true);
+    const timer = setInterval(() => loadSchedule(false), 20000);
     return () => clearInterval(timer);
   }, [loadSchedule]);
 
@@ -88,7 +98,7 @@ export default function MtrLiveDrawer({
           </div>
           <button
             className="btn btn-sm"
-            onClick={loadSchedule}
+            onClick={() => loadSchedule(false)}
             disabled={loading}
             title={isZh ? '立即刷新班次' : 'Refresh arrivals'}
           >
