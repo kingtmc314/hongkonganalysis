@@ -10,15 +10,30 @@ import {
   HeartPulse,
   Layers,
   Leaf,
+  Plane,
   RotateCcw,
   Ruler,
   Search,
+  ShieldCheck,
   TrainFront,
 } from 'lucide-react';
 import { REGIONS } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
 import { METRICS, METRIC_GROUPS } from '../utils/metrics';
+
+const TRUNK_ROUTE_META = [
+  { num: 1, zh: '香港仔 ↔ 沙田（紅隧/獅隧）', en: 'Aberdeen – Sha Tin (CHT/Lion Rock)' },
+  { num: 2, zh: '鰂魚涌 ↔ 馬料水（東隧/大老山）', en: 'Quarry Bay – Ma Liu Shui (EHC/Tate)' },
+  { num: 3, zh: '西營盤 ↔ 元朗（西隧/大欖）', en: 'Sai Ying Pun – Yuen Long (WHC/Tai Lam)' },
+  { num: 4, zh: '柴灣 ↔ 堅尼地城（中環灣仔繞道）', en: 'Chai Wan – Kennedy Town (CWB Bypass)' },
+  { num: 5, zh: '牛頭角 ↔ 荃灣（啟德隧道/西九）', en: 'Ngau Tau Kok – Tsuen Wan' },
+  { num: 6, zh: '西九龍 ↔ 將軍澳（中九龍/將藍隧）', en: 'West Kln – TKO (CKR / TKO-LT)' },
+  { num: 7, zh: '將軍澳 ↔ 葵涌（龍翔道/呈祥道）', en: 'TKO – Kwai Chung (Lung Cheung Rd)' },
+  { num: 8, zh: '大嶼山機場 ↔ 沙田（青馬/尖山）', en: 'Lantau Airport – Sha Tin (Tsing Ma)' },
+  { num: 9, zh: '新界環迴公路（荃灣/屯門/上水/沙田）', en: 'NT Circular (TW/TM/Sheung Shui/ST)' },
+  { num: 10, zh: '深圳灣口岸 ↔ 屯門藍地（港深西部）', en: 'Shenzhen Bay – Lam Tei' },
+];
 
 const HUB_TABS = [
   { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers'] },
@@ -99,6 +114,12 @@ export default function LeftControlPanel({
   onSelectEntity,
   onSelectMtrStation,
   onOpenRunningDrawer,
+  onOpenAirportDrawer,
+  onOpenBorderDrawer,
+  selectedTrunkNums,
+  onToggleTrunkNum,
+  onSelectAllTrunks,
+  activeHubOverride,
   onFocusPoi,
   sidebarOpen,
   onCloseSidebar,
@@ -106,6 +127,7 @@ export default function LeftControlPanel({
   const isZh = lang === 'zh';
   const [query, setQuery] = useState('');
   const [activeHub, setActiveHub] = useState('transport');
+  const effectiveHub = activeHubOverride || activeHub;
   const [openSec, setOpenSec] = useState({
     metrics: false,
     basemap: false,
@@ -610,18 +632,51 @@ export default function LeftControlPanel({
 
         {/* --- SUB-INTERFACES 3, 4, 5: TRANSPORT / FITNESS / CIVIC --- */}
         {activeHub !== 'schools' && activeHub !== 'medical' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {activeHub === 'transport' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                {onOpenAirportDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.5 }}
+                    onClick={() => {
+                      onOpenAirportDrawer();
+                      onCloseSidebar();
+                    }}
+                  >
+                    <Plane size={12} />
+                    <span>{isZh ? '機場航班/巴士' : 'Airport Hub'}</span>
+                  </button>
+                )}
+                {onOpenBorderDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.5, borderColor: '#0f766e', color: '#0f766e', fontWeight: 700 }}
+                    onClick={() => {
+                      onOpenBorderDrawer();
+                      onCloseSidebar();
+                    }}
+                  >
+                    <ShieldCheck size={12} />
+                    <span>{isZh ? '口岸實時人流' : 'Border Live'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {activeHub === 'fitness' && (
               <button
                 className="btn btn-sm btn-primary"
-                style={{ width: '100%', justifyContent: 'center', marginBottom: 4 }}
+                style={{ width: '100%', justifyContent: 'center', marginBottom: 2 }}
                 onClick={() => {
                   onOpenRunningDrawer();
                   onCloseSidebar();
                 }}
               >
                 <Footprints size={13} />
-                <span>{isZh ? '打開智能跑步路線推薦 (22 條)' : 'Open Smart Running Hub (22 Routes)'}</span>
+                <span>{isZh ? '打開智能跑步與行山徑專頁 (74 條)' : 'Open Smart Running & Hiking Hub'}</span>
               </button>
             )}
 
@@ -637,23 +692,94 @@ export default function LeftControlPanel({
               }}
             >
               {(HUB_LAYERS[activeHub] || []).map((item) => (
-                <label key={item.key} className="toggle-row" style={{ padding: '5px 4px', fontSize: 12 }}>
-                  <span className="toggle-left">
-                    <span className="region-swatch" style={{ background: item.dot, width: 8, height: 8 }} />
-                    <span>{isZh ? item.zh : item.en}</span>
-                    {item.live && <span className="live-tag">{isZh ? '實時' : 'LIVE'}</span>}
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={
-                      item.key === 'subdistricts'
-                        ? overlays.subdistricts || geoLevel === 'subdistrict'
-                        : !!overlays[item.key]
-                    }
-                    disabled={item.key === 'subdistricts' && geoLevel === 'subdistrict'}
-                    onChange={() => toggleOverlay(item.key)}
-                  />
-                </label>
+                <div key={item.key}>
+                  <label className="toggle-row" style={{ padding: '5px 4px', fontSize: 12 }}>
+                    <span className="toggle-left">
+                      <span className="region-swatch" style={{ background: item.dot, width: 8, height: 8 }} />
+                      <span>{isZh ? item.zh : item.en}</span>
+                      {item.live && <span className="live-tag">{isZh ? '實時' : 'LIVE'}</span>}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={
+                        item.key === 'subdistricts'
+                          ? overlays.subdistricts || geoLevel === 'subdistrict'
+                          : !!overlays[item.key]
+                      }
+                      disabled={item.key === 'subdistricts' && geoLevel === 'subdistrict'}
+                      onChange={() => toggleOverlay(item.key)}
+                    />
+                  </label>
+
+                  {/* Selectable Trunk Routes 1–10 Sub-Panel */}
+                  {item.key === 'trunk_routes' && overlays.trunk_routes && (
+                    <div
+                      style={{
+                        margin: '3px 2px 6px',
+                        padding: '7px 8px',
+                        borderRadius: 8,
+                        background: '#ffffff',
+                        border: '1px solid #cbd5e1',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: '#0f172a' }}>
+                          🛣️ {isZh ? '選擇顯示幹線（單條 / 多條 / 全部）' : 'Select Trunk Routes (1–10 or All)'}
+                        </span>
+                        <button
+                          type="button"
+                          className={`chip-pill ${(selectedTrunkNums?.length || 10) === 10 ? 'active' : ''}`}
+                          style={{ padding: '1px 7px', fontSize: 10 }}
+                          onClick={() => onSelectAllTrunks?.()}
+                        >
+                          {isZh ? '全部 1–10' : 'All 1–10'}
+                        </button>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4 }}>
+                        {TRUNK_ROUTE_META.map((tr) => {
+                          const isSelected = (selectedTrunkNums || []).includes(tr.num);
+                          const isAll = (selectedTrunkNums?.length || 10) === 10;
+                          return (
+                            <button
+                              key={tr.num}
+                              type="button"
+                              title={isZh ? `${tr.num}號幹線：${tr.zh}` : `Route ${tr.num}: ${tr.en}`}
+                              onClick={() => onToggleTrunkNum?.(tr.num)}
+                              style={{
+                                padding: '3px 0',
+                                borderRadius: 6,
+                                border: `1.8px solid ${isSelected ? '#0f172a' : '#cbd5e1'}`,
+                                background: isSelected ? (isAll ? '#fef08a' : '#facc15') : '#f8fafc',
+                                color: isSelected ? '#0f172a' : '#94a3b8',
+                                fontWeight: 900,
+                                fontSize: 11.5,
+                                cursor: 'pointer',
+                                boxShadow: isSelected && !isAll ? '0 1px 4px rgba(15,23,42,0.22)' : 'none',
+                              }}
+                            >
+                              {tr.num}號
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {selectedTrunkNums?.length === 1 && (
+                        <div style={{ fontSize: 10.5, color: '#0369a1', fontWeight: 600, marginTop: 5 }}>
+                          📍 {(() => {
+                            const m = TRUNK_ROUTE_META.find((x) => x.num === selectedTrunkNums[0]);
+                            return m ? (isZh ? `${m.num}號幹線：${m.zh}` : `Route ${m.num}: ${m.en}`) : '';
+                          })()}
+                        </div>
+                      )}
+                      <div style={{ fontSize: 10, color: '#64748b', marginTop: 4 }}>
+                        {isZh
+                          ? '提示：點擊幹線編號可單獨聚焦或組合多條幹線，點「全部 1–10」恢復全顯'
+                          : 'Tip: Tap route numbers to solo/combine routes, or All 1–10 to show all'}
+                      </div>
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           </div>

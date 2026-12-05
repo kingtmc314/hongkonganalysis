@@ -78,6 +78,7 @@ export default function App() {
   const [privateHospitalsData, setPrivateHospitalsData] = useState(null);
   const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
+  const [selectedTrunkNums, setSelectedTrunkNums] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
@@ -170,7 +171,7 @@ export default function App() {
       .then((data) => setHikingData(data))
       .catch((err) => console.error('Failed to load hiking trails dataset:', err));
 
-    fetch('./data/hk-airport.json?v=2')
+    fetch('./data/hk-airport.json?v=3')
       .then((r) => r.json())
       .then((data) => setAirportData(data))
       .catch((err) => console.error('Failed to load airport dataset:', err));
@@ -285,6 +286,8 @@ export default function App() {
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
     setShowRunningDrawer(false);
+    setShowAirportDrawer(false);
+    setShowBorderDrawer(false);
     setSelectedKey({ level: entity.level, id: entity.id });
     if (entity.level === 'subdistrict') {
       setGeoLevel('subdistrict');
@@ -301,6 +304,8 @@ export default function App() {
     setSelectedKey(null);
     setShowNearbyDrawer(false);
     setShowRunningDrawer(false);
+    setShowAirportDrawer(false);
+    setShowBorderDrawer(false);
     setSelectedMtrStation(code);
     setActiveView('map');
     setOverlays((prev) => (prev.mtr ? prev : { ...prev, mtr: true }));
@@ -434,6 +439,7 @@ export default function App() {
       setSelectedMtrStation(null);
       setShowRunningDrawer(false);
       setShowAirportDrawer(false);
+      setShowBorderDrawer(false);
       setShowNearbyDrawer(true);
       setActiveView('map');
       setLocError(null);
@@ -489,10 +495,69 @@ export default function App() {
     setLocError(null);
     setShowRunningDrawer(false);
     setShowAirportDrawer(false);
+    setShowBorderDrawer(false);
     setUserLocation({ lat, lng, accuracy: 50, simulated: true });
     setShowNearbyDrawer(true);
+    setActiveView('map');
     setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
   }, []);
+
+  const handleToggleTrunkNum = useCallback((num) => {
+    setOverlays((prev) => (prev.trunk_routes ? prev : { ...prev, trunk_routes: true }));
+    setSelectedTrunkNums((prev) => {
+      if (prev.length === 10) return [num];
+      if (prev.includes(num)) {
+        const next = prev.filter((x) => x !== num);
+        return next.length === 0 ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : next;
+      }
+      return [...prev, num].sort((a, b) => a - b);
+    });
+  }, []);
+
+  const handleSelectAllTrunks = useCallback(() => {
+    setOverlays((prev) => (prev.trunk_routes ? prev : { ...prev, trunk_routes: true }));
+    setSelectedTrunkNums([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  }, []);
+
+  const handleOpenSchoolsForArea = useCallback((entity) => {
+    if (!entity) return;
+    setOverlays((prev) => ({ ...prev, schools: true }));
+    const q = entity.name_zh ? entity.name_zh.replace(/區$/, '') : '';
+    setSchoolFilters({ level: 'all', finance: 'all', query: q });
+    if (entity.center) {
+      setFlyTarget({ center: entity.center, zoom: 14, ts: Date.now() });
+    } else if (entity.lat != null && entity.lng != null) {
+      setFlyTarget({ center: [entity.lat, entity.lng], zoom: 15, ts: Date.now() });
+    }
+  }, []);
+
+  const handleTopBarQuickAction = useCallback(
+    (action) => {
+      if (action === 'airport') {
+        handleOpenAirportDrawer();
+      } else if (action === 'border') {
+        handleOpenBorderDrawer();
+      } else if (action === 'finder') {
+        setActiveView('finder');
+      } else if (action === 'population') {
+        setActiveView('map');
+        setActiveMetric('population');
+      } else if (action === 'weather') {
+        setActiveView('map');
+        setOverlays((p) => ({ ...p, weather: true }));
+      } else if (action === 'aqhi') {
+        setActiveView('map');
+        setOverlays((p) => ({ ...p, aqhi: true }));
+      } else if (action === 'hospitals') {
+        setActiveView('map');
+        setOverlays((p) => ({ ...p, hospitals: true, private_hospitals: true }));
+      } else if (action === 'carparks') {
+        setActiveView('map');
+        setOverlays((p) => ({ ...p, carparks: true }));
+      }
+    },
+    [handleOpenAirportDrawer, handleOpenBorderDrawer]
+  );
 
   const handleFocusPoi = useCallback((lat, lng, overlayKey) => {
     if (overlayKey) {
@@ -530,10 +595,13 @@ export default function App() {
         setActiveView={setActiveView}
         compareCount={compareIds.length}
         liveData={liveData}
+        flightsData={flightsData}
+        borderData={borderData}
         loadingLive={loadingLive}
         onRefreshLive={loadLive}
         territorySummary={territorySummary}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        onQuickAction={handleTopBarQuickAction}
       />
 
       {activeView === 'map' && (
@@ -571,6 +639,11 @@ export default function App() {
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
             onOpenRunningDrawer={handleOpenRunningDrawer}
+            onOpenAirportDrawer={handleOpenAirportDrawer}
+            onOpenBorderDrawer={handleOpenBorderDrawer}
+            selectedTrunkNums={selectedTrunkNums}
+            onToggleTrunkNum={handleToggleTrunkNum}
+            onSelectAllTrunks={handleSelectAllTrunks}
             onFocusPoi={handleFocusPoi}
             sidebarOpen={sidebarOpen}
             onCloseSidebar={() => setSidebarOpen(false)}
@@ -614,6 +687,9 @@ export default function App() {
             onOpenRunningDrawer={handleOpenRunningDrawer}
             onOpenAirportDrawer={handleOpenAirportDrawer}
             onOpenBorderDrawer={handleOpenBorderDrawer}
+            selectedTrunkNums={selectedTrunkNums}
+            onToggleTrunkNum={handleToggleTrunkNum}
+            onSelectAllTrunks={handleSelectAllTrunks}
             onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
@@ -627,6 +703,9 @@ export default function App() {
               onRefreshBorder={refreshBorderData}
               refreshing={refreshingBorder}
               onFocusPoi={handleFocusPoi}
+              onSelectMtrStation={handleSelectMtrStation}
+              onOpenAirportDrawer={handleOpenAirportDrawer}
+              onSimulateLocation={handleSimulateLocation}
               onClose={() => setShowBorderDrawer(false)}
             />
           )}
@@ -640,6 +719,8 @@ export default function App() {
               onRefreshFlights={refreshFlightsData}
               onFocusPoi={handleFocusPoi}
               onSelectMtrStation={handleSelectMtrStation}
+              onOpenBorderDrawer={handleOpenBorderDrawer}
+              onSimulateLocation={handleSimulateLocation}
               onClose={() => setShowAirportDrawer(false)}
             />
           )}
@@ -704,6 +785,10 @@ export default function App() {
               onToggleCompare={handleToggleCompare}
               onSelectEntity={handleSelectEntity}
               onSelectMtrStation={handleSelectMtrStation}
+              onSimulateLocation={handleSimulateLocation}
+              onOpenRunningDrawer={handleOpenRunningDrawer}
+              onOpenSchoolsForArea={handleOpenSchoolsForArea}
+              onOpenFinderView={() => setActiveView('finder')}
               onClose={() => setSelectedKey(null)}
               onOpenCompareView={() => setActiveView('compare')}
             />

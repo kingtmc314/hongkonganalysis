@@ -3,9 +3,12 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ExternalLink,
+  LocateFixed,
   MapPin,
+  Plane,
   RefreshCw,
   ShieldCheck,
+  TrainFront,
   Users,
   X,
 } from 'lucide-react';
@@ -52,6 +55,15 @@ export function getQueueBadge(q, lang = 'zh', closedOverride = false) {
   };
 }
 
+const PORT_MTR_LINKS = {
+  LWS: { code: 'LOW', zh: '羅湖站港鐵實時', en: 'Lo Wu MTR Live' },
+  LSC: { code: 'LMC', zh: '落馬洲站港鐵實時', en: 'Lok Ma Chau MTR Live' },
+  HGP: { code: 'AUS', zh: '柯士甸站港鐵實時', en: 'Austin MTR Live' },
+  AIR: { code: 'AIR', zh: '機場快綫實時', en: 'AEL Live' },
+  MAC: { code: 'SHW', zh: '上環站港鐵實時', en: 'Sheung Wan MTR Live' },
+  CFT: { code: 'TST', zh: '尖沙咀站港鐵實時', en: 'TST MTR Live' },
+};
+
 const CAT_FILTERS = [
   { id: 'all', zh: '全部口岸', en: 'All Ports' },
   { id: 'rail', zh: '鐵路口岸', en: 'Rail' },
@@ -65,6 +77,9 @@ export default function BorderDrawer({
   onRefreshBorder,
   refreshing,
   onFocusPoi,
+  onSelectMtrStation,
+  onOpenAirportDrawer,
+  onSimulateLocation,
   onClose,
 }) {
   const isZh = lang === 'zh';
@@ -94,7 +109,7 @@ export default function BorderDrawer({
         <div className="inspector-breadcrumb">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#0f766e' }}>
             <ShieldCheck size={13} />
-            {isZh ? '入境事務處 · 全港出入境口岸實時數據' : 'ImmD · Live Control Points & Passenger Flow'}
+            {isZh ? '入境事務處 · 全港出入境口岸實時與接駁樞紐' : 'ImmD · Live Control Points & Transit Hub'}
           </span>
           <button
             className="btn btn-sm"
@@ -183,7 +198,7 @@ export default function BorderDrawer({
           <ExternalLink size={11} />
         </a>
 
-        {/* Control Point Cards */}
+        {/* Control Point Cards with Seamless Transit Connections */}
         <div className="child-list" style={{ gap: 8 }}>
           {points.map((cp) => {
             const isClosed = cp.status === 'closed' || cp.depQueue === 99;
@@ -193,15 +208,19 @@ export default function BorderDrawer({
             const arrTot = cp.arrPax?.total || 0;
             const sumTot = depTot + arrTot;
             const depPct = sumTot > 0 ? Math.round((depTot / sumTot) * 100) : 50;
+            const mtrLink = PORT_MTR_LINKS[cp.code];
+            const isAirportRelated = cp.code === 'AIR' || cp.code === 'HZM';
 
             return (
               <div
                 key={cp.code}
                 className="transport-card"
-                onClick={() => onFocusPoi(cp.lat, cp.lng, 'border_ports')}
-                style={{ cursor: 'pointer', borderColor: isClosed ? '#fecaca' : undefined }}
+                style={{ borderColor: isClosed ? '#fecaca' : undefined }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                <div
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, cursor: 'pointer' }}
+                  onClick={() => onFocusPoi(cp.lat, cp.lng, 'border_ports')}
+                >
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-primary)' }}>
                       {isZh ? cp.zh : cp.en}
@@ -251,6 +270,42 @@ export default function BorderDrawer({
                 <div style={{ fontSize: 10.5, color: '#0369a1', marginTop: 5, fontWeight: 600 }}>
                   🚌 {isZh ? cp.transportZh : cp.transportEn}
                 </div>
+
+                {/* Cross-Module Transit Action Buttons */}
+                {!isClosed && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7, paddingTop: 6, borderTop: '1px dashed var(--border-subtle)' }}>
+                    {mtrLink && onSelectMtrStation && (
+                      <button
+                        type="button"
+                        className="connect-pill"
+                        onClick={() => onSelectMtrStation(mtrLink.code)}
+                      >
+                        <TrainFront size={11} color="#0075c2" />
+                        <span>{isZh ? mtrLink.zh : mtrLink.en}</span>
+                      </button>
+                    )}
+                    {isAirportRelated && onOpenAirportDrawer && (
+                      <button
+                        type="button"
+                        className="connect-pill"
+                        onClick={onOpenAirportDrawer}
+                      >
+                        <Plane size={11} color="#0369a1" />
+                        <span>{isZh ? '實時航班與機場巴士' : 'Flights & Airport Buses'}</span>
+                      </button>
+                    )}
+                    {onSimulateLocation && (
+                      <button
+                        type="button"
+                        className="connect-pill"
+                        onClick={() => onSimulateLocation(cp.lat, cp.lng)}
+                      >
+                        <LocateFixed size={11} color="#2563eb" />
+                        <span>{isZh ? '口岸周邊巴士/配套' : 'Nearby Buses'}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

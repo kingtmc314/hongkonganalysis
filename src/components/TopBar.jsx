@@ -5,7 +5,9 @@ import {
   Globe,
   Map as MapIcon,
   Menu,
+  Plane,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { getAqhiBadgeStyle } from '../utils/metrics';
@@ -17,20 +19,29 @@ export default function TopBar({
   setActiveView,
   compareCount,
   liveData,
+  flightsData,
+  borderData,
   loadingLive,
   onRefreshLive,
   territorySummary,
   onToggleSidebar,
+  onQuickAction,
 }) {
   const isZh = lang === 'zh';
   const aqhiStyle = getAqhiBadgeStyle(territorySummary.avgAqhi);
 
   const liveCount =
-    1 + // MTR live on-demand API
+    2 + // MTR + Bus live APIs
     (liveData?.status?.hko ? 1 : 0) +
     (liveData?.status?.epd ? 1 : 0) +
     (liveData?.status?.ha ? 1 : 0) +
-    (liveData?.status?.td ? 1 : 0);
+    (liveData?.status?.td ? 1 : 0) +
+    (flightsData ? 1 : 0) +
+    (borderData ? 1 : 0);
+
+  const totalFlights =
+    (flightsData?.departures?.length || 0) + (flightsData?.arrivals?.length || 0);
+  const totalBorderPax = borderData?.summary?.totalAll || 0;
 
   return (
     <>
@@ -47,12 +58,12 @@ export default function TopBar({
           <div className="brand-mark">HK</div>
           <div>
             <h1 className="brand-title">
-              {isZh ? '香港地理數據儀表板' : 'HK InfoMap Pro'}
+              {isZh ? '香港全能地理與實時數據平台' : 'HK InfoMap Pro'}
             </h1>
             <div className="brand-subtitle">
               {isZh
-                ? '地政地圖 · 全10線實時港鐵 · 區域/18區/54分區'
-                : 'HK LandsD Map · Live 10-Line MTR · Regional/18D/54Sub'}
+                ? '地政地圖 · 港鐵/巴士/航班/口岸實時 · 3區/18區/54分區互聯'
+                : 'LandsD GIS · Live Rail/Bus/Flights/Border · 3R/18D/54Sub'}
             </div>
           </div>
         </div>
@@ -98,7 +109,7 @@ export default function TopBar({
             className="live-indicator"
             title={
               liveData?.status?.fetchedAt
-                ? `Updated: ${new Date(liveData.status.fetchedAt).toLocaleTimeString()} (HKO / EPD / HA / TD / MTR)`
+                ? `Updated: ${new Date(liveData.status.fetchedAt).toLocaleTimeString()} (HKO / EPD / HA / TD / MTR / Bus / HKIA / ImmD)`
                 : 'Connecting...'
             }
           >
@@ -109,8 +120,8 @@ export default function TopBar({
                   ? '同步中…'
                   : 'Syncing…'
                 : isZh
-                ? `實時 ${liveCount}/5 源`
-                : `Live ${liveCount}/5 APIs`}
+                ? `實時 ${liveCount}/8 源`
+                : `Live ${liveCount}/8 APIs`}
             </span>
           </div>
 
@@ -136,29 +147,44 @@ export default function TopBar({
         </div>
       </header>
 
+      {/* Interactive Live Command Ribbon — 1-Click Jump to Any Live Module */}
       <div className="kpi-ribbon" aria-label="Hong Kong Live Indicators">
-        <div className="kpi-item">
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('population')}
+          title={isZh ? '點擊切換人口熱力圖' : 'Switch to Population Map'}
+        >
           <span className="kpi-label">{isZh ? '全港人口' : 'HK Pop.'}</span>
           <span className="kpi-value num">
             {(territorySummary.totalPop / 1_000_000).toFixed(2)}M
           </span>
-          <span className="kpi-label num">
-            ({isZh ? '男' : 'M'}{territorySummary.malePct}% / {isZh ? '女' : 'F'}{territorySummary.femalePct}%)
-          </span>
-        </div>
+        </button>
         <div className="kpi-divider" />
-        <div className="kpi-item">
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('weather')}
+          title={isZh ? '點擊顯示天文台實時氣溫站' : 'Toggle HKO Live Weather'}
+        >
           <span className="kpi-label">{isZh ? '天文台氣溫' : 'Live Temp'}</span>
           <span className="kpi-value num">
             {territorySummary.avgTemp != null ? `${territorySummary.avgTemp}°C` : '—'}
           </span>
           {liveData?.humidity != null && (
-            <span className="kpi-label num">({liveData.humidity}% RH)</span>
+            <span className="kpi-label num">({liveData.humidity}%)</span>
           )}
-        </div>
+        </button>
         <div className="kpi-divider" />
-        <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '平均 AQHI' : 'Avg AQHI'}</span>
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('aqhi')}
+          title={isZh ? '點擊顯示環保署空氣質素站' : 'Toggle EPD AQHI'}
+        >
+          <span className="kpi-label">{isZh ? '空氣 AQHI' : 'Avg AQHI'}</span>
           <span
             className="kpi-value num"
             style={{
@@ -173,39 +199,78 @@ export default function TopBar({
               ? `${territorySummary.avgAqhi} · ${isZh ? aqhiStyle.label_zh : aqhiStyle.label_en}`
               : '—'}
           </span>
-        </div>
+        </button>
         <div className="kpi-divider" />
-        <div className="kpi-item">
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('hospitals')}
+          title={isZh ? '點擊顯示公立及私家醫院' : 'Show Public & Private Hospitals'}
+        >
           <span className="kpi-label">{isZh ? '急症輪候' : 'Avg A&E'}</span>
-          <span className="kpi-value num">
+          <span className="kpi-value num" style={{ color: '#b91c1c' }}>
             {territorySummary.avgAedWaitHrs != null
               ? `${territorySummary.avgAedWaitHrs}h`
               : '—'}
           </span>
-        </div>
+        </button>
         <div className="kpi-divider" />
-        <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '實時空置車位' : 'Live Park'}</span>
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('airport')}
+          title={isZh ? '點擊打開香港國際機場實時航班及巴士樞紐' : 'Open HKIA Live Flights & Buses'}
+        >
+          <Plane size={12} color="#0369a1" />
+          <span className="kpi-label">{isZh ? '今日航班' : 'Flights'}</span>
+          <span className="kpi-value num" style={{ color: '#0369a1' }}>
+            {totalFlights ? `${totalFlights}` : '—'}
+          </span>
+        </button>
+        <div className="kpi-divider" />
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('border')}
+          title={isZh ? '點擊打開全港出入境口岸實時輪候與人流' : 'Open Border Control Points Live Flow'}
+        >
+          <ShieldCheck size={12} color="#0f766e" />
+          <span className="kpi-label">{isZh ? '口岸人流' : 'Border Pax'}</span>
+          <span className="kpi-value num" style={{ color: '#0f766e' }}>
+            {totalBorderPax ? `${(totalBorderPax / 10000).toFixed(1)}${isZh ? '萬' : '0k'}` : '—'}
+          </span>
+        </button>
+        <div className="kpi-divider" />
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('carparks')}
+          title={isZh ? '點擊顯示全港實時停車場空位' : 'Show Live Carparks'}
+        >
+          <span className="kpi-label">{isZh ? '實時車位' : 'Live Park'}</span>
           <span className="kpi-value num">
             {territorySummary.totalParking != null
               ? territorySummary.totalParking.toLocaleString()
               : '—'}
           </span>
-        </div>
+        </button>
         <div className="kpi-divider" />
-        <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '入息中位數' : 'Med. Income'}</span>
-          <span className="kpi-value num">
-            HK${territorySummary.medianIncome.toLocaleString()}
-          </span>
-        </div>
-        <div className="kpi-divider" />
-        <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '平均呎價 / 回報' : 'Price / Yield'}</span>
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('finder')}
+          title={isZh ? '點擊打開買樓/租樓預算與校網選區器' : 'Open Smart Property & School Net Finder'}
+        >
+          <span className="kpi-label">{isZh ? '呎價 / 選區' : 'Price / Finder'}</span>
           <span className="kpi-value num">
             HK${territorySummary.avgPriceSqft.toLocaleString()} ({territorySummary.avgYield}%)
           </span>
-        </div>
+        </button>
 
         {liveData?.warnings?.length > 0 && (
           <>

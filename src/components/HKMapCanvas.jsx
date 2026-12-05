@@ -104,6 +104,9 @@ export default function HKMapCanvas({
   onOpenRunningDrawer,
   onOpenAirportDrawer,
   onOpenBorderDrawer,
+  selectedTrunkNums,
+  onToggleTrunkNum,
+  onSelectAllTrunks,
   onSelectRunRoute,
   onSelectEntity,
   onSelectMtrStation,
@@ -1787,7 +1790,7 @@ export default function HKMapCanvas({
     cctvLayerRef.current = group;
   }, [overlays.traffic_cctv, cctvData, isZh]);
 
-  // Render ALL 10 Hong Kong Strategic Trunk Routes (1號–10號幹線) + Real-Time Traffic Congestion Speed Color!
+  // Render Selected (or All 1–10) Hong Kong Strategic Trunk Routes + Real-Time Traffic Congestion Speed Color
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -1797,11 +1800,14 @@ export default function HKMapCanvas({
     }
     if (!overlays.trunk_routes || !trunkRoutes?.length) return;
 
+    const activeNums = selectedTrunkNums?.length ? selectedTrunkNums : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const isSingle = activeNums.length === 1;
     const group = L.layerGroup();
     const samples = liveTrafficAvgKmh?.samples || [];
 
     trunkRoutes.forEach((tr, idx) => {
-      // Sample live TD speed detector bucket for this trunk route
+      if (!activeNums.includes(tr.num)) return;
+
       const spd = samples.length
         ? Math.round(samples[Math.floor((idx / trunkRoutes.length) * samples.length)])
         : 52;
@@ -1814,16 +1820,16 @@ export default function HKMapCanvas({
       L.polyline(tr.coords, {
         pane: 'mtrTrackPane',
         color: '#ffffff',
-        weight: 6.5,
-        opacity: 0.78,
+        weight: isSingle ? 8.5 : 6.5,
+        opacity: 0.88,
         interactive: false,
       }).addTo(group);
 
       const line = L.polyline(tr.coords, {
         pane: 'mtrTrackPane',
         color,
-        weight: 3.8,
-        opacity: 0.92,
+        weight: isSingle ? 5.2 : 3.8,
+        opacity: 0.95,
       });
 
       const popupHtml =
@@ -1835,19 +1841,22 @@ export default function HKMapCanvas({
       line.bindPopup(popupHtml);
       line.addTo(group);
 
-      // Official Hong Kong Highway Route Shield Badge (Yellow/Green Shield with Route Number 1–10)
       const shieldIcon = L.divIcon({
-        className: '',
-        html: `<div style="background:#facc15;color:#0f172a;border:2px solid #0f172a;border-radius:6px;width:24px;height:20px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11.5px;box-shadow:0 1px 4px rgba(0,0,0,0.35)">${tr.num}</div>`,
-        iconSize: [24, 20],
-        iconAnchor: [12, 10],
+        className: 'stage-pin',
+        html: `<div style="background:#facc15;color:#0f172a;border:2px solid #0f172a;border-radius:6px;width:${isSingle ? 28 : 24}px;height:${isSingle ? 22 : 20}px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${isSingle ? 12.5 : 11.5}px;box-shadow:0 2px 6px rgba(0,0,0,0.35)">${tr.num}</div>`,
+        iconSize: [isSingle ? 28 : 24, isSingle ? 22 : 20],
+        iconAnchor: [isSingle ? 14 : 12, isSingle ? 11 : 10],
       });
       L.marker(tr.mid, { icon: shieldIcon, pane: 'mtrStationPane' }).bindPopup(popupHtml).addTo(group);
+
+      if (isSingle && tr.coords?.length) {
+        map.fitBounds(L.latLngBounds(tr.coords), { padding: [56, 56], maxZoom: 13 });
+      }
     });
 
     group.addTo(map);
     trunkLayerRef.current = group;
-  }, [overlays.trunk_routes, trunkRoutes, liveTrafficAvgKmh, isZh]);
+  }, [overlays.trunk_routes, trunkRoutes, selectedTrunkNums, liveTrafficAvgKmh, isZh]);
 
   // Render HKIA Hong Kong International Airport Facilities (13 Points)
   useEffect(() => {
@@ -2113,6 +2122,15 @@ export default function HKMapCanvas({
         </button>
 
         <button
+          id="btn-quick-trunks"
+          className={`btn btn-sm hud-card ${overlays.trunk_routes ? 'btn-active' : ''}`}
+          onClick={() => setOverlays((p) => ({ ...p, trunk_routes: !p.trunk_routes }))}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#facc15', color: '#0f172a', border: '1.5px solid #0f172a', borderRadius: 4, fontSize: 9.5, fontWeight: 900, padding: '0 4px', lineHeight: 1.2 }}>1-10</span>
+          <span>{isZh ? '公路幹線' : 'Routes'}</span>
+        </button>
+
+        <button
           id="btn-quick-parking"
           className={`btn btn-sm hud-card ${overlays.carparks ? 'btn-active' : ''}`}
           onClick={() => setOverlays((p) => ({ ...p, carparks: !p.carparks }))}
@@ -2124,10 +2142,10 @@ export default function HKMapCanvas({
         <button
           id="btn-quick-hosp"
           className={`btn btn-sm hud-card ${overlays.hospitals ? 'btn-active' : ''}`}
-          onClick={() => setOverlays((p) => ({ ...p, hospitals: !p.hospitals }))}
+          onClick={() => setOverlays((p) => ({ ...p, hospitals: !p.hospitals, private_hospitals: !p.hospitals }))}
         >
           <Cross size={14} color="#b91c1c" />
-          <span>{isZh ? '急症輪候' : 'A&E'}</span>
+          <span>{isZh ? '公/私院急症' : 'Hospitals'}</span>
         </button>
 
         <button
@@ -2145,6 +2163,37 @@ export default function HKMapCanvas({
           </div>
         )}
       </div>
+
+      {/* Floating On-Map Highway Trunk Route 1–10 Selector Bar */}
+      {overlays.trunk_routes && (
+        <div className="trunk-selector-bar hud-card">
+          <span style={{ fontSize: 11, fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
+            🛣️ {isZh ? '幹線：' : 'Routes:'}
+          </span>
+          <button
+            type="button"
+            className={`trunk-shield-btn ${(selectedTrunkNums?.length || 10) === 10 ? 'all-active' : ''}`}
+            onClick={() => onSelectAllTrunks?.()}
+          >
+            {isZh ? '全部' : 'All'}
+          </button>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
+            const isSel = (selectedTrunkNums || []).includes(num);
+            const isAll = (selectedTrunkNums?.length || 10) === 10;
+            return (
+              <button
+                key={num}
+                type="button"
+                className={`trunk-shield-btn ${isSel ? (isAll ? 'shield-soft' : 'shield-active') : ''}`}
+                onClick={() => onToggleTrunkNum?.(num)}
+                title={isZh ? `點擊顯示/切換 ${num}號幹線` : `Toggle Route ${num}`}
+              >
+                {num}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Top-Right Hover HUD */}
       {hovered && (

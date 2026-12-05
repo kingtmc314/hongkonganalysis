@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bus,
   CloudSun,
   ExternalLink,
+  LocateFixed,
   MapPin,
   Plane,
   PlaneLanding,
   PlaneTakeoff,
   RefreshCw,
   Search,
+  ShieldCheck,
   TrainFront,
   X,
 } from 'lucide-react';
@@ -48,6 +50,8 @@ export default function AirportDrawer({
   onRefreshFlights,
   onFocusPoi,
   onSelectMtrStation,
+  onOpenBorderDrawer,
+  onSimulateLocation,
   onClose,
 }) {
   const isZh = lang === 'zh';
@@ -58,68 +62,127 @@ export default function AirportDrawer({
   const [busQuery, setBusQuery] = useState('');
   const [aelData, setAelData] = useState(null);
   const [loadingLive, setLoadingLive] = useState(true);
-  const [lwbEtas, setLwbEtas] = useState({});
-  const [ctbEtas, setCtbEtas] = useState({});
+  const [busEtas, setBusEtas] = useState({}); // { route: ['3分', '18分'] }
+  const [loadingBuses, setLoadingBuses] = useState(false);
 
-  const lwbStopId = airportData?.gtcStops?.lwb || '7CB61EFB024D9025';
-  const ctbStopId = airportData?.gtcStops?.ctb || '001837';
+  const formatMins = useCallback(
+    (iso) => {
+      if (!iso) return null;
+      const diff = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+      if (Number.isNaN(diff) || diff < -1 || diff > 120) return null;
+      return diff <= 0 ? (isZh ? '即將開出' : 'Now') : `${diff}${isZh ? '分' : 'm'}`;
+    },
+    [isZh]
+  );
 
-  const formatMins = (iso) => {
-    if (!iso) return null;
-    const diff = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
-    if (Number.isNaN(diff) || diff < -1) return null;
-    return diff <= 0 ? (isZh ? '即將開出' : 'Now') : `${diff}${isZh ? '分' : 'm'}`;
-  };
+  // Batch-load live ETAs for ALL 67 Airport Bus Routes (19 LWB stops + all active CTB routes)
+  const loadAllBusEtas = useCallback(async () => {
+    const routes = airportData?.busRoutes || [];
+    if (!routes.length) return;
+    setLoadingBuses(true);
+    try {
+      const { mins: nowMins } = getHktNow();
+      const isOvernightWindow = nowMins <= 345 || nowMins >= 1425; // 23:45 - 05:45 HKT
 
-  const loadLiveTransport = async () => {
+      // 1. Fetch all unique LWB airport stops in parallel
+      const lwbStopIds =
+        airportData?.lwbStopIds?.length
+          ? airportData.lwbStopIds
+          : [...new Set(routes.filter((r) => r.op === 'LWB' && r.stopId).map((r) => r.stopId))];
+
+      const ctbTargets = routes.filter(
+        (r) => r.op === 'CTB' && (r.cat !== 'N' || isOvernightWindow)
+      );
+
+      const [lwbResults, ctbResults] = await Promise.all([
+        Promise.allSettled(
+          lwbStopIds.map((sid) =>
+            fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${sid}`)
+              .then((r) => r.json())
+              .then((j) => ({ sid, rows: j?.data || [] }))
+          )
+        ),
+        Promise.allSettled(
+          ctbTargets.map((b) =>
+            fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${b.stopId || '001837'}/${b.route}`)
+              .then((r) => r.json())
+              .then((j) => ({ route: b.route, dir: b.dir, rows: j?.data || [] }))
+          )
+        ),
+      ]);
+
+      const nextEtas = {};
+
+      // Index LWB results by (route, stopId) and fallback by route
+      const lwbByStop = {};
+      const lwbByRoute = {};
+      lwbResults.forEach((res) => {
+        if (res.status !== 'fulfilled') return;
+        const { sid, rows } = res.value;
+        rows.forEach((row) => {
+          const m = formatMins(row.eta);
+          if (!row.route || !m) return;
+          const k = `${row.route}__${sid}`;
+          if (!lwbByStop[k]) lwbByStop[k] = [];
+          if (lwbByStop[k].length < 3 && !lwbByStop[k].includes(m)) lwbByStop[k].push(m);
+          if (!lwbByRoute[row.route]) lwbByRoute[row.route] = [];
+          if (lwbByRoute[row.route].length < 3 && !lwbByRoute[row.route].includes(m)) {
+            lwbByRoute[row.route].push(m);
+          }
+        });
+      });
+
+      routes.forEach((b) => {
+        if (b.op === 'LWB') {
+          const exact = lwbByStop[`${b.route}__${b.stopId}`];
+          nextEtas[b.route] = exact?.length ? exact : lwbByRoute[b.route] || [];
+        }
+      });
+
+      ctbResults.forEach((res) => {
+        if (res.status !== 'fulfilled') return;
+        const { route, dir, rows } = res.value;
+        // Prefer matching direction from airport, fallback to any direction with valid ETA
+        const dirRows = dir ? rows.filter((x) => !x.dir || x.dir === dir) : rows;
+        const source = dirRows.length ? dirRows : rows;
+        const times = [];
+        source.forEach((x) => {
+          const m = formatMins(x.eta);
+          if (m && times.length < 3 && !times.includes(m)) times.push(m);
+        });
+        nextEtas[route] = times;
+      });
+
+      setBusEtas(nextEtas);
+    } catch {
+      // ignore transient error
+    } finally {
+      setLoadingBuses(false);
+    }
+  }, [airportData, formatMins]);
+
+  const loadLiveTransport = useCallback(async () => {
     setLoadingLive(true);
     try {
-      const [aelRes, lwbRes] = await Promise.allSettled([
+      const [aelRes] = await Promise.allSettled([
         fetch('https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=AEL&sta=AIR').then((r) => r.json()),
-        fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${lwbStopId}`).then((r) => r.json()),
+        loadAllBusEtas(),
         onRefreshFlights ? onRefreshFlights() : Promise.resolve(),
       ]);
       if (aelRes.status === 'fulfilled') {
         const entry = aelRes.value?.data?.['AEL-AIR'] || {};
         setAelData({ down: entry.DOWN || [], up: entry.UP || [] });
       }
-      if (lwbRes.status === 'fulfilled') {
-        const rows = lwbRes.value?.data || [];
-        const grouped = {};
-        for (const row of rows) {
-          const rt = row.route;
-          const m = formatMins(row.eta);
-          if (!rt || !m) continue;
-          if (!grouped[rt]) grouped[rt] = [];
-          if (grouped[rt].length < 3 && !grouped[rt].includes(m)) grouped[rt].push(m);
-        }
-        setLwbEtas(grouped);
-      }
-    } catch {
-      // ignore
     } finally {
       setLoadingLive(false);
     }
-  };
+  }, [loadAllBusEtas, onRefreshFlights]);
 
   useEffect(() => {
     loadLiveTransport();
-  }, []);
-
-  const fetchCtbRouteEta = async (route) => {
-    setCtbEtas((prev) => ({ ...prev, [route]: 'loading' }));
-    try {
-      const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${ctbStopId}/${route}`);
-      const json = await res.json();
-      const times = (json?.data || [])
-        .map((x) => formatMins(x.eta))
-        .filter(Boolean)
-        .slice(0, 3);
-      setCtbEtas((prev) => ({ ...prev, [route]: times.length ? times : 'none' }));
-    } catch {
-      setCtbEtas((prev) => ({ ...prev, [route]: 'none' }));
-    }
-  };
+    const timer = setInterval(loadAllBusEtas, 45000);
+    return () => clearInterval(timer);
+  }, [loadLiveTransport, loadAllBusEtas]);
 
   const airportWeather = useMemo(() => {
     const stations = liveData?.weatherStations || [];
@@ -145,7 +208,6 @@ export default function AirportDrawer({
         return hay.includes(q);
       });
     } else if (flightWindow === 'upcoming') {
-      // Show flights within [-60m, +360m] of current HKT; if none (e.g. late night), show last 40
       const windowed = list.filter((f) => {
         const fm = parseTimeToMins(f.time);
         return fm >= nowMins - 60 && fm <= nowMins + 360;
@@ -162,7 +224,7 @@ export default function AirportDrawer({
     return all.filter((b) => {
       if (busCat !== 'all' && b.cat !== busCat) return false;
       if (q) {
-        const hay = `${b.route} ${b.destZh} ${b.destEn} ${b.op}`.toLowerCase();
+        const hay = `${b.route} ${b.destZh} ${b.destEn} ${b.op} ${b.stopZh || ''}`.toLowerCase();
         return hay.includes(q);
       }
       return true;
@@ -173,6 +235,9 @@ export default function AirportDrawer({
   const upTrains = aelData?.up || [];
   const depCount = flightsData?.departures?.length || 0;
   const arrCount = flightsData?.arrivals?.length || 0;
+  const { mins: nowMins } = getHktNow();
+  const isNightNow = nowMins <= 330 || nowMins >= 1440;
+  const activeLiveBusCount = Object.values(busEtas).filter((arr) => arr?.length > 0).length;
 
   return (
     <aside className="inspector" aria-label="Hong Kong International Airport Hub">
@@ -181,7 +246,7 @@ export default function AirportDrawer({
         <div className="inspector-breadcrumb">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#0369a1' }}>
             <Plane size={13} />
-            {isZh ? 'HKIA 香港國際機場 · 航班與交通樞紐' : 'HKIA Hong Kong Airport · Flights & Bus Hub'}
+            {isZh ? 'HKIA 香港國際機場 · 航班與全港巴士實時樞紐' : 'HKIA Hong Kong Airport · Live Flights & Buses'}
           </span>
           <button
             className="btn btn-sm"
@@ -200,26 +265,46 @@ export default function AirportDrawer({
             </h2>
             <div className="inspector-subtitle">
               {isZh
-                ? `航班更新：${flightsData?.updatedAtHkt || '—'} HKT · 今日 ${depCount} 離港 / ${arrCount} 抵港`
-                : `Flights: ${flightsData?.updatedAtHkt || '—'} HKT · ${depCount} Dep / ${arrCount} Arr`}
+                ? `今日 ${depCount} 離港 / ${arrCount} 抵港 · ${activeLiveBusCount} 條巴士線實時到站中`
+                : `${depCount} Dep / ${arrCount} Arr · ${activeLiveBusCount} Live Bus Routes`}
             </div>
           </div>
           <button
             className="btn btn-sm"
             onClick={loadLiveTransport}
-            disabled={loadingLive}
-            title={isZh ? '刷新航班及交通數據' : 'Refresh Live Data'}
+            disabled={loadingLive || loadingBuses}
+            title={isZh ? '刷新航班及全港機場巴士實時班次' : 'Refresh Live Flights & Buses'}
           >
-            <RefreshCw size={12} className={loadingLive ? 'spin' : ''} />
+            <RefreshCw size={12} className={loadingLive || loadingBuses ? 'spin' : ''} />
           </button>
         </div>
 
+        {/* Cross-Hub Quick Links (機場 ↔ 口岸人流 ↔ 機場快綫 ↔ 周邊配套) */}
+        <div style={{ display: 'flex', gap: 5, marginTop: 8, flexWrap: 'wrap' }}>
+          {onOpenBorderDrawer && (
+            <button type="button" className="connect-pill" onClick={onOpenBorderDrawer}>
+              <ShieldCheck size={12} color="#0f766e" />
+              <span>{isZh ? '機場/港珠澳口岸人流' : 'Border Queue'}</span>
+            </button>
+          )}
+          <button type="button" className="connect-pill" onClick={() => onSelectMtrStation('AIR')}>
+            <TrainFront size={12} color="#00888a" />
+            <span>{isZh ? '機場快綫實時' : 'AEL Live'}</span>
+          </button>
+          {onSimulateLocation && (
+            <button type="button" className="connect-pill" onClick={() => onSimulateLocation(22.3156, 113.9364)}>
+              <LocateFixed size={12} color="#2563eb" />
+              <span>{isZh ? '機場周邊配套' : 'Nearby Hub'}</span>
+            </button>
+          )}
+        </div>
+
         {/* 4-Tab Navigation: Departures | Arrivals | Airport Buses | Facilities */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, marginTop: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, marginTop: 9 }}>
           {[
             { id: 'departures', icon: PlaneTakeoff, zh: '離港航班', en: 'Depart' },
             { id: 'arrivals', icon: PlaneLanding, zh: '抵港航班', en: 'Arrive' },
-            { id: 'buses', icon: Bus, zh: '機場巴士', en: 'Buses' },
+            { id: 'buses', icon: Bus, zh: `巴士(${airportData?.busRoutes?.length || 65})`, en: 'Buses' },
             { id: 'facilities', icon: Plane, zh: '設施/快綫', en: 'Hub' },
           ].map((t) => {
             const Icon = t.icon;
@@ -428,7 +513,7 @@ export default function AirportDrawer({
           </>
         )}
 
-        {/* === TAB 3: ALL 65 AIRPORT BUSES === */}
+        {/* === TAB 3: ALL AIRPORT BUSES WITH AUTO-LOADED MULTI-STOP LIVE ETA === */}
         {activeTab === 'buses' && (
           <>
             <div className="ui-card" style={{ padding: 10 }}>
@@ -438,7 +523,7 @@ export default function AirportDrawer({
                   type="text"
                   value={busQuery}
                   onChange={(e) => setBusQuery(e.target.value)}
-                  placeholder={isZh ? '搜尋路線或地區 (如 A21, 銅鑼灣, 沙田, 屯門)...' : 'Search route or district (A21, Central, Sha Tin)...'}
+                  placeholder={isZh ? '搜尋路線或地區 (如 A21, A31, E21, S1, 銅鑼灣, 沙田, 屯門)...' : 'Search route or district (A21, A31, S1, Central, Sha Tin)...'}
                   style={{
                     width: '100%',
                     padding: '6px 10px 6px 28px',
@@ -462,10 +547,14 @@ export default function AirportDrawer({
                   </button>
                 ))}
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 6 }}>
-                {isZh
-                  ? `顯示 ${filteredBuses.length} 條路線 · 龍運 LWB 自動載入實時班次，城巴 CTB 點擊路線查實時到站`
-                  : `Showing ${filteredBuses.length} routes · Live ETA for LWB auto-loaded, tap CTB routes for live ETA`}
+              <div style={{ fontSize: 10.5, color: '#0f766e', fontWeight: 600, marginTop: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>
+                  {loadingBuses
+                    ? isZh ? '🔄 正在同步全港城巴及龍運 19 個機場月台實時班次…' : '🔄 Syncing all CTB & LWB airport bays…'
+                    : isZh
+                    ? `🟢 已自動連接城巴 CTB 及龍運 LWB 全機場月台實時 API (${activeLiveBusCount} 線有車)`
+                    : `🟢 Connected to all CTB & LWB airport bay live APIs (${activeLiveBusCount} active)`}
+                </span>
               </div>
             </div>
 
@@ -478,15 +567,12 @@ export default function AirportDrawer({
                   : b.cat === 'E' ? '#0284c7'
                   : b.cat === 'S' ? '#16a34a'
                   : '#6d28d9';
-                const liveTimes = isCtb ? ctbEtas[b.route] : lwbEtas[b.route];
+                const liveTimes = busEtas[b.route] || [];
+                const isOvernightRoute = b.cat === 'N';
+                const isTungChungShuttle = b.cat === 'S' && b.route !== 'S52';
 
                 return (
-                  <div
-                    key={b.route}
-                    className="transport-card"
-                    onClick={() => isCtb && fetchCtbRouteEta(b.route)}
-                    style={{ cursor: isCtb ? 'pointer' : 'default' }}
-                  >
+                  <div key={b.route} className="transport-card">
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                         <span
@@ -501,6 +587,7 @@ export default function AirportDrawer({
                           </div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 3, fontSize: 10.5, color: 'var(--text-muted)' }}>
                             <span>{isCtb ? (isZh ? '城巴 CTB' : 'Citybus') : (isZh ? '龍運 LWB' : 'Long Win')}</span>
+                            <span>· 📍 {b.stopZh || (isZh ? '機場地面運輸中心' : 'Airport GTC')}</span>
                             <span>· 🕒 {b.hours}</span>
                           </div>
                         </div>
@@ -510,24 +597,36 @@ export default function AirportDrawer({
                       </span>
                     </div>
 
-                    <div style={{ marginTop: 6, paddingTop: 5, borderTop: '1px dashed var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
+                    <div style={{ marginTop: 6, paddingTop: 5, borderTop: '1px dashed var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 11, flexWrap: 'wrap' }}>
                       <span style={{ color: 'var(--text-muted)' }}>
-                        {isZh ? '機場總站實時開出：' : 'Live GTC Departure:'}
+                        {isZh ? '機場實時班次：' : 'Live Departure:'}
                       </span>
-                      {liveTimes === 'loading' ? (
-                        <span style={{ color: '#0284c7', fontWeight: 600 }}>{isZh ? '載入中…' : 'Loading…'}</span>
-                      ) : Array.isArray(liveTimes) && liveTimes.length > 0 ? (
-                        <span className="num" style={{ color: '#15803d', fontWeight: 700 }}>
+
+                      {loadingBuses && liveTimes.length === 0 ? (
+                        <span style={{ color: '#0284c7', fontWeight: 600 }}>{isZh ? '同步中…' : 'Syncing…'}</span>
+                      ) : liveTimes.length > 0 ? (
+                        <span className="num" style={{ color: '#15803d', fontWeight: 800 }}>
                           🟢 {liveTimes.join(' · ')}
                         </span>
-                      ) : liveTimes === 'none' ? (
-                        <span style={{ color: '#94a3b8' }}>{isZh ? '暫無班次（非服務時段）' : 'No upcoming bus'}</span>
-                      ) : isCtb ? (
-                        <span style={{ color: '#0284c7', fontWeight: 600 }}>
-                          {isZh ? '點擊查實時班次 ›' : 'Tap for Live ETA ›'}
+                      ) : isOvernightRoute && !isNightNow ? (
+                        <span style={{ color: '#6d28d9', fontWeight: 600, fontSize: 10.5 }}>
+                          🌙 {isZh ? `通宵線（${b.hours} 服務）` : `Overnight (${b.hours})`}
                         </span>
                       ) : (
-                        <span style={{ color: '#94a3b8' }}>{isZh ? '暫無即時班次' : 'No live ETA'}</span>
+                        <span style={{ color: '#64748b', fontSize: 10.5 }}>
+                          🕒 {isZh ? `非服務時段／尾班已過 (${b.hours})` : `Outside service window (${b.hours})`}
+                        </span>
+                      )}
+
+                      {isTungChungShuttle && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ padding: '1px 6px', fontSize: 10 }}
+                          onClick={() => onSelectMtrStation('TUC')}
+                        >
+                          🚆 {isZh ? '轉東涌站港鐵 ›' : 'Tung Chung MTR ›'}
+                        </button>
                       )}
                     </div>
                   </div>

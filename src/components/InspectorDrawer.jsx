@@ -1,4 +1,16 @@
-import { Check, ChevronRight, GitCompareArrows, MapPin, Plus, TrainFront, X } from 'lucide-react';
+import {
+  Check,
+  ChevronRight,
+  Footprints,
+  GitCompareArrows,
+  GraduationCap,
+  Home,
+  LocateFixed,
+  MapPin,
+  Plus,
+  TrainFront,
+  X,
+} from 'lucide-react';
 import { DISTRICT_BY_ID, REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { getAqhiBadgeStyle } from '../utils/metrics';
@@ -12,6 +24,10 @@ export default function InspectorDrawer({
   onToggleCompare,
   onSelectEntity,
   onSelectMtrStation,
+  onSimulateLocation,
+  onOpenRunningDrawer,
+  onOpenSchoolsForArea,
+  onOpenFinderView,
   onClose,
   onOpenCompareView,
 }) {
@@ -138,6 +154,50 @@ export default function InspectorDrawer({
             <GitCompareArrows size={14} />
             <span>{isZh ? '對比頁' : 'Compare'}</span>
           </button>
+        </div>
+
+        {/* Cross-Module Quick Connections (區域互聯互通快捷鍵) */}
+        <div className="connect-grid" style={{ marginTop: 8 }}>
+          {entity.center && onSimulateLocation && (
+            <button
+              type="button"
+              className="connect-pill"
+              onClick={() => onSimulateLocation(entity.center[0], entity.center[1])}
+            >
+              <LocateFixed size={12} color="#2563eb" />
+              <span>{isZh ? '本區周邊配套' : 'Nearby Hub'}</span>
+            </button>
+          )}
+          {onOpenSchoolsForArea && (
+            <button
+              type="button"
+              className="connect-pill"
+              onClick={() => onOpenSchoolsForArea(entity)}
+            >
+              <GraduationCap size={12} color="#1d4ed8" />
+              <span>{isZh ? '本區學校校網' : 'Area Schools'}</span>
+            </button>
+          )}
+          {onOpenRunningDrawer && (
+            <button
+              type="button"
+              className="connect-pill"
+              onClick={onOpenRunningDrawer}
+            >
+              <Footprints size={12} color="#ea580c" />
+              <span>{isZh ? '跑步與行山徑' : 'Run & Hike'}</span>
+            </button>
+          )}
+          {onOpenFinderView && (
+            <button
+              type="button"
+              className="connect-pill"
+              onClick={onOpenFinderView}
+            >
+              <Home size={12} color="#0d9468" />
+              <span>{isZh ? '買樓按揭計算' : 'Buy/Rent Calc'}</span>
+            </button>
+          )}
         </div>
       </div>
 
