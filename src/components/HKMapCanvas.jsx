@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Car, Compass, Cross, TrainFront, Trash2, Wind } from 'lucide-react';
+import { Car, Compass, Cross, LocateFixed, TrainFront, Trash2, Wind } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import {
@@ -79,6 +79,10 @@ export default function HKMapCanvas({
   liveData,
   selectedEntity,
   selectedMtrStation,
+  userLocation,
+  locLoading,
+  showNearbyDrawer,
+  onLocateMe,
   onSelectEntity,
   onSelectMtrStation,
   flyTarget,
@@ -96,6 +100,7 @@ export default function HKMapCanvas({
   const carparkLayerRef = useRef(null);
   const mtrLayerRef = useRef(null);
   const measureLayerRef = useRef(null);
+  const userLocLayerRef = useRef(null);
 
   const [geoJson, setGeoJson] = useState(null);
   const [mtrGeoJson, setMtrGeoJson] = useState(null);
@@ -700,6 +705,49 @@ export default function HKMapCanvas({
     carparkLayerRef.current = group;
   }, [overlays.carparks, liveData, regionFilter, districtMap, isZh]);
 
+  // Render User Live GPS Marker + Accuracy Circle
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (userLocLayerRef.current) {
+      map.removeLayer(userLocLayerRef.current);
+      userLocLayerRef.current = null;
+    }
+    if (!userLocation) return;
+
+    const group = L.layerGroup();
+    if (userLocation.accuracy && userLocation.accuracy < 3000) {
+      L.circle([userLocation.lat, userLocation.lng], {
+        radius: Math.max(30, userLocation.accuracy),
+        color: '#2563eb',
+        weight: 1.2,
+        fillColor: '#3b82f6',
+        fillOpacity: 0.14,
+        interactive: false,
+      }).addTo(group);
+    }
+
+    const gpsIcon = L.divIcon({
+      className: '',
+      html: `<div class="hk-gps-beacon"><span class="hk-gps-ring"></span><span class="hk-gps-core"></span></div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+
+    const m = L.marker([userLocation.lat, userLocation.lng], {
+      icon: gpsIcon,
+      zIndexOffset: 900,
+    });
+    m.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
+      onLocateMe(true);
+    });
+    m.addTo(group);
+
+    group.addTo(map);
+    userLocLayerRef.current = group;
+  }, [userLocation, onLocateMe]);
+
   const handleResetView = () => {
     mapRef.current?.flyTo(HK_DEFAULT_CENTER, HK_DEFAULT_ZOOM, { duration: 0.65 });
   };
@@ -710,6 +758,16 @@ export default function HKMapCanvas({
 
       {/* Top-Left Effortless One-Click Quick Action Toolbar */}
       <div className="map-toolbar-top">
+        <button
+          id="btn-my-location"
+          className={`btn btn-sm hud-card ${showNearbyDrawer ? 'btn-active' : ''}`}
+          onClick={() => onLocateMe(false)}
+          disabled={locLoading}
+        >
+          <LocateFixed size={14} color="#2563eb" className={locLoading ? 'spin' : ''} />
+          <span>{isZh ? '我的位置' : 'My Location'}</span>
+        </button>
+
         <button
           id="btn-reset-map"
           className="btn btn-sm hud-card"

@@ -6,6 +6,7 @@ import HKMapCanvas from './components/HKMapCanvas';
 import InspectorDrawer from './components/InspectorDrawer';
 import LeftControlPanel from './components/LeftControlPanel';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
+import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import SmartFinderView from './components/SmartFinderView';
 import TopBar from './components/TopBar';
 import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
@@ -36,6 +37,11 @@ export default function App() {
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
+  const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, simulated? }
+  const [locLoading, setLocLoading] = useState(false);
+  const [locError, setLocError] = useState(null);
+  const [showNearbyDrawer, setShowNearbyDrawer] = useState(false);
+
   const [flyTarget, setFlyTarget] = useState(null);
   const [compareIds, setCompareIds] = useState([
     'region:hki',
@@ -136,6 +142,7 @@ export default function App() {
   const handleSelectEntity = useCallback((entity) => {
     if (!entity) return;
     setSelectedMtrStation(null);
+    setShowNearbyDrawer(false);
     setSelectedKey({ level: entity.level, id: entity.id });
     if (entity.level === 'subdistrict') {
       setGeoLevel('subdistrict');
@@ -150,6 +157,7 @@ export default function App() {
   const handleSelectMtrStation = useCallback((code) => {
     if (!code) return;
     setSelectedKey(null);
+    setShowNearbyDrawer(false);
     setSelectedMtrStation(code);
     setActiveView('map');
     setOverlays((prev) => (prev.mtr ? prev : { ...prev, mtr: true }));
@@ -157,6 +165,68 @@ export default function App() {
     if (st) {
       setFlyTarget({ center: [st.lat, st.lng], zoom: 14, ts: Date.now() });
     }
+  }, []);
+
+  const handleLocateMe = useCallback(
+    (justOpenIfCached = false) => {
+      setSelectedKey(null);
+      setSelectedMtrStation(null);
+      setShowNearbyDrawer(true);
+      setActiveView('map');
+      setLocError(null);
+
+      if (justOpenIfCached && userLocation) {
+        setFlyTarget({ center: [userLocation.lat, userLocation.lng], zoom: 15, ts: Date.now() });
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        setLocError(
+          lang === 'zh'
+            ? '此瀏覽器不支援 GPS 定位，請改用下方模擬地點或更新瀏覽器。'
+            : 'Geolocation is not supported by this browser.'
+        );
+        return;
+      }
+
+      setLocLoading(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const loc = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            simulated: false,
+          };
+          setUserLocation(loc);
+          setLocLoading(false);
+          setFlyTarget({ center: [loc.lat, loc.lng], zoom: 15, ts: Date.now() });
+        },
+        (err) => {
+          setLocLoading(false);
+          setLocError(
+            lang === 'zh'
+              ? err.code === 1
+                ? '定位權限被拒絕。請於瀏覽器設定允許位置存取，或直接點選香港熱門地點體驗附近實時數據。'
+                : '暫時未能取得 GPS 訊號，請稍後重試。'
+              : err.message || 'Unable to retrieve your location.'
+          );
+          // Provide Central fallback location if none yet so user can still explore immediately
+          setUserLocation((prev) =>
+            prev || { lat: 22.2819, lng: 114.1582, accuracy: 80, simulated: true }
+          );
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+      );
+    },
+    [lang, userLocation]
+  );
+
+  const handleSimulateLocation = useCallback((lat, lng) => {
+    setLocError(null);
+    setUserLocation({ lat, lng, accuracy: 50, simulated: true });
+    setShowNearbyDrawer(true);
+    setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
   }, []);
 
   const handleInspectOnMap = useCallback(
@@ -241,12 +311,33 @@ export default function App() {
             liveData={liveData}
             selectedEntity={selectedEntity}
             selectedMtrStation={selectedMtrStation}
+            userLocation={userLocation}
+            locLoading={locLoading}
+            showNearbyDrawer={showNearbyDrawer}
+            onLocateMe={handleLocateMe}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
             flyTarget={flyTarget}
           />
 
-          {selectedMtrStation && (
+          {showNearbyDrawer && (
+            <NearbyLocationDrawer
+              lang={lang}
+              userLocation={userLocation}
+              locLoading={locLoading}
+              locError={locError}
+              onLocateMe={() => handleLocateMe(false)}
+              onSimulateLocation={handleSimulateLocation}
+              districts={enrichedDistricts}
+              subdistricts={enrichedSubdistricts}
+              liveData={liveData}
+              onSelectEntity={handleSelectEntity}
+              onSelectMtrStation={handleSelectMtrStation}
+              onClose={() => setShowNearbyDrawer(false)}
+            />
+          )}
+
+          {!showNearbyDrawer && selectedMtrStation && (
             <MtrLiveDrawer
               lang={lang}
               stationCode={selectedMtrStation}
@@ -255,7 +346,7 @@ export default function App() {
             />
           )}
 
-          {!selectedMtrStation && selectedEntity && (
+          {!showNearbyDrawer && !selectedMtrStation && selectedEntity && (
             <InspectorDrawer
               lang={lang}
               entity={selectedEntity}

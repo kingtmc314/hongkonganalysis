@@ -1229,6 +1229,47 @@ select {
   box-shadow: 0 0 0 2px #0b5cab, 0 2px 8px rgba(15, 23, 42, 0.35);
 }
 
+/* Live GPS User Location Beacon */
+.hk-gps-beacon {
+  width: 28px;
+  height: 28px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hk-gps-core {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.55);
+  z-index: 2;
+}
+
+.hk-gps-ring {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.35);
+  animation: gpsPulse 1.8s ease-out infinite;
+  z-index: 1;
+}
+
+@keyframes gpsPulse {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
 /* Mobile & Small Tablet Breakpoint */
 @media (max-width: 820px) {
   .app-shell {
