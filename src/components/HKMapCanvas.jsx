@@ -1898,7 +1898,7 @@ export default function HKMapCanvas({
     const samples = liveTrafficAvgKmh?.samples || [];
 
     trunkRoutes.forEach((tr, idx) => {
-      if (!activeNums.includes(tr.num)) return;
+      if (!activeNums.includes(Number(tr.num))) return;
 
       const spd = samples.length
         ? Math.round(samples[Math.floor((idx / trunkRoutes.length) * samples.length)])
