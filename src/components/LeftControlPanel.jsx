@@ -23,16 +23,16 @@ import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
 import { METRICS, METRIC_GROUPS } from '../utils/metrics';
 
 const TRUNK_ROUTE_META = [
-  { num: 1, zh: '香港仔 ↔ 沙田（紅隧/獅隧）', en: 'Aberdeen – Sha Tin (CHT/Lion Rock)' },
-  { num: 2, zh: '鰂魚涌 ↔ 馬料水（東隧/大老山）', en: 'Quarry Bay – Ma Liu Shui (EHC/Tate)' },
-  { num: 3, zh: '西營盤 ↔ 元朗（西隧/大欖）', en: 'Sai Ying Pun – Yuen Long (WHC/Tai Lam)' },
-  { num: 4, zh: '柴灣 ↔ 堅尼地城（中環灣仔繞道）', en: 'Chai Wan – Kennedy Town (CWB Bypass)' },
-  { num: 5, zh: '牛頭角 ↔ 荃灣（啟德隧道/西九）', en: 'Ngau Tau Kok – Tsuen Wan' },
-  { num: 6, zh: '西九龍 ↔ 將軍澳（中九龍/將藍隧）', en: 'West Kln – TKO (CKR / TKO-LT)' },
-  { num: 7, zh: '將軍澳 ↔ 葵涌（龍翔道/呈祥道）', en: 'TKO – Kwai Chung (Lung Cheung Rd)' },
-  { num: 8, zh: '大嶼山機場 ↔ 沙田（青馬/尖山）', en: 'Lantau Airport – Sha Tin (Tsing Ma)' },
-  { num: 9, zh: '新界環迴公路（荃灣/屯門/上水/沙田）', en: 'NT Circular (TW/TM/Sheung Shui/ST)' },
-  { num: 10, zh: '深圳灣口岸 ↔ 屯門藍地（港深西部）', en: 'Shenzhen Bay – Lam Tei' },
+  { num: 1, col: '#e11d48', zh: '香港仔 ↔ 沙田（紅隧/獅隧）', en: 'Aberdeen – Sha Tin (CHT/Lion Rock)' },
+  { num: 2, col: '#2563eb', zh: '鰂魚涌 ↔ 馬料水（東隧/大老山）', en: 'Quarry Bay – Ma Liu Shui (EHC/Tate)' },
+  { num: 3, col: '#16a34a', zh: '西營盤 ↔ 元朗（西隧/大欖）', en: 'Sai Ying Pun – Yuen Long (WHC/Tai Lam)' },
+  { num: 4, col: '#ea580c', zh: '柴灣 ↔ 堅尼地城（中環灣仔繞道）', en: 'Chai Wan – Kennedy Town (CWB Bypass)' },
+  { num: 5, col: '#7c3aed', zh: '牛頭角 ↔ 荃灣（啟德隧道/西九）', en: 'Ngau Tau Kok – Tsuen Wan' },
+  { num: 6, col: '#0891b2', zh: '西九龍 ↔ 將軍澳（中九龍/將藍隧）', en: 'West Kln – TKO (CKR / TKO-LT)' },
+  { num: 7, col: '#ca8a04', zh: '將軍澳 ↔ 葵涌（龍翔道/呈祥道）', en: 'TKO – Kwai Chung (Lung Cheung Rd)' },
+  { num: 8, col: '#db2777', zh: '大嶼山機場 ↔ 沙田（青馬/尖山）', en: 'Lantau Airport – Sha Tin (Tsing Ma)' },
+  { num: 9, col: '#4f46e5', zh: '新界環迴公路（荃灣/屯門/上水/沙田）', en: 'NT Circular (TW/TM/Sheung Shui/ST)' },
+  { num: 10, col: '#0d9488', zh: '深圳灣口岸 ↔ 屯門藍地（港深西部）', en: 'Shenzhen Bay – Lam Tei' },
 ];
 
 const HUB_TABS = [
@@ -739,7 +739,6 @@ export default function LeftControlPanel({
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4 }}>
                         {TRUNK_ROUTE_META.map((tr) => {
                           const isSelected = (selectedTrunkNums || []).includes(tr.num);
-                          const isAll = (selectedTrunkNums?.length || 10) === 10;
                           return (
                             <button
                               key={tr.num}
@@ -749,13 +748,13 @@ export default function LeftControlPanel({
                               style={{
                                 padding: '3px 0',
                                 borderRadius: 6,
-                                border: `1.8px solid ${isSelected ? '#0f172a' : '#cbd5e1'}`,
-                                background: isSelected ? (isAll ? '#fef08a' : '#facc15') : '#f8fafc',
-                                color: isSelected ? '#0f172a' : '#94a3b8',
+                                border: `1.8px solid ${isSelected ? tr.col : '#cbd5e1'}`,
+                                background: isSelected ? tr.col : '#f8fafc',
+                                color: isSelected ? '#ffffff' : '#94a3b8',
                                 fontWeight: 900,
                                 fontSize: 11.5,
                                 cursor: 'pointer',
-                                boxShadow: isSelected && !isAll ? '0 1px 4px rgba(15,23,42,0.22)' : 'none',
+                                boxShadow: isSelected ? `0 1px 4px ${tr.col}55` : 'none',
                               }}
                             >
                               {tr.num}號

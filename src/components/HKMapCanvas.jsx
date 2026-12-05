@@ -152,6 +152,7 @@ export default function HKMapCanvas({
   const [cctvData, setCctvData] = useState(null);
   const [extraPois, setExtraPois] = useState(null);
   const [trunkRoutes, setTrunkRoutes] = useState(null);
+  const [trunkColorMode, setTrunkColorMode] = useState('route'); // 'route' (10 distinct colors) | 'speed' (live traffic)
   const [liveTrafficAvgKmh, setLiveTrafficAvgKmh] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [measurePts, setMeasurePts] = useState([]);
@@ -1892,41 +1893,57 @@ export default function HKMapCanvas({
     }
     if (!overlays.trunk_routes || !trunkRoutes?.length) return;
 
+    const TRUNK_COLORS = {
+      1: '#e11d48', // Rose Red
+      2: '#2563eb', // Royal Blue
+      3: '#16a34a', // Emerald Green
+      4: '#ea580c', // Vibrant Orange
+      5: '#7c3aed', // Vivid Purple
+      6: '#0891b2', // Cyan Teal
+      7: '#ca8a04', // Deep Gold
+      8: '#db2777', // Magenta Pink
+      9: '#4f46e5', // Indigo
+      10: '#0d9488', // Jade Teal
+    };
+
     const activeNums = selectedTrunkNums?.length ? selectedTrunkNums : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     const isSingle = activeNums.length === 1;
     const group = L.layerGroup();
     const samples = liveTrafficAvgKmh?.samples || [];
 
     trunkRoutes.forEach((tr, idx) => {
-      if (!activeNums.includes(Number(tr.num))) return;
+      const num = Number(tr.num);
+      if (!activeNums.includes(num)) return;
 
       const spd = samples.length
         ? Math.round(samples[Math.floor((idx / trunkRoutes.length) * samples.length)])
         : 52;
       const isBad = spd < 28;
       const isAvg = spd >= 28 && spd < 46;
-      const color = isBad ? '#dc2626' : isAvg ? '#f59e0b' : '#16a34a';
+      const speedColor = isBad ? '#dc2626' : isAvg ? '#f59e0b' : '#16a34a';
+      const routeColor = TRUNK_COLORS[num] || '#2563eb';
+      const lineColor = trunkColorMode === 'speed' ? speedColor : routeColor;
       const statusZh = isBad ? '🔴 擠塞緩慢' : isAvg ? '🟡 交通繁忙' : '🟢 行車暢順';
       const statusEn = isBad ? '🔴 Congested' : isAvg ? '🟡 Moderate' : '🟢 Smooth';
 
       L.polyline(tr.coords, {
         pane: 'mtrTrackPane',
         color: '#ffffff',
-        weight: isSingle ? 8.5 : 6.5,
-        opacity: 0.88,
+        weight: isSingle ? 8.8 : 6.8,
+        opacity: 0.9,
         interactive: false,
       }).addTo(group);
 
       const line = L.polyline(tr.coords, {
         pane: 'mtrTrackPane',
-        color,
-        weight: isSingle ? 5.2 : 3.8,
-        opacity: 0.95,
+        color: lineColor,
+        weight: isSingle ? 5.2 : 4.0,
+        opacity: 0.96,
       });
 
       const popupHtml =
-        `<strong>🛣️ ${isZh ? tr.zh : tr.en} (${isZh ? tr.span_zh : tr.span_en})</strong><br/>` +
-        `<div style="display:inline-block;margin:4px 0;padding:2px 7px;border-radius:999px;background:${color}18;color:${color};font-weight:700;font-size:11px">${isZh ? statusZh : statusEn} · ${spd} km/h</div><br/>` +
+        `<div style="display:flex;align-items:center;gap:6px"><span style="background:${routeColor};color:#fff;padding:1px 6px;border-radius:5px;font-weight:900;font-size:11px">${num}號</span><strong>${isZh ? tr.zh : tr.en} (${isZh ? tr.span_zh : tr.span_en})</strong></div>` +
+        `<div style="display:inline-block;margin:5px 0 3px;padding:2px 7px;border-radius:999px;background:${speedColor}18;color:${speedColor};font-weight:700;font-size:11px">${isZh ? statusZh : statusEn} · ${spd} km/h</div><br/>` +
         `<div style="font-size:11px;color:#475569">${tr.tunnels}</div>` +
         `<div style="font-size:10px;color:#94a3b8;margin-top:2px">${isZh ? `全長約 ${tr.distKm} km · 運輸署實時車速監測` : `Length ~${tr.distKm} km · TD Live Speed`}</div>`;
 
@@ -1935,9 +1952,9 @@ export default function HKMapCanvas({
 
       const shieldIcon = L.divIcon({
         className: 'stage-pin',
-        html: `<div style="background:#facc15;color:#0f172a;border:2px solid #0f172a;border-radius:6px;width:${isSingle ? 28 : 24}px;height:${isSingle ? 22 : 20}px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${isSingle ? 12.5 : 11.5}px;box-shadow:0 2px 6px rgba(0,0,0,0.35)">${tr.num}</div>`,
-        iconSize: [isSingle ? 28 : 24, isSingle ? 22 : 20],
-        iconAnchor: [isSingle ? 14 : 12, isSingle ? 11 : 10],
+        html: `<div style="position:relative;background:${routeColor};color:#ffffff;border:2px solid #ffffff;border-radius:7px;width:${isSingle ? 28 : 25}px;height:${isSingle ? 22 : 20}px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${isSingle ? 12.5 : 11}px;box-shadow:0 2px 6px rgba(15,23,42,0.38)">${num}<span style="position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:999px;background:${speedColor};border:1.5px solid #ffffff"></span></div>`,
+        iconSize: [isSingle ? 28 : 25, isSingle ? 22 : 20],
+        iconAnchor: [isSingle ? 14 : 12.5, isSingle ? 11 : 10],
       });
       L.marker(tr.mid, { icon: shieldIcon, pane: 'mtrStationPane' }).bindPopup(popupHtml).addTo(group);
 
@@ -1948,7 +1965,7 @@ export default function HKMapCanvas({
 
     group.addTo(map);
     trunkLayerRef.current = group;
-  }, [overlays.trunk_routes, trunkRoutes, selectedTrunkNums, liveTrafficAvgKmh, isZh]);
+  }, [overlays.trunk_routes, trunkRoutes, selectedTrunkNums, trunkColorMode, liveTrafficAvgKmh, isZh]);
 
   // Render HKIA Hong Kong International Airport Facilities (13 Points)
   useEffect(() => {
@@ -2285,21 +2302,53 @@ export default function HKMapCanvas({
           >
             {isZh ? '全部' : 'All'}
           </button>
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
+          {[
+            { num: 1, col: '#e11d48' },
+            { num: 2, col: '#2563eb' },
+            { num: 3, col: '#16a34a' },
+            { num: 4, col: '#ea580c' },
+            { num: 5, col: '#7c3aed' },
+            { num: 6, col: '#0891b2' },
+            { num: 7, col: '#ca8a04' },
+            { num: 8, col: '#db2777' },
+            { num: 9, col: '#4f46e5' },
+            { num: 10, col: '#0d9488' },
+          ].map(({ num, col }) => {
             const isSel = (selectedTrunkNums || []).includes(num);
-            const isAll = (selectedTrunkNums?.length || 10) === 10;
             return (
               <button
                 key={num}
                 type="button"
-                className={`trunk-shield-btn ${isSel ? (isAll ? 'shield-soft' : 'shield-active') : ''}`}
+                className="trunk-shield-btn"
                 onClick={() => onToggleTrunkNum?.(num)}
                 title={isZh ? `點擊顯示/切換 ${num}號幹線` : `Toggle Route ${num}`}
+                style={{
+                  background: isSel ? col : '#f8fafc',
+                  borderColor: isSel ? col : '#cbd5e1',
+                  color: isSel ? '#ffffff' : '#64748b',
+                  opacity: isSel ? 1 : 0.72,
+                  boxShadow: isSel ? `0 1px 5px ${col}55` : 'none',
+                }}
               >
                 {num}
               </button>
             );
           })}
+          <button
+            type="button"
+            className="trunk-shield-btn"
+            onClick={() => setTrunkColorMode((m) => (m === 'route' ? 'speed' : 'route'))}
+            title={isZh ? '切換：幹線專屬10色 / 實時車速顏色' : 'Toggle Distinct Route Colors vs Live Traffic Speed Colors'}
+            style={{
+              background: trunkColorMode === 'speed' ? '#fef3c7' : '#f1f5f9',
+              borderColor: trunkColorMode === 'speed' ? '#f59e0b' : '#94a3b8',
+              color: '#0f172a',
+              fontSize: 10,
+              padding: '0 6px',
+            }}
+          >
+            {trunkColorMode === 'route' ? (isZh ? '🎨10色' : '🎨10c') : (isZh ? '🚦車速' : '🚦Spd')}
+          </button>
         </div>
       )}
 
