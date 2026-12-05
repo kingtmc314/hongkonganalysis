@@ -517,25 +517,42 @@ export default function HKMapCanvas({
       }).addTo(group);
     }
 
-    // Clickable MTR stations (96 stations ALWAYS on top in mtrStationPane!)
+    // Clickable MTR stations (96 stations with generous 28x28px touch hit-targets in mtrStationPane!)
+    const isTouchDevice =
+      typeof window !== 'undefined' &&
+      ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
     MTR_STATION_LIST.forEach((st) => {
       const isSelected = selectedMtrStation === st.code;
       const primaryColor = st.lines[0]?.color || '#0f172a';
-      const marker = L.circleMarker([st.lat, st.lng], {
-        pane: 'mtrStationPane',
-        radius: isSelected ? 8.5 : st.isInterchange ? 6.5 : 5,
-        fillColor: isSelected ? '#0b5cab' : '#ffffff',
-        color: isSelected ? '#ffffff' : primaryColor,
-        weight: isSelected ? 3 : st.isInterchange ? 2.6 : 2,
-        fillOpacity: 1,
+      const cls = isSelected
+        ? 'hk-mtr-dot selected'
+        : st.isInterchange
+        ? 'hk-mtr-dot interchange'
+        : 'hk-mtr-dot';
+      const borderStyle = isSelected ? '' : `border-color:${primaryColor}`;
+
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="hk-mtr-hit"><span class="${cls}" style="${borderStyle}"></span></div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
       });
 
-      marker.bindTooltip(
-        `${isZh ? st.name_zh : st.name_en} (${st.lines.map((l) => (isZh ? l.name_zh : l.code)).join(' · ')}) — ${
-          isZh ? '點擊睇實時到站' : 'Click for live ETA'
-        }`,
-        { direction: 'top', offset: [0, -7] }
-      );
+      const marker = L.marker([st.lat, st.lng], {
+        icon,
+        pane: 'mtrStationPane',
+        zIndexOffset: isSelected ? 500 : st.isInterchange ? 100 : 0,
+      });
+
+      if (!isTouchDevice) {
+        marker.bindTooltip(
+          `${isZh ? st.name_zh : st.name_en} (${st.lines.map((l) => (isZh ? l.name_zh : l.code)).join(' · ')}) — ${
+            isZh ? '點擊睇實時到站' : 'Click for live ETA'
+          }`,
+          { direction: 'top', offset: [0, -10] }
+        );
+      }
 
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
