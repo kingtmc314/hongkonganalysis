@@ -24,11 +24,23 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [overlays, setOverlays] = useState({
-    weather: true,
-    aqhi: false,
-    hospitals: false,
-    carparks: false,
     mtr: true,
+    weather: true,
+    light_rail: false,
+    tram: false,
+    ferry: false,
+    carparks: false,
+    aqhi: false,
+    green_stations: false,
+    recycling: false,
+    nature: false,
+    hospitals: false,
+    libraries: false,
+    markets: false,
+    sports: false,
+    post_offices: false,
+    schools: false,
+    banks: false,
     subdistricts: false,
   });
 

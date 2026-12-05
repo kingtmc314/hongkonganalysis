@@ -99,11 +99,18 @@ export default function HKMapCanvas({
   const hospLayerRef = useRef(null);
   const carparkLayerRef = useRef(null);
   const mtrLayerRef = useRef(null);
+  const tramFerryLayerRef = useRef(null);
+  const poiLayerRef = useRef(null);
+  const bankLayerRef = useRef(null);
+  const canvasRendererRef = useRef(null);
   const measureLayerRef = useRef(null);
   const userLocLayerRef = useRef(null);
 
   const [geoJson, setGeoJson] = useState(null);
   const [mtrGeoJson, setMtrGeoJson] = useState(null);
+  const [tramFerryData, setTramFerryData] = useState(null);
+  const [civicPois, setCivicPois] = useState(null);
+  const [bankPois, setBankPois] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [measurePts, setMeasurePts] = useState([]);
   const [tileFallbackActive, setTileFallbackActive] = useState(false);
@@ -145,6 +152,44 @@ export default function HKMapCanvas({
       .catch((err) => console.error('Failed to load MTR GeoJSON:', err));
   }, []);
 
+  // Lazy-load Tram/Ferry, Civic POIs, and HKMA Banks only when user toggles them ON
+  useEffect(() => {
+    if ((overlays.tram || overlays.ferry) && !tramFerryData) {
+      fetch('./data/hk-tram-ferry.json')
+        .then((r) => r.json())
+        .then((d) => setTramFerryData(d))
+        .catch(() => {});
+    }
+  }, [overlays.tram, overlays.ferry, tramFerryData]);
+
+  useEffect(() => {
+    const needsCivic =
+      overlays.light_rail ||
+      overlays.green_stations ||
+      overlays.recycling ||
+      overlays.nature ||
+      overlays.schools ||
+      overlays.libraries ||
+      overlays.markets ||
+      overlays.sports ||
+      overlays.post_offices;
+    if (needsCivic && !civicPois) {
+      fetch('./data/hk-civic-pois.json')
+        .then((r) => r.json())
+        .then((d) => setCivicPois(d))
+        .catch(() => {});
+    }
+  }, [overlays, civicPois]);
+
+  useEffect(() => {
+    if (overlays.banks && !bankPois) {
+      fetch('./data/hk-banks.json')
+        .then((r) => r.json())
+        .then((d) => setBankPois(d))
+        .catch(() => {});
+    }
+  }, [overlays.banks, bankPois]);
+
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
     const map = L.map(mapElRef.current, {
@@ -161,6 +206,7 @@ export default function HKMapCanvas({
       ['landsdLabelPane', 340, 'none'],
       ['mtrTrackPane', 420, 'auto'],
       ['subdistrictPane', 440, 'auto'],
+      ['poiPane', 450, 'auto'],
       ['carparkPane', 455, 'auto'],
       ['mtrStationPane', 480, 'auto'],
     ];
@@ -169,6 +215,8 @@ export default function HKMapCanvas({
       p.style.zIndex = String(zIndex);
       p.style.pointerEvents = pe;
     });
+
+    canvasRendererRef.current = L.canvas({ padding: 0.5, pane: 'poiPane' });
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
@@ -704,6 +752,210 @@ export default function HKMapCanvas({
     group.addTo(map);
     carparkLayerRef.current = group;
   }, [overlays.carparks, liveData, regionFilter, districtMap, isZh]);
+
+  // Render Official TD Tram & Ferry Routes + Stops
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tramFerryLayerRef.current) {
+      map.removeLayer(tramFerryLayerRef.current);
+      tramFerryLayerRef.current = null;
+    }
+    if (!tramFerryData || (!overlays.tram && !overlays.ferry)) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+
+    const filteredRoutes = {
+      type: 'FeatureCollection',
+      features: (tramFerryData.routes?.features || []).filter(
+        (f) =>
+          (overlays.tram && f.properties.mode === 'tram') ||
+          (overlays.ferry && f.properties.mode === 'ferry')
+      ),
+    };
+
+    L.geoJSON(filteredRoutes, {
+      pane: 'mtrTrackPane',
+      style: (f) => ({
+        color: f.properties.mode === 'tram' ? '#047857' : '#0284c7',
+        weight: f.properties.mode === 'tram' ? 3 : 2,
+        dashArray: f.properties.mode === 'ferry' ? '5 6' : undefined,
+        opacity: 0.85,
+      }),
+      onEachFeature: (f, layer) => {
+        layer.bindTooltip(
+          `${f.properties.mode === 'tram' ? '🚃 ' : '⛴️ '}${
+            isZh ? f.properties.name_zh : f.properties.name_en
+          }`,
+          { sticky: true }
+        );
+      },
+    }).addTo(group);
+
+    (tramFerryData.stops || []).forEach((st) => {
+      if (st.mode === 'tram' && !overlays.tram) return;
+      if (st.mode === 'ferry' && !overlays.ferry) return;
+      const m = L.circleMarker([st.lat, st.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: st.mode === 'ferry' ? 5.5 : 3.5,
+        fillColor: st.mode === 'tram' ? '#047857' : '#0284c7',
+        color: '#ffffff',
+        weight: 1.4,
+        fillOpacity: 0.95,
+      });
+      m.bindPopup(
+        `<strong>${st.mode === 'tram' ? '🚃 ' : '⛴️ '}${isZh ? st.name_zh : st.name_en}</strong><br/>` +
+          `<span style="color:#64748b;font-size:11px">${isZh ? st.name_en : st.name_zh} · TD Official</span>`
+      );
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    tramFerryLayerRef.current = group;
+  }, [overlays.tram, overlays.ferry, tramFerryData, isZh]);
+
+  // Render Civic, Environment, Recycling (綠在區區), Schools, Nature & Live Light Rail Stations
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (poiLayerRef.current) {
+      map.removeLayer(poiLayerRef.current);
+      poiLayerRef.current = null;
+    }
+    if (!civicPois) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+
+    const poiLayers = [
+      { key: 'green_stations', color: '#16a34a', r: 6.5, zh: '綠在區區', en: 'GREEN@COMMUNITY' },
+      { key: 'recycling', color: '#65a30d', r: 4.5, zh: '社區回收點', en: 'Recycling Point' },
+      { key: 'nature', color: '#15803d', r: 5.5, zh: '郊野 / 泳灘', en: 'Nature & Beach' },
+      { key: 'schools', color: '#2563eb', r: 5.5, zh: '學校 / 大學', en: 'School / University' },
+      { key: 'libraries', color: '#7c3aed', r: 5.5, zh: '公共圖書館', en: 'Public Library' },
+      { key: 'markets', color: '#ea580c', r: 5, zh: '公眾街市', en: 'Public Market' },
+      { key: 'sports', color: '#0891b2', r: 5, zh: '體育館 / 康樂', en: 'Sports Centre' },
+      { key: 'post_offices', color: '#059669', r: 5, zh: '香港郵政局', en: 'Post Office' },
+    ];
+
+    poiLayers.forEach((cfg) => {
+      if (!overlays[cfg.key]) return;
+      (civicPois[cfg.key] || []).forEach((pt) => {
+        const m = L.circleMarker([pt.lat, pt.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: cfg.r,
+          fillColor: cfg.color,
+          color: '#ffffff',
+          weight: 1.5,
+          fillOpacity: 0.92,
+        });
+        m.bindPopup(
+          `<strong>${isZh ? pt.name_zh : pt.name_en}</strong><br/>` +
+            `<span style="color:${cfg.color};font-weight:600;font-size:11.5px">${isZh ? cfg.zh : cfg.en}</span>` +
+            (pt.name_en && pt.name_en !== pt.name_zh
+              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? pt.name_en : pt.name_zh}</span>`
+              : '')
+        );
+        m.addTo(group);
+      });
+    });
+
+    // Live Light Rail Stations (Click fetches real-time LRT Next Train API!)
+    if (overlays.light_rail) {
+      (civicPois.light_rail || []).forEach((st) => {
+        const m = L.circleMarker([st.lat, st.lng], {
+          pane: 'mtrStationPane',
+          radius: 6.5,
+          fillColor: '#d97706',
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 1,
+        });
+        m.bindPopup(
+          `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong><br/>` +
+            `<span style="color:#64748b;font-size:11.5px">${isZh ? '載入實時輕鐵班次中…' : 'Loading live Light Rail ETA…'}</span>`
+        );
+        m.on('click', async () => {
+          try {
+            const res = await fetch(
+              `https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule?station_id=${st.id}`
+            );
+            const data = await res.json();
+            const plats = data.platform_list || [];
+            const lines = [];
+            plats.forEach((p) => {
+              (p.route_list || []).slice(0, 2).forEach((r) => {
+                if (r.route_no) {
+                  lines.push(
+                    `<div><strong>${r.route_no}</strong> → ${isZh ? r.dest_ch : r.dest_en} · <strong style="color:#0d9468">${isZh ? r.time_ch : r.time_en}</strong> (P${p.platform_id})</div>`
+                  );
+                }
+              });
+            });
+            m.setPopupContent(
+              `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong>` +
+                `<div style="margin-top:5px;font-size:12px;line-height:1.5">${
+                  lines.length ? lines.slice(0, 6).join('') : isZh ? '暫無實時班次' : 'No live trains'
+                }</div>` +
+                `<div style="color:#64748b;font-size:10.5px;margin-top:4px">MTR Light Rail Live API</div>`
+            );
+          } catch {
+            m.setPopupContent(
+              `<strong>🚊 ${isZh ? st.name_zh : st.name_en}</strong><br/><span>${
+                isZh ? '未能載入輕鐵實時班次' : 'Failed to fetch Light Rail ETA'
+              }</span>`
+            );
+          }
+        });
+        m.addTo(group);
+      });
+    }
+
+    group.addTo(map);
+    poiLayerRef.current = group;
+  }, [overlays, civicPois, isZh]);
+
+  // Render 1,051 Official HKMA Bank Branches at 60fps via Canvas Renderer
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (bankLayerRef.current) {
+      map.removeLayer(bankLayerRef.current);
+      bankLayerRef.current = null;
+    }
+    if (!overlays.banks || !bankPois?.length) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+
+    bankPois.forEach((b) => {
+      const m = L.circleMarker([b.lat, b.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: 4.5,
+        fillColor: '#b45309',
+        color: '#ffffff',
+        weight: 1.2,
+        fillOpacity: 0.9,
+      });
+      m.bindPopup(
+        `<strong>🏦 ${b.bank}</strong><br/>` +
+          `<div style="font-size:12px;font-weight:600;margin-top:2px">${b.name}</div>` +
+          `<div style="font-size:11.5px;color:#475569;margin-top:2px">${b.addr}</div>` +
+          (b.hours
+            ? `<div style="font-size:10.5px;color:#64748b;margin-top:3px">${b.hours}</div>`
+            : '') +
+          `<div style="font-size:10px;color:#94a3b8;margin-top:3px">HKMA Official Bank Locator</div>`
+      );
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    bankLayerRef.current = group;
+  }, [overlays.banks, bankPois]);
 
   // Render User Live GPS Marker + Accuracy Circle
   useEffect(() => {
