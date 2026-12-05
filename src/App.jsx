@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BarChart3, GitCompareArrows, Map as MapIcon, Sparkles } from 'lucide-react';
 import AnalyticsView from './components/AnalyticsView';
 import ComparisonView from './components/ComparisonView';
 import HKMapCanvas from './components/HKMapCanvas';
@@ -194,6 +195,14 @@ export default function App() {
 
       {activeView === 'map' && (
         <main className="workspace">
+          {sidebarOpen && (
+            <div
+              className="mobile-backdrop"
+              onClick={() => setSidebarOpen(false)}
+              aria-hidden="true"
+            />
+          )}
+
           <LeftControlPanel
             lang={lang}
             geoLevel={geoLevel}
@@ -300,6 +309,41 @@ export default function App() {
           }}
         />
       )}
+
+      {/* Mobile Bottom Tab Bar (Thumb-Friendly App Navigation) */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button
+          className={`mobile-nav-btn ${activeView === 'map' ? 'active' : ''}`}
+          onClick={() => setActiveView('map')}
+        >
+          <MapIcon size={18} />
+          <span>{lang === 'zh' ? '地圖' : 'Map'}</span>
+        </button>
+        <button
+          className={`mobile-nav-btn ${activeView === 'compare' ? 'active' : ''}`}
+          onClick={() => setActiveView('compare')}
+        >
+          <GitCompareArrows size={18} />
+          <span>{lang === 'zh' ? '對比' : 'Compare'}</span>
+          {compareIds.length > 0 && (
+            <span className="mobile-nav-badge">{compareIds.length}</span>
+          )}
+        </button>
+        <button
+          className={`mobile-nav-btn ${activeView === 'finder' ? 'active' : ''}`}
+          onClick={() => setActiveView('finder')}
+        >
+          <Sparkles size={18} />
+          <span>{lang === 'zh' ? '選區' : 'Finder'}</span>
+        </button>
+        <button
+          className={`mobile-nav-btn ${activeView === 'analytics' ? 'active' : ''}`}
+          onClick={() => setActiveView('analytics')}
+        >
+          <BarChart3 size={18} />
+          <span>{lang === 'zh' ? '數據' : 'Stats'}</span>
+        </button>
+      </nav>
     </div>
   );
 }

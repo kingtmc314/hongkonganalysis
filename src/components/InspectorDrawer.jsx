@@ -80,6 +80,7 @@ export default function InspectorDrawer({
 
   return (
     <aside className="inspector" aria-label="Area Inspector">
+      <div className="sheet-handle" />
       <div className="inspector-header">
         <div className="inspector-breadcrumb">
           <span>

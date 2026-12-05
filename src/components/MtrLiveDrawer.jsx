@@ -60,6 +60,7 @@ export default function MtrLiveDrawer({
 
   return (
     <aside className="inspector" aria-label="MTR Real-Time Next Train">
+      <div className="sheet-handle" />
       <div className="inspector-header">
         <div className="inspector-breadcrumb">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>

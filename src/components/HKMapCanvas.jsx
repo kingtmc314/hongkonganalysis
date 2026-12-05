@@ -153,7 +153,16 @@ export default function HKMapCanvas({
     L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 
     mapRef.current = map;
+
+    const handleResize = () => {
+      setTimeout(() => map.invalidateSize(), 120);
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+
     return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
       map.remove();
       mapRef.current = null;
     };
