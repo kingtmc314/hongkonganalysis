@@ -270,7 +270,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if (overlays.trunk_routes && !trunkRoutes) {
-      fetch('./data/hk-trunk-routes.json?v=2')
+      fetch('./data/hk-trunk-routes.json?v=3')
         .then((r) => r.json())
         .then((d) => setTrunkRoutes(d))
         .catch(() => {});
@@ -1959,7 +1959,7 @@ export default function HKMapCanvas({
       L.marker(tr.mid, { icon: shieldIcon, pane: 'mtrStationPane' }).bindPopup(popupHtml).addTo(group);
 
       if (isSingle && tr.coords?.length) {
-        map.fitBounds(L.latLngBounds(tr.coords), { padding: [56, 56], maxZoom: 13 });
+        map.fitBounds(line.getBounds(), { padding: [56, 56], maxZoom: 13 });
       }
     });
 
