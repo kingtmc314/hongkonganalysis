@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { DISTRICT_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
+import { getClinicLiveStatus } from '../utils/clinicHours';
 import { getAqhiBadgeStyle, haversineKm } from '../utils/metrics';
 
 function formatDist(km) {
@@ -48,6 +49,7 @@ export default function NearbyLocationDrawer({
   liveData,
   fitnessData,
   supportData,
+  schoolsData,
   onSelectEntity,
   onSelectMtrStation,
   onSelectRunRoute,
@@ -166,7 +168,15 @@ export default function NearbyLocationDrawer({
     const nearestLibraries = topNearest(extraData.civic?.libraries, pt, 2);
     const nearestMarkets = topNearest(extraData.civic?.markets, pt, 2);
     const nearestPost = topNearest(extraData.civic?.post_offices, pt, 2);
-    const nearestSchools = topNearest(extraData.civic?.schools, pt, 2);
+    const nearestSchools = topNearest(
+      (schoolsData || []).map((s) => ({
+        ...s,
+        name_zh: s.zh,
+        name_en: s.en,
+      })),
+      pt,
+      3
+    );
     const nearestNature = topNearest(extraData.civic?.nature, pt, 2);
 
     return {
@@ -200,7 +210,7 @@ export default function NearbyLocationDrawer({
       nearestSchools,
       nearestNature,
     };
-  }, [userLocation, districts, subdistricts, liveData, fitnessData, supportData, extraData]);
+  }, [userLocation, districts, subdistricts, liveData, fitnessData, supportData, schoolsData, extraData]);
 
   const aqhiStyle = getAqhiBadgeStyle(nearby?.nearestAqhi?.aqhi);
 
@@ -608,7 +618,10 @@ export default function NearbyLocationDrawer({
                   </div>
                 )}
 
-                {renderPoiGroup('最近診所 / 普通科門診', 'Nearest Clinics & GOPC', '🩺', '#e11d48', 'clinics', nearby.nearestClinics, (it) => it.type || '')}
+                {renderPoiGroup('最近診所 / 普通科門診 (實時開診狀態)', 'Nearest Clinics (Live Open Status)', '🩺', '#16a34a', 'clinics', nearby.nearestClinics, (it) => {
+                  const st = getClinicLiveStatus(it, lang);
+                  return `${st.badge} · ${st.hours}`;
+                })}
               </>
             )}
 
@@ -621,7 +634,7 @@ export default function NearbyLocationDrawer({
                 {renderPoiGroup('最近公共圖書館', 'Nearest Public Libraries', '📚', '#7c3aed', 'libraries', nearby.nearestLibraries)}
                 {renderPoiGroup('最近公眾街市', 'Nearest Public Markets', '🥬', '#ea580c', 'markets', nearby.nearestMarkets)}
                 {renderPoiGroup('最近香港郵政局', 'Nearest Post Offices', '📮', '#059669', 'post_offices', nearby.nearestPost)}
-                {renderPoiGroup('最近學校 / 大學', 'Nearest Schools / Univ.', '🎓', '#2563eb', 'schools', nearby.nearestSchools)}
+                {renderPoiGroup('最近學校 / 大學 / HD (教育局)', 'Nearest Schools / Univ. (EDB)', '🎓', '#2563eb', 'schools', nearby.nearestSchools, (it) => `${it.cat || ''}${it.net ? ` · ${isZh ? '校網' : 'Net'} ${it.net}` : ''}`)}
                 {renderPoiGroup('最近郊野公園 / 泳灘', 'Nearest Parks & Beaches', '🏖️', '#15803d', 'nature', nearby.nearestNature)}
               </>
             )}

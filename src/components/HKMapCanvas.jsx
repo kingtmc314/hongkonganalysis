@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { Car, Compass, Cross, Footprints, LocateFixed, TrainFront, Trash2, Wind } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
+import { getClinicLiveStatus } from '../utils/clinicHours';
 import {
   METRIC_BY_KEY,
   getAqhiBadgeStyle,
@@ -79,6 +80,9 @@ export default function HKMapCanvas({
   liveData,
   fitnessData,
   supportData,
+  schoolsData,
+  schoolFilters,
+  clinicOpenOnly,
   selectedEntity,
   selectedMtrStation,
   selectedRunRouteId,
@@ -111,6 +115,7 @@ export default function HKMapCanvas({
   const bankLayerRef = useRef(null);
   const fitnessLayerRef = useRef(null);
   const supportLayerRef = useRef(null);
+  const schoolsLayerRef = useRef(null);
   const canvasRendererRef = useRef(null);
   const measureLayerRef = useRef(null);
   const userLocLayerRef = useRef(null);
@@ -851,7 +856,6 @@ export default function HKMapCanvas({
       { key: 'green_stations', color: '#16a34a', r: 6.5, zh: '綠在區區', en: 'GREEN@COMMUNITY' },
       { key: 'recycling', color: '#65a30d', r: 4.5, zh: '社區回收點', en: 'Recycling Point' },
       { key: 'nature', color: '#15803d', r: 5.5, zh: '郊野 / 泳灘', en: 'Nature & Beach' },
-      { key: 'schools', color: '#2563eb', r: 5.5, zh: '學校 / 大學', en: 'School / University' },
       { key: 'libraries', color: '#7c3aed', r: 5.5, zh: '公共圖書館', en: 'Public Library' },
       { key: 'markets', color: '#ea580c', r: 5, zh: '公眾街市', en: 'Public Market' },
       { key: 'sports', color: '#0891b2', r: 5, zh: '體育館 / 康樂', en: 'Sports Centre' },
@@ -1327,23 +1331,24 @@ export default function HKMapCanvas({
 
     if (overlays.clinics && supportData.clinics?.length) {
       supportData.clinics.forEach((c) => {
+        const st = getClinicLiveStatus(c, lang);
+        if (clinicOpenOnly && !st.isOpen) return;
+        const fillColor = st.isOpen ? '#16a34a' : '#be123c';
         const m = L.circleMarker([c.lat, c.lng], {
           renderer,
           pane: 'poiPane',
-          radius: 5.5,
-          fillColor: '#e11d48',
+          radius: st.isOpen ? 6 : 4.8,
+          fillColor,
           color: '#ffffff',
-          weight: 1.5,
-          fillOpacity: 0.94,
+          weight: 1.6,
+          fillOpacity: st.isOpen ? 0.96 : 0.78,
         });
         m.bindPopup(
           `<strong>🩺 ${isZh ? c.name_zh : c.name_en}</strong><br/>` +
-            `<span style="color:#e11d48;font-weight:700;font-size:11.5px">${
-              isZh ? c.type || '社區診所' : 'Medical Clinic / Out-Patient'
-            }</span>` +
-            (c.name_en && c.name_en !== c.name_zh
-              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? c.name_en : c.name_zh}</span>`
-              : '')
+            `<div style="display:inline-block;margin:4px 0;padding:2px 7px;border-radius:999px;background:${st.bg};color:${st.color};font-weight:700;font-size:11px">${st.badge} · ${st.timeStr} HKT</div><br/>` +
+            `<div style="font-size:11.5px;color:#334155;font-weight:600">${st.actionText}</div>` +
+            `<div style="font-size:11px;color:#64748b;margin-top:2px">${st.hours}</div>` +
+            `<div style="font-size:10.5px;color:#94a3b8;margin-top:2px">${isZh ? c.type || '社區診所' : 'Medical Clinic / Out-Patient'}</div>`
         );
         m.addTo(group);
       });
@@ -1351,7 +1356,60 @@ export default function HKMapCanvas({
 
     group.addTo(map);
     supportLayerRef.current = group;
-  }, [overlays.toilets, overlays.supply_stations, overlays.clinics, supportData, isZh]);
+  }, [overlays.toilets, overlays.supply_stations, overlays.clinics, supportData, clinicOpenOnly, lang, isZh]);
+
+  // Render ALL 2,495 Official EDB Schools + Universities/HD (Filtered by Level, Finance & School Net) at 60fps
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (schoolsLayerRef.current) {
+      map.removeLayer(schoolsLayerRef.current);
+      schoolsLayerRef.current = null;
+    }
+    if (!overlays.schools || !schoolsData?.length) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+    const q = (schoolFilters?.query || '').trim().toLowerCase();
+    const lvlColors = { uni: '#7c3aed', sec: '#2563eb', pri: '#0284c7', kg: '#f59e0b', spec: '#64748b' };
+    const lvlRadii = { uni: 6.5, sec: 4.8, pri: 4.6, kg: 3.8, spec: 4.2 };
+
+    schoolsData.forEach((s) => {
+      if (schoolFilters?.level && schoolFilters.level !== 'all' && s.lvl !== schoolFilters.level) return;
+      if (schoolFilters?.finance && schoolFilters.finance !== 'all' && s.fin !== schoolFilters.finance) return;
+      if (q) {
+        const hit =
+          s.zh.toLowerCase().includes(q) ||
+          s.en.toLowerCase().includes(q) ||
+          (s.net && s.net.toLowerCase().includes(q)) ||
+          (s.addr && s.addr.toLowerCase().includes(q));
+        if (!hit) return;
+      }
+
+      const color = lvlColors[s.lvl] || '#2563eb';
+      const m = L.circleMarker([s.lat, s.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: lvlRadii[s.lvl] || 4.5,
+        fillColor: color,
+        color: '#ffffff',
+        weight: 1.3,
+        fillOpacity: 0.92,
+      });
+      m.bindPopup(
+        `<strong>🎓 ${isZh ? s.zh : s.en}</strong><br/>` +
+          `<span style="color:${color};font-weight:700;font-size:11.5px">${s.cat}</span>` +
+          (s.net ? ` · <strong style="font-size:11.5px">${isZh ? `小一校網 ${s.net}` : `School Net ${s.net}`}</strong>` : '') +
+          (s.g ? ` · <span style="font-size:11px;color:#475569">${s.g}</span>` : '') +
+          (s.addr ? `<div style="font-size:11px;color:#64748b;margin-top:3px">${s.addr}</div>` : '') +
+          `<div style="font-size:10px;color:#94a3b8;margin-top:2px">EDB Official School Directory</div>`
+      );
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    schoolsLayerRef.current = group;
+  }, [overlays.schools, schoolsData, schoolFilters, isZh]);
 
   // Render User Live GPS Marker + Accuracy Circle
   useEffect(() => {

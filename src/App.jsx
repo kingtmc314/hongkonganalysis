@@ -58,6 +58,9 @@ export default function App() {
   const [loadingLive, setLoadingLive] = useState(true);
   const [fitnessData, setFitnessData] = useState(null);
   const [supportData, setSupportData] = useState(null);
+  const [schoolsData, setSchoolsData] = useState(null);
+  const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
+  const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
@@ -94,7 +97,7 @@ export default function App() {
   }, [loadLive]);
 
   useEffect(() => {
-    fetch('./data/hk-fitness-running.json?v=3')
+    fetch('./data/hk-fitness-running.json?v=4')
       .then((r) => r.json())
       .then((data) => setFitnessData(data))
       .catch((err) => console.error('Failed to load fitness/running dataset:', err));
@@ -108,12 +111,21 @@ export default function App() {
       overlays.supply_stations ||
       overlays.clinics;
     if (needsSupport && !supportData) {
-      fetch('./data/hk-runner-support.json?v=3')
+      fetch('./data/hk-runner-support.json?v=4')
         .then((r) => r.json())
         .then((data) => setSupportData(data))
         .catch((err) => console.error('Failed to load runner support dataset:', err));
     }
   }, [showRunningDrawer, showNearbyDrawer, overlays.toilets, overlays.supply_stations, overlays.clinics, supportData]);
+
+  useEffect(() => {
+    if ((overlays.schools || showNearbyDrawer) && !schoolsData) {
+      fetch('./data/hk-schools.json?v=1')
+        .then((r) => r.json())
+        .then((data) => setSchoolsData(data))
+        .catch((err) => console.error('Failed to load EDB schools dataset:', err));
+    }
+  }, [overlays.schools, showNearbyDrawer, schoolsData]);
 
   const enrichedDistricts = useMemo(() => {
     const liveMap = liveData?.districtLiveMap || {};
@@ -400,8 +412,16 @@ export default function App() {
             measureMode={measureMode}
             setMeasureMode={setMeasureMode}
             allSearchableItems={allSearchableItems}
+            schoolsData={schoolsData}
+            schoolFilters={schoolFilters}
+            setSchoolFilters={setSchoolFilters}
+            supportData={supportData}
+            clinicOpenOnly={clinicOpenOnly}
+            setClinicOpenOnly={setClinicOpenOnly}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
+            onOpenRunningDrawer={handleOpenRunningDrawer}
+            onFocusPoi={handleFocusPoi}
             sidebarOpen={sidebarOpen}
             onCloseSidebar={() => setSidebarOpen(false)}
             carparkCount={liveData?.carparks?.length || 0}
@@ -422,6 +442,9 @@ export default function App() {
             liveData={liveData}
             fitnessData={fitnessData}
             supportData={supportData}
+            schoolsData={schoolsData}
+            schoolFilters={schoolFilters}
+            clinicOpenOnly={clinicOpenOnly}
             selectedEntity={selectedEntity}
             selectedMtrStation={selectedMtrStation}
             selectedRunRouteId={selectedRunRouteId}
@@ -464,6 +487,7 @@ export default function App() {
               liveData={liveData}
               fitnessData={fitnessData}
               supportData={supportData}
+              schoolsData={schoolsData}
               onSelectEntity={handleSelectEntity}
               onSelectMtrStation={handleSelectMtrStation}
               onSelectRunRoute={handleSelectRunRoute}

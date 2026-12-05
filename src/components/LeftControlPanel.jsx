@@ -4,6 +4,7 @@ import {
   Building2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Footprints,
   GraduationCap,
   HeartPulse,
@@ -16,82 +17,53 @@ import {
 } from 'lucide-react';
 import { REGIONS } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
+import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
 import { METRICS, METRIC_GROUPS } from '../utils/metrics';
 
-const LAYER_CATEGORIES = [
-  {
-    id: 'transport',
-    icon: TrainFront,
-    color: '#0075c2',
-    label_zh: '交通網絡 (全港鐵路/電車/渡輪/泊車)',
-    label_en: 'Transport (Rail · Tram · Ferry · Park)',
-    items: [
-      { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
-      { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
-      { key: 'tram', zh: '香港電車路線 + 115 站', en: 'HK Tramways (6 Lines / 115)', dot: '#047857' },
-      { key: 'ferry', zh: '渡輪航線 + 77 碼頭', en: 'Ferry Routes & 77 Piers', dot: '#0284c7' },
-      { key: 'carparks', zh: '實時停車場空位 (576+)', en: 'Live Carparks (576+)', dot: '#0ea5e9', live: true },
-    ],
-  },
-  {
-    id: 'fitness_run',
-    icon: Footprints,
-    color: '#ea580c',
-    label_zh: '運動、跑步、水站與 24/7 Fitness',
-    label_en: 'Running · Water · Gym · Lockers',
-    items: [
-      { key: 'running_routes', zh: '已選智能跑步路線 (22 條可選)', en: 'Selected Running Route (22)', dot: '#ea580c' },
-      { key: 'toilets', zh: '全港公廁 / 跑步洗手間 (1,621)', en: 'Public Toilets & Restrooms (1,621)', dot: '#0d9488' },
-      { key: 'supply_stations', zh: '補給站 / 24h 便利店 (938)', en: 'Supply Stations & Convenience (938)', dot: '#d97706' },
-      { key: 'water_free', zh: '免費飲水機 / 加水站 (353)', en: 'Free Water Stations (353)', dot: '#0284c7' },
-      { key: 'water_paid', zh: '付款智能加水站 (16)', en: 'Paid Water Refill (16)', dot: '#4f46e5' },
-      { key: 'sports_grounds', zh: '田徑運動場 400m (21)', en: 'Sports Grounds 400m (21)', dot: '#dc2626' },
-      { key: 'sports', zh: '康文署體育館 (200)', en: 'LCSD Sports Centres (200)', dot: '#0891b2' },
-      { key: 'fitness_247', zh: '24/7 Fitness 全港分店 (44)', en: '24/7 Fitness Branches (44)', dot: '#111827' },
-      { key: 'sports_lockers', zh: '運動用 Locker / 淋浴站 (71)', en: 'Sports Lockers & Showers (71)', dot: '#7c3aed' },
-    ],
-  },
-  {
-    id: 'environment',
-    icon: Leaf,
-    color: '#0d9468',
-    label_zh: '環境、天氣與回收 (綠在區區)',
-    label_en: 'Environment & Recycling',
-    items: [
-      { key: 'weather', zh: '天文台實時氣溫站 (25)', en: 'HKO Live Weather (25)', dot: '#0b5cab', live: true },
-      { key: 'aqhi', zh: '環保署實時空氣 AQHI (18)', en: 'EPD Live AQHI (18)', dot: '#10b981', live: true },
-      { key: 'green_stations', zh: '綠在區區 回收環保站 (95)', en: 'GREEN@COMMUNITY (95)', dot: '#16a34a' },
-      { key: 'recycling', zh: '社區回收點 (174)', en: 'Recycling Points (174)', dot: '#65a30d' },
-      { key: 'nature', zh: '郊野公園與泳灘 (107)', en: 'Country Parks & Beaches (107)', dot: '#15803d' },
-    ],
-  },
-  {
-    id: 'civic',
-    icon: HeartPulse,
-    color: '#b91c1c',
-    label_zh: '醫療診所與民生社區設施',
-    label_en: 'Healthcare, Clinics & Civic',
-    items: [
-      { key: 'hospitals', zh: '公立醫院急症室實時 (18)', en: 'Public Hospital A&E (18)', dot: '#b91c1c', live: true },
-      { key: 'clinics', zh: '全港診所及普通科門診 (198)', en: 'Clinics & Out-Patient (198)', dot: '#e11d48' },
-      { key: 'libraries', zh: '公共圖書館 (101)', en: 'Public Libraries (101)', dot: '#7c3aed' },
-      { key: 'markets', zh: '公眾街市及熟食中心 (160)', en: 'Public Markets (160)', dot: '#ea580c' },
-      { key: 'post_offices', zh: '香港郵政局 (120)', en: 'Post Offices (120)', dot: '#059669' },
-    ],
-  },
-  {
-    id: 'edu_fin',
-    icon: GraduationCap,
-    color: '#1d4ed8',
-    label_zh: '教育學校與銀行金融',
-    label_en: 'Schools & Banks (HKMA)',
-    items: [
-      { key: 'schools', zh: '大學及中小學 (84)', en: 'Universities & Schools (84)', dot: '#2563eb' },
-      { key: 'banks', zh: '金管局全港銀行分行 (1,051)', en: 'All HKMA Bank Branches (1,051)', dot: '#b45309' },
-      { key: 'subdistricts', zh: '54 分區社區節點', en: '54 Sub-District Nodes', dot: '#c2410c' },
-    ],
-  },
+const HUB_TABS = [
+  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'tram', 'ferry', 'carparks'] },
+  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Gym', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
+  { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
+  { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'clinics'] },
+  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'aqhi', 'green_stations', 'recycling', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
+
+const HUB_LAYERS = {
+  transport: [
+    { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
+    { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
+    { key: 'tram', zh: '香港電車路線 + 115 站', en: 'HK Tramways (6 Lines / 115)', dot: '#047857' },
+    { key: 'ferry', zh: '渡輪航線 + 77 碼頭', en: 'Ferry Routes & 77 Piers', dot: '#0284c7' },
+    { key: 'carparks', zh: '實時停車場空位 (576+)', en: 'Live Carparks (576+)', dot: '#0ea5e9', live: true },
+  ],
+  fitness: [
+    { key: 'running_routes', zh: '已選智能跑步路線 (22 條可選)', en: 'Selected Running Route (22)', dot: '#ea580c' },
+    { key: 'toilets', zh: '全港公廁 / 跑步洗手間 (1,621)', en: 'Public Toilets & Restrooms (1,621)', dot: '#0d9488' },
+    { key: 'supply_stations', zh: '補給站 / 24h 便利店 (938)', en: 'Supply Stations & 24h Stores (938)', dot: '#d97706' },
+    { key: 'water_free', zh: '免費飲水機 / 加水站 (353)', en: 'Free Water Stations (353)', dot: '#0284c7' },
+    { key: 'water_paid', zh: '付款智能加水站 (16)', en: 'Paid Water Refill (16)', dot: '#4f46e5' },
+    { key: 'fitness_247', zh: '24/7 Fitness 官方全港分店 (160)', en: '24/7 Fitness Official HK (160)', dot: '#111827' },
+    { key: 'sports_grounds', zh: '田徑運動場 400m (21)', en: 'Sports Grounds 400m (21)', dot: '#dc2626' },
+    { key: 'sports', zh: '康文署體育館 (200)', en: 'LCSD Sports Centres (200)', dot: '#0891b2' },
+    { key: 'sports_lockers', zh: '運動用 Locker / 淋浴站 (71)', en: 'Sports Lockers & Showers (71)', dot: '#7c3aed' },
+  ],
+  medical: [
+    { key: 'hospitals', zh: '公立醫院急症室實時輪候 (18)', en: 'Public Hospital A&E Live (18)', dot: '#b91c1c', live: true },
+    { key: 'clinics', zh: '全港診所及普通科門診 (198)', en: 'Clinics & Out-Patient (198)', dot: '#16a34a', live: true },
+  ],
+  civic: [
+    { key: 'weather', zh: '天文台實時氣溫站 (25)', en: 'HKO Live Weather (25)', dot: '#0b5cab', live: true },
+    { key: 'aqhi', zh: '環保署實時空氣 AQHI (18)', en: 'EPD Live AQHI (18)', dot: '#10b981', live: true },
+    { key: 'green_stations', zh: '綠在區區 回收環保站 (95)', en: 'GREEN@COMMUNITY (95)', dot: '#16a34a' },
+    { key: 'recycling', zh: '社區回收點 (174)', en: 'Recycling Points (174)', dot: '#65a30d' },
+    { key: 'banks', zh: '金管局全港銀行分行 (1,051)', en: 'All HKMA Bank Branches (1,051)', dot: '#b45309' },
+    { key: 'libraries', zh: '公共圖書館 (101)', en: 'Public Libraries (101)', dot: '#7c3aed' },
+    { key: 'markets', zh: '公眾街市及熟食中心 (160)', en: 'Public Markets (160)', dot: '#ea580c' },
+    { key: 'post_offices', zh: '香港郵政局 (120)', en: 'Post Offices (120)', dot: '#059669' },
+    { key: 'nature', zh: '郊野公園與泳灘 (107)', en: 'Country Parks & Beaches (107)', dot: '#15803d' },
+    { key: 'subdistricts', zh: '54 分區社區節點', en: '54 Sub-District Nodes', dot: '#c2410c' },
+  ],
+};
 
 export default function LeftControlPanel({
   lang,
@@ -108,28 +80,28 @@ export default function LeftControlPanel({
   measureMode,
   setMeasureMode,
   allSearchableItems,
+  schoolsData,
+  schoolFilters,
+  setSchoolFilters,
+  supportData,
+  clinicOpenOnly,
+  setClinicOpenOnly,
   onSelectEntity,
   onSelectMtrStation,
+  onOpenRunningDrawer,
+  onFocusPoi,
   sidebarOpen,
   onCloseSidebar,
 }) {
   const isZh = lang === 'zh';
   const [query, setQuery] = useState('');
+  const [activeHub, setActiveHub] = useState('transport');
   const [openSec, setOpenSec] = useState({
-    layers: true,
     metrics: false,
     basemap: false,
   });
-  const [openCat, setOpenCat] = useState({
-    transport: true,
-    fitness_run: true,
-    environment: false,
-    civic: false,
-    edu_fin: false,
-  });
 
   const toggleSec = (k) => setOpenSec((p) => ({ ...p, [k]: !p[k] }));
-  const toggleCat = (k) => setOpenCat((p) => ({ ...p, [k]: !p[k] }));
 
   const searchMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -156,6 +128,32 @@ export default function LeftControlPanel({
 
     return [...mtrMatches, ...areaMatches].slice(0, 10);
   }, [query, allSearchableItems]);
+
+  const filteredSchoolPreview = useMemo(() => {
+    if (!schoolsData?.length || activeHub !== 'schools') return [];
+    const q = (schoolFilters?.query || '').trim().toLowerCase();
+    return schoolsData
+      .filter((s) => {
+        if (schoolFilters.level !== 'all' && s.lvl !== schoolFilters.level) return false;
+        if (schoolFilters.finance !== 'all' && s.fin !== schoolFilters.finance) return false;
+        if (q) {
+          return (
+            s.zh.toLowerCase().includes(q) ||
+            s.en.toLowerCase().includes(q) ||
+            (s.net && s.net.toLowerCase().includes(q)) ||
+            (s.addr && s.addr.toLowerCase().includes(q))
+          );
+        }
+        return true;
+      });
+  }, [schoolsData, schoolFilters, activeHub]);
+
+  const openClinicCount = useMemo(() => {
+    const list = supportData?.clinics || [];
+    return list.filter((c) => getClinicLiveStatus(c, lang).isOpen).length;
+  }, [supportData, lang]);
+
+  const hktNow = getHktNow();
 
   const toggleOverlay = (key) => {
     setOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -314,22 +312,17 @@ export default function LeftControlPanel({
         </div>
       </div>
 
-      {/* Systematic 4-Category GIS Map Layers Tree (18 Layers, 2,800+ POIs) */}
+      {/* === UPGRADED 5-CATEGORY DEDICATED SUB-INTERFACES === */}
       <div className="sidebar-section">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-          <button
-            className="section-title"
-            onClick={() => toggleSec('layers')}
-            style={{ margin: 0, border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', gap: 5 }}
-          >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <div className="section-title" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <Activity size={13} />
             <span>
               {isZh
-                ? `全港主題圖層 (${activeLayerCount} 已開)`
-                : `HK Map Layers (${activeLayerCount} on)`}
+                ? `分類專區圖層 (${activeLayerCount} 已開)`
+                : `Category Hubs (${activeLayerCount} on)`}
             </span>
-            {openSec.layers ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
+          </div>
           {activeLayerCount > 2 && (
             <button
               className="btn btn-sm"
@@ -343,97 +336,275 @@ export default function LeftControlPanel({
           )}
         </div>
 
-        {openSec.layers && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-            {LAYER_CATEGORIES.map((cat) => {
-              const Icon = cat.icon;
-              const catOn = cat.items.filter((it) => overlays[it.key]).length;
-              return (
-                <div
-                  key={cat.id}
-                  style={{
-                    border: '1px solid var(--border-light)',
-                    borderRadius: 8,
-                    overflow: 'hidden',
-                    background: 'var(--bg-subtle)',
-                  }}
-                >
-                  <button
-                    onClick={() => toggleCat(cat.id)}
+        {/* 5 Category Hub Tabs */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, marginBottom: 10 }}>
+          {HUB_TABS.map((h) => {
+            const Icon = h.icon;
+            const onCount = h.keys.filter((k) => overlays[k]).length;
+            const isAct = activeHub === h.id;
+            return (
+              <button
+                key={h.id}
+                onClick={() => {
+                  setActiveHub(h.id);
+                  if (h.id === 'schools' && !overlays.schools) {
+                    setOverlays((p) => ({ ...p, schools: true }));
+                  }
+                  if (h.id === 'medical' && !overlays.clinics) {
+                    setOverlays((p) => ({ ...p, clinics: true }));
+                  }
+                }}
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 3,
+                  padding: '7px 2px',
+                  borderRadius: 8,
+                  border: isAct ? `1.5px solid ${h.color}` : '1px solid var(--border-light)',
+                  background: isAct ? `${h.color}14` : 'var(--bg-subtle)',
+                  color: isAct ? h.color : 'var(--text-secondary)',
+                  fontWeight: isAct ? 700 : 600,
+                  fontSize: 11,
+                  cursor: 'pointer',
+                }}
+              >
+                <Icon size={15} />
+                <span>{isZh ? h.zh : h.en}</span>
+                {onCount > 0 && (
+                  <span
                     style={{
-                      width: '100%',
-                      border: 'none',
-                      background: 'transparent',
-                      padding: '8px 10px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      fontSize: 12,
+                      position: 'absolute',
+                      top: 2,
+                      right: 3,
+                      background: h.color,
+                      color: '#fff',
+                      fontSize: 9,
+                      lineHeight: '13px',
+                      minWidth: 13,
+                      padding: '0 3px',
+                      borderRadius: 999,
                       fontWeight: 700,
-                      color: 'var(--text-primary)',
                     }}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <Icon size={14} color={cat.color} />
-                      <span>{isZh ? cat.label_zh : cat.label_en}</span>
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      {catOn > 0 && (
-                        <span
-                          style={{
-                            background: cat.color,
-                            color: '#fff',
-                            fontSize: 10,
-                            padding: '0 6px',
-                            borderRadius: 999,
-                          }}
-                        >
-                          {catOn}
-                        </span>
-                      )}
-                      {openCat[cat.id] ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                    </span>
-                  </button>
+                    {onCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-                  {openCat[cat.id] && (
-                    <div
-                      style={{
-                        background: 'var(--bg-surface)',
-                        borderTop: '1px solid var(--border-light)',
-                        padding: '4px 6px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 2,
-                      }}
-                    >
-                      {cat.items.map((item) => (
-                        <label key={item.key} className="toggle-row" style={{ padding: '5px 4px', fontSize: 12 }}>
-                          <span className="toggle-left">
-                            <span
-                              className="region-swatch"
-                              style={{ background: item.dot, width: 8, height: 8 }}
-                            />
-                            <span>{isZh ? item.zh : item.en}</span>
-                            {item.live && <span className="live-tag">{isZh ? '實時' : 'LIVE'}</span>}
-                          </span>
-                          <input
-                            type="checkbox"
-                            checked={
-                              item.key === 'subdistricts'
-                                ? overlays.subdistricts || geoLevel === 'subdistrict'
-                                : !!overlays[item.key]
-                            }
-                            disabled={item.key === 'subdistricts' && geoLevel === 'subdistrict'}
-                            onChange={() => toggleOverlay(item.key)}
-                          />
-                        </label>
-                      ))}
+        {/* --- SUB-INTERFACE 1: SCHOOLS & SCHOOL NETS (2,495 SCHOOLS) --- */}
+        {activeHub === 'schools' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label className="toggle-row" style={{ padding: '6px 8px', background: 'var(--bg-subtle)', borderRadius: 8, fontSize: 12.5, fontWeight: 700 }}>
+              <span className="toggle-left">
+                <span className="region-swatch" style={{ background: '#2563eb', width: 9, height: 9 }} />
+                <span>{isZh ? '顯示全港學校地圖 (2,495 間)' : 'Show All HK Schools (2,495)'}</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={!!overlays.schools}
+                onChange={() => toggleOverlay('schools')}
+              />
+            </label>
+
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 4 }}>
+                {isZh ? '學級分類 (大 / 中 / 小 / 幼 / HD)' : 'School Level'}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {[
+                  { id: 'all', zh: '全部', en: 'All' },
+                  { id: 'uni', zh: '大學/HD (27)', en: 'Uni/HD' },
+                  { id: 'sec', zh: '中學 (575)', en: 'Sec' },
+                  { id: 'pri', zh: '小學 (685)', en: 'Pri' },
+                  { id: 'kg', zh: '幼稚園 (1,208)', en: 'KG' },
+                ].map((lv) => (
+                  <button
+                    key={lv.id}
+                    className={`pill-btn ${schoolFilters.level === lv.id ? 'active' : ''}`}
+                    style={{ fontSize: 11, padding: '3px 7px' }}
+                    onClick={() => setSchoolFilters((p) => ({ ...p, level: lv.id }))}
+                  >
+                    {isZh ? lv.zh : lv.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 4 }}>
+                {isZh ? '資助種類 (官立 / 資助 / 直資 / 私立)' : 'Finance Type'}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {[
+                  { id: 'all', zh: '全部', en: 'All' },
+                  { id: 'gov', zh: '官立', en: 'Gov' },
+                  { id: 'aid', zh: '資助/津貼', en: 'Aided' },
+                  { id: 'dss', zh: '直資', en: 'DSS' },
+                  { id: 'pri', zh: '私立/國際', en: 'Private/Intl' },
+                  { id: 'pub', zh: '資助大學/IVE', en: 'Public Uni/IVE' },
+                ].map((fn) => (
+                  <button
+                    key={fn.id}
+                    className={`pill-btn ${schoolFilters.finance === fn.id ? 'active' : ''}`}
+                    style={{ fontSize: 11, padding: '3px 7px' }}
+                    onClick={() => setSchoolFilters((p) => ({ ...p, finance: fn.id }))}
+                  >
+                    {isZh ? fn.zh : fn.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="search-wrap">
+              <Search size={13} className="search-icon" />
+              <input
+                type="text"
+                className="search-input"
+                style={{ fontSize: 12, paddingTop: 6, paddingBottom: 6 }}
+                value={schoolFilters.query}
+                onChange={(e) => setSchoolFilters((p) => ({ ...p, query: e.target.value }))}
+                placeholder={isZh ? '搜尋校名、校網(如34/41/11)、IVE…' : 'Search school name, net (11/34/41)…'}
+              />
+            </div>
+
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {isZh
+                ? `符合條件：${filteredSchoolPreview.length.toLocaleString()} 間學校`
+                : `Matching: ${filteredSchoolPreview.length.toLocaleString()} schools`}
+            </div>
+
+            {filteredSchoolPreview.length > 0 && (
+              <div style={{ maxHeight: 190, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {filteredSchoolPreview.slice(0, 15).map((s, idx) => (
+                  <button
+                    key={`${s.zh}-${idx}`}
+                    className="child-row"
+                    style={{ padding: '6px 8px' }}
+                    onClick={() => {
+                      onFocusPoi(s.lat, s.lng, 'schools');
+                      onCloseSidebar();
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {isZh ? s.zh : s.en}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                        {s.cat} {s.net ? `· ${isZh ? '校網' : 'Net'} ${s.net}` : ''} {s.g ? `· ${s.g}` : ''}
+                      </div>
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* --- SUB-INTERFACE 2: MEDICAL & LIVE CLINIC HOURS --- */}
+        {activeHub === 'medical' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {HUB_LAYERS.medical.map((item) => (
+              <label key={item.key} className="toggle-row" style={{ padding: '6px 6px', fontSize: 12, background: 'var(--bg-subtle)', borderRadius: 7 }}>
+                <span className="toggle-left">
+                  <span className="region-swatch" style={{ background: item.dot, width: 8, height: 8 }} />
+                  <span>{isZh ? item.zh : item.en}</span>
+                  {item.live && <span className="live-tag">{isZh ? '實時' : 'LIVE'}</span>}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={!!overlays[item.key]}
+                  onChange={() => toggleOverlay(item.key)}
+                />
+              </label>
+            ))}
+
+            <div
+              className="stat-card"
+              style={{
+                padding: '8px 10px',
+                background: 'var(--live-green-bg)',
+                borderColor: '#16a34a',
+                fontSize: 11.5,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 6 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, color: '#166534' }}>
+                  <Clock size={12} />
+                  {isZh ? `香港時間 ${hktNow.timeStr}` : `HKT ${hktNow.timeStr}`}
+                </span>
+                <span className="num" style={{ fontWeight: 700, color: '#15803d' }}>
+                  {isZh ? `🟢 ${openClinicCount} 間現正開診` : `🟢 ${openClinicCount} Open Now`}
+                </span>
+              </div>
+              <label className="toggle-row" style={{ padding: 0, fontSize: 12, fontWeight: 600, color: '#14532d' }}>
+                <span>{isZh ? '只顯示「現正開診」可即時睇嘅診所' : 'Show Open-Now Clinics Only'}</span>
+                <input
+                  type="checkbox"
+                  checked={clinicOpenOnly}
+                  onChange={(e) => {
+                    setClinicOpenOnly(e.target.checked);
+                    if (!overlays.clinics) setOverlays((p) => ({ ...p, clinics: true }));
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        {/* --- SUB-INTERFACES 3, 4, 5: TRANSPORT / FITNESS / CIVIC --- */}
+        {activeHub !== 'schools' && activeHub !== 'medical' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {activeHub === 'fitness' && (
+              <button
+                className="btn btn-sm btn-primary"
+                style={{ width: '100%', justifyContent: 'center', marginBottom: 4 }}
+                onClick={() => {
+                  onOpenRunningDrawer();
+                  onCloseSidebar();
+                }}
+              >
+                <Footprints size={13} />
+                <span>{isZh ? '打開智能跑步路線推薦 (22 條)' : 'Open Smart Running Hub (22 Routes)'}</span>
+              </button>
+            )}
+
+            <div
+              style={{
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-light)',
+                borderRadius: 8,
+                padding: '4px 6px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+              }}
+            >
+              {(HUB_LAYERS[activeHub] || []).map((item) => (
+                <label key={item.key} className="toggle-row" style={{ padding: '5px 4px', fontSize: 12 }}>
+                  <span className="toggle-left">
+                    <span className="region-swatch" style={{ background: item.dot, width: 8, height: 8 }} />
+                    <span>{isZh ? item.zh : item.en}</span>
+                    {item.live && <span className="live-tag">{isZh ? '實時' : 'LIVE'}</span>}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={
+                      item.key === 'subdistricts'
+                        ? overlays.subdistricts || geoLevel === 'subdistrict'
+                        : !!overlays[item.key]
+                    }
+                    disabled={item.key === 'subdistricts' && geoLevel === 'subdistrict'}
+                    onChange={() => toggleOverlay(item.key)}
+                  />
+                </label>
+              ))}
+            </div>
           </div>
         )}
       </div>
