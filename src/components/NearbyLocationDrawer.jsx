@@ -63,9 +63,12 @@ export default function NearbyLocationDrawer({
     banks: null,
     lightRail: null,
     tramFerry: null,
+    busStops: null,
+    cctv: null,
+    extraPois: null,
   });
 
-  // Load civic POIs, HKMA banks, light rail, and tram/ferry once when Nearby Drawer opens
+  // Load civic POIs, HKMA banks, light rail, tram/ferry, KMB bus stops, TD CCTV & extra POIs
   useEffect(() => {
     let active = true;
     Promise.allSettled([
@@ -73,13 +76,19 @@ export default function NearbyLocationDrawer({
       fetch('./data/hk-banks.json').then((r) => r.json()),
       fetch('./data/hk-light-rail.json').then((r) => r.json()),
       fetch('./data/hk-tram-ferry.json').then((r) => r.json()),
-    ]).then(([civic, banks, lightRail, tramFerry]) => {
+      fetch('./data/hk-bus-stops.json').then((r) => r.json()),
+      fetch('./data/hk-traffic-cctv.json').then((r) => r.json()),
+      fetch('./data/hk-extra-pois.json').then((r) => r.json()),
+    ]).then(([civic, banks, lightRail, tramFerry, busStops, cctv, extraPois]) => {
       if (!active) return;
       setExtraData({
         civic: civic.status === 'fulfilled' ? civic.value : null,
         banks: banks.status === 'fulfilled' ? banks.value : null,
         lightRail: lightRail.status === 'fulfilled' ? lightRail.value : null,
         tramFerry: tramFerry.status === 'fulfilled' ? tramFerry.value : null,
+        busStops: busStops.status === 'fulfilled' ? busStops.value : null,
+        cctv: cctv.status === 'fulfilled' ? cctv.value : null,
+        extraPois: extraPois.status === 'fulfilled' ? extraPois.value : null,
       });
     });
     return () => {
@@ -130,6 +139,31 @@ export default function NearbyLocationDrawer({
       5
     );
     const nearestCarparks = topNearest(liveData?.carparks, pt, 3);
+    const nearestBus = topNearest(
+      (extraData.busStops || []).map((b) => ({ ...b, name_zh: b.zh, name_en: b.en })),
+      pt,
+      3
+    );
+    const nearestCctv = topNearest(
+      (extraData.cctv || []).map((c) => ({ ...c, name_zh: c.zh, name_en: c.en })),
+      pt,
+      2
+    );
+    const nearestEv = topNearest(
+      (extraData.extraPois?.ev_chargers || []).map((p) => ({ ...p, name_zh: p.zh, name_en: p.en })),
+      pt,
+      2
+    );
+    const nearestAed = topNearest(
+      (extraData.extraPois?.aed || []).map((p) => ({ ...p, name_zh: p.zh, name_en: p.en })),
+      pt,
+      2
+    );
+    const nearestPharmacies = topNearest(
+      (extraData.extraPois?.pharmacies || []).map((p) => ({ ...p, name_zh: p.zh, name_en: p.en })),
+      pt,
+      2
+    );
 
     // Running, Water, Gym, Lockers, Toilets, Supplies
     const nearestRunRoutes = (fitnessData?.running_routes || [])
@@ -187,6 +221,9 @@ export default function NearbyLocationDrawer({
       nearestAqhi,
       nearestMtr,
       nearestLrt,
+      nearestBus,
+      nearestCctv,
+      nearestEv,
       nearestTram,
       nearestFerry,
       nearestCarparks,
@@ -201,6 +238,8 @@ export default function NearbyLocationDrawer({
       nearest247,
       nearestHospitals,
       nearestClinics,
+      nearestAed,
+      nearestPharmacies,
       nearestBanks,
       nearestGreen,
       nearestRecycling,
@@ -487,6 +526,28 @@ export default function NearbyLocationDrawer({
                 </div>
 
                 {renderPoiGroup(
+                  '最近九巴巴士站 (點擊地圖即睇實時到站)',
+                  'Nearest KMB Bus Stops (Tap for Live ETA)',
+                  '🚌',
+                  '#dc2626',
+                  'bus_stops',
+                  nearby.nearestBus,
+                  () => (isZh ? '九巴官方實時到站 API' : 'KMB Live ETA API')
+                )}
+
+                {renderPoiGroup(
+                  '最近運輸署實時交通快拍 CCTV',
+                  'Nearest Live Traffic CCTV',
+                  '📹',
+                  '#0284c7',
+                  'traffic_cctv',
+                  nearby.nearestCctv,
+                  (it) => `${it.reg || ''} · ${isZh ? '點擊睇實時路況圖' : 'Tap for live snapshot'}`
+                )}
+
+                {renderPoiGroup('最近電動車充電站 (快充/中充)', 'Nearest EV Chargers', '⚡', '#10b981', 'ev_chargers', nearby.nearestEv, (it) => it.sub || '')}
+
+                {renderPoiGroup(
                   '最近輕鐵站 (點擊可查實時班次)',
                   'Nearest Light Rail Stops',
                   '🚊',
@@ -582,7 +643,7 @@ export default function NearbyLocationDrawer({
               </>
             )}
 
-            {/* === MEDICAL: HOSPITALS & CLINICS === */}
+            {/* === MEDICAL: HOSPITALS, CLINICS, AED & PHARMACIES === */}
             {(tab === 'all' || tab === 'medical') && (
               <>
                 {nearby.nearestHospitals.length > 0 && (
@@ -622,6 +683,8 @@ export default function NearbyLocationDrawer({
                   const st = getClinicLiveStatus(it, lang);
                   return `${st.badge} · ${st.hours}`;
                 })}
+                {renderPoiGroup('最近 AED 自動心臟除顫器', 'Nearest Public AED', '🫀', '#ef4444', 'aed', nearby.nearestAed, (it) => it.sub || '')}
+                {renderPoiGroup('最近社區 / 24小時藥房', 'Nearest Pharmacies', '💊', '#059669', 'pharmacies', nearby.nearestPharmacies, (it) => it.sub || '')}
               </>
             )}
 

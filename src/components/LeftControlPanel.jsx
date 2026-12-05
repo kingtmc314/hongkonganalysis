@@ -21,10 +21,10 @@ import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
 import { METRICS, METRIC_GROUPS } from '../utils/metrics';
 
 const HUB_TABS = [
-  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'tram', 'ferry', 'carparks'] },
-  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Gym', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
+  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'traffic_cctv', 'tram', 'ferry', 'carparks', 'ev_chargers'] },
+  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
-  { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'clinics'] },
+  { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'clinics', 'aed', 'pharmacies'] },
   { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'aqhi', 'green_stations', 'recycling', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
 
@@ -32,12 +32,15 @@ const HUB_LAYERS = {
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
+    { key: 'bus_stops', zh: '九巴官方實時巴士站 (2,778)', en: 'KMB Live Bus Stops (2,778)', dot: '#dc2626', live: true },
+    { key: 'traffic_cctv', zh: '運輸署實時交通快拍 CCTV (1,013)', en: 'TD Live Traffic CCTV (1,013)', dot: '#0284c7', live: true },
+    { key: 'carparks', zh: '實時停車場空位 (576+)', en: 'Live Carparks (576+)', dot: '#0ea5e9', live: true },
+    { key: 'ev_chargers', zh: '全港電動車充電站 快/中充 (52)', en: 'EV Charging Stations (52)', dot: '#10b981' },
     { key: 'tram', zh: '香港電車路線 + 115 站', en: 'HK Tramways (6 Lines / 115)', dot: '#047857' },
     { key: 'ferry', zh: '渡輪航線 + 77 碼頭', en: 'Ferry Routes & 77 Piers', dot: '#0284c7' },
-    { key: 'carparks', zh: '實時停車場空位 (576+)', en: 'Live Carparks (576+)', dot: '#0ea5e9', live: true },
   ],
   fitness: [
-    { key: 'running_routes', zh: '已選智能跑步路線 (22 條可選)', en: 'Selected Running Route (22)', dot: '#ea580c' },
+    { key: 'running_routes', zh: '已選智能跑步 / 行山路線', en: 'Selected Running / Hiking Trail', dot: '#ea580c' },
     { key: 'toilets', zh: '全港公廁 / 跑步洗手間 (1,621)', en: 'Public Toilets & Restrooms (1,621)', dot: '#0d9488' },
     { key: 'supply_stations', zh: '補給站 / 24h 便利店 (938)', en: 'Supply Stations & 24h Stores (938)', dot: '#d97706' },
     { key: 'water_free', zh: '免費飲水機 / 加水站 (353)', en: 'Free Water Stations (353)', dot: '#0284c7' },
@@ -50,6 +53,8 @@ const HUB_LAYERS = {
   medical: [
     { key: 'hospitals', zh: '公立醫院急症室實時輪候 (18)', en: 'Public Hospital A&E Live (18)', dot: '#b91c1c', live: true },
     { key: 'clinics', zh: '全港診所及普通科門診 (198)', en: 'Clinics & Out-Patient (198)', dot: '#16a34a', live: true },
+    { key: 'aed', zh: 'AED 自動心臟除顫器 (210)', en: 'Public AED Defibrillators (210)', dot: '#ef4444' },
+    { key: 'pharmacies', zh: '社區及 24 小時藥房 (98)', en: 'Community & 24h Pharmacies (98)', dot: '#059669' },
   ],
   civic: [
     { key: 'weather', zh: '天文台實時氣溫站 (25)', en: 'HKO Live Weather (25)', dot: '#0b5cab', live: true },
@@ -166,6 +171,9 @@ export default function LeftControlPanel({
       mtr: true,
       weather: true,
       light_rail: false,
+      bus_stops: false,
+      traffic_cctv: false,
+      ev_chargers: false,
       tram: false,
       ferry: false,
       carparks: false,
@@ -183,6 +191,8 @@ export default function LeftControlPanel({
       nature: false,
       hospitals: false,
       clinics: false,
+      aed: false,
+      pharmacies: false,
       libraries: false,
       markets: false,
       sports: false,

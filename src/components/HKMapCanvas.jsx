@@ -81,11 +81,13 @@ export default function HKMapCanvas({
   fitnessData,
   supportData,
   schoolsData,
+  hikingData,
   schoolFilters,
   clinicOpenOnly,
   selectedEntity,
   selectedMtrStation,
   selectedRunRouteId,
+  selectedHikeId,
   userLocation,
   locLoading,
   showNearbyDrawer,
@@ -116,6 +118,9 @@ export default function HKMapCanvas({
   const fitnessLayerRef = useRef(null);
   const supportLayerRef = useRef(null);
   const schoolsLayerRef = useRef(null);
+  const busLayerRef = useRef(null);
+  const cctvLayerRef = useRef(null);
+  const extraPoiLayerRef = useRef(null);
   const canvasRendererRef = useRef(null);
   const measureLayerRef = useRef(null);
   const userLocLayerRef = useRef(null);
@@ -126,6 +131,9 @@ export default function HKMapCanvas({
   const [tramFerryData, setTramFerryData] = useState(null);
   const [civicPois, setCivicPois] = useState(null);
   const [bankPois, setBankPois] = useState(null);
+  const [busStops, setBusStops] = useState(null);
+  const [cctvData, setCctvData] = useState(null);
+  const [extraPois, setExtraPois] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [measurePts, setMeasurePts] = useState([]);
   const [tileFallbackActive, setTileFallbackActive] = useState(false);
@@ -176,7 +184,7 @@ export default function HKMapCanvas({
     }
   }, [overlays.light_rail, lightRailData]);
 
-  // Lazy-load Tram/Ferry, Civic POIs, and HKMA Banks only when user toggles them ON
+  // Lazy-load Tram/Ferry, Civic POIs, HKMA Banks, KMB Bus Stops, TD CCTV & Extra POIs
   useEffect(() => {
     if ((overlays.tram || overlays.ferry) && !tramFerryData) {
       fetch('./data/hk-tram-ferry.json')
@@ -212,6 +220,33 @@ export default function HKMapCanvas({
         .catch(() => {});
     }
   }, [overlays.banks, bankPois]);
+
+  useEffect(() => {
+    if (overlays.bus_stops && !busStops) {
+      fetch('./data/hk-bus-stops.json')
+        .then((r) => r.json())
+        .then((d) => setBusStops(d))
+        .catch(() => {});
+    }
+  }, [overlays.bus_stops, busStops]);
+
+  useEffect(() => {
+    if (overlays.traffic_cctv && !cctvData) {
+      fetch('./data/hk-traffic-cctv.json')
+        .then((r) => r.json())
+        .then((d) => setCctvData(d))
+        .catch(() => {});
+    }
+  }, [overlays.traffic_cctv, cctvData]);
+
+  useEffect(() => {
+    if ((overlays.ev_chargers || overlays.aed || overlays.pharmacies) && !extraPois) {
+      fetch('./data/hk-extra-pois.json')
+        .then((r) => r.json())
+        .then((d) => setExtraPois(d))
+        .catch(() => {});
+    }
+  }, [overlays.ev_chargers, overlays.aed, overlays.pharmacies, extraPois]);
 
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
@@ -1410,6 +1445,259 @@ export default function HKMapCanvas({
     group.addTo(map);
     schoolsLayerRef.current = group;
   }, [overlays.schools, schoolsData, schoolFilters, isZh]);
+
+  // Render Selected HK Hiking Trail (MacLehose / HK Trail / Wilson / Lantau) with Start/Finish & fitBounds
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!selectedHikeId || !hikingData?.length) return;
+    const h = hikingData.find((item) => item.id === selectedHikeId);
+    if (!h || !h.coords?.length) return;
+
+    const group = L.layerGroup();
+    L.polyline(h.coords, {
+      pane: 'mtrTrackPane',
+      color: '#ffffff',
+      weight: 8.5,
+      opacity: 0.9,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+    }).addTo(group);
+
+    const line = L.polyline(h.coords, {
+      pane: 'mtrTrackPane',
+      color: '#15803d',
+      weight: 4.8,
+      opacity: 0.98,
+      lineCap: 'round',
+      lineJoin: 'round',
+    });
+    line.bindPopup(
+      `<strong>⛰️ ${isZh ? h.name_zh : h.name_en}</strong><br/>` +
+        `<span style="color:#15803d;font-weight:700;font-size:11.5px">${h.distKm} km · ${h.hours} · 最高 ${h.maxElevM}m (+${h.gainM}m)</span><br/>` +
+        `<div style="font-size:11px;color:#475569;margin-top:3px"><strong>${isZh ? '撤退點：' : 'Exits: '}</strong>${isZh ? h.exit_zh : h.exit_en}</div>`
+    );
+    line.addTo(group);
+
+    L.circleMarker(h.coords[0], {
+      pane: 'mtrStationPane',
+      radius: 7,
+      fillColor: '#16a34a',
+      color: '#ffffff',
+      weight: 2.2,
+      fillOpacity: 1,
+    })
+      .bindPopup(`<strong>🟢 ${isZh ? '行山起點' : 'Trail Start'}</strong><br/>${isZh ? h.name_zh : h.name_en}`)
+      .addTo(group);
+
+    L.circleMarker(h.coords[h.coords.length - 1], {
+      pane: 'mtrStationPane',
+      radius: 7,
+      fillColor: '#dc2626',
+      color: '#ffffff',
+      weight: 2.2,
+      fillOpacity: 1,
+    })
+      .bindPopup(`<strong>🏁 ${isZh ? '行山終點' : 'Trail Finish'}</strong><br/>${isZh ? h.name_zh : h.name_en}`)
+      .addTo(group);
+
+    group.addTo(map);
+    map.fitBounds(L.latLngBounds(h.coords), { padding: [52, 52], maxZoom: 14 });
+
+    return () => {
+      map.removeLayer(group);
+    };
+  }, [selectedHikeId, hikingData, isZh]);
+
+  // Render 2,778 Official KMB Bus Stops with 1-Click Live ETA (data.etabus.gov.hk)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (busLayerRef.current) {
+      map.removeLayer(busLayerRef.current);
+      busLayerRef.current = null;
+    }
+    if (!overlays.bus_stops || !busStops?.length) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+
+    busStops.forEach((st) => {
+      const m = L.circleMarker([st.lat, st.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: 4.5,
+        fillColor: '#dc2626',
+        color: '#ffffff',
+        weight: 1.3,
+        fillOpacity: 0.9,
+      });
+
+      m.bindPopup(
+        `<strong>🚌 ${isZh ? st.zh : st.en}</strong><br/>` +
+          `<span style="color:#64748b;font-size:11.5px">${isZh ? '載入九巴實時到站中…' : 'Loading live KMB ETA…'}</span>`
+      );
+
+      m.on('click', async () => {
+        try {
+          const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${st.id}`);
+          const data = await res.json();
+          const now = Date.now();
+          const seen = new Set();
+          const rows = [];
+          (data.data || []).forEach((e) => {
+            if (!e.eta || e.eta_seq > 2) return;
+            const key = `${e.route}-${e.dir}-${e.eta_seq}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
+            if (mins > 90) return;
+            rows.push({
+              route: e.route,
+              dest: isZh ? e.dest_tc : e.dest_en,
+              mins,
+            });
+          });
+          rows.sort((a, b) => a.mins - b.mins);
+          const html = rows.length
+            ? rows
+                .slice(0, 8)
+                .map(
+                  (r) =>
+                    `<div><strong style="color:#dc2626">${r.route}</strong> → ${r.dest} · <strong style="color:#0d9468">${
+                      r.mins === 0 ? (isZh ? '即將到站' : 'Arriving') : `${r.mins}${isZh ? '分鐘' : 'm'}`
+                    }</strong></div>`
+                )
+                .join('')
+            : isZh
+            ? '暫無實時巴士班次'
+            : 'No live KMB arrivals';
+          m.setPopupContent(
+            `<strong>🚌 ${isZh ? st.zh : st.en}</strong>` +
+              `<div style="margin-top:5px;font-size:12px;line-height:1.55">${html}</div>` +
+              `<div style="color:#94a3b8;font-size:10px;margin-top:4px">KMB Official Real-Time ETA API</div>`
+          );
+        } catch {
+          m.setPopupContent(`<strong>🚌 ${isZh ? st.zh : st.en}</strong><br/>${isZh ? '未能載入九巴實時班次' : 'Failed to load KMB ETA'}`);
+        }
+      });
+
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    busLayerRef.current = group;
+  }, [overlays.bus_stops, busStops, isZh]);
+
+  // Render 1,013 Official TD Live Traffic CCTV Cameras with Live Snapshot Image
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (cctvLayerRef.current) {
+      map.removeLayer(cctvLayerRef.current);
+      cctvLayerRef.current = null;
+    }
+    if (!overlays.traffic_cctv || !cctvData?.length) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+
+    cctvData.forEach((cam) => {
+      const m = L.circleMarker([cam.lat, cam.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: 4.8,
+        fillColor: '#0f172a',
+        color: '#38bdf8',
+        weight: 1.6,
+        fillOpacity: 0.92,
+      });
+
+      m.on('click', () => {
+        const ts = Date.now();
+        m.bindPopup(
+          `<div style="min-width:220px">` +
+            `<strong>📹 ${isZh ? cam.zh : cam.en}</strong>` +
+            `<div style="font-size:10.5px;color:#64748b;margin:2px 0 6px">${cam.reg} · TD Live Snapshot (${cam.key})</div>` +
+            `<img src="${cam.url}?t=${ts}" alt="${cam.en}" style="width:100%;max-width:260px;height:auto;border-radius:6px;border:1px solid #cbd5e1;display:block" />` +
+            `</div>`,
+          { maxWidth: 280 }
+        ).openPopup();
+      });
+
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    cctvLayerRef.current = group;
+  }, [overlays.traffic_cctv, cctvData, isZh]);
+
+  // Render EV Chargers (52), AED Defibrillators (210) & Pharmacies (98)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (extraPoiLayerRef.current) {
+      map.removeLayer(extraPoiLayerRef.current);
+      extraPoiLayerRef.current = null;
+    }
+    if (!extraPois) return;
+    if (!overlays.ev_chargers && !overlays.aed && !overlays.pharmacies) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+
+    if (overlays.ev_chargers && extraPois.ev_chargers?.length) {
+      extraPois.ev_chargers.forEach((p) => {
+        L.circleMarker([p.lat, p.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 5.5,
+          fillColor: '#10b981',
+          color: '#ffffff',
+          weight: 1.5,
+          fillOpacity: 0.94,
+        })
+          .bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><br/><span style="color:#059669;font-weight:700;font-size:11.5px">${p.sub}</span>`)
+          .addTo(group);
+      });
+    }
+
+    if (overlays.aed && extraPois.aed?.length) {
+      extraPois.aed.forEach((p) => {
+        L.circleMarker([p.lat, p.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 5,
+          fillColor: '#ef4444',
+          color: '#fde047',
+          weight: 1.8,
+          fillOpacity: 0.95,
+        })
+          .bindPopup(`<strong>🫀 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#dc2626;font-weight:700;font-size:11.5px">${p.sub}</span>`)
+          .addTo(group);
+      });
+    }
+
+    if (overlays.pharmacies && extraPois.pharmacies?.length) {
+      extraPois.pharmacies.forEach((p) => {
+        L.circleMarker([p.lat, p.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 5,
+          fillColor: p.is24 ? '#047857' : '#059669',
+          color: '#ffffff',
+          weight: 1.5,
+          fillOpacity: 0.92,
+        })
+          .bindPopup(`<strong>💊 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#047857;font-weight:700;font-size:11.5px">${p.sub}</span>`)
+          .addTo(group);
+      });
+    }
+
+    group.addTo(map);
+    extraPoiLayerRef.current = group;
+  }, [overlays.ev_chargers, overlays.aed, overlays.pharmacies, extraPois, isZh]);
 
   // Render User Live GPS Marker + Accuracy Circle
   useEffect(() => {

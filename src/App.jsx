@@ -28,6 +28,9 @@ export default function App() {
     mtr: true,
     weather: true,
     light_rail: true,
+    bus_stops: false,
+    traffic_cctv: false,
+    ev_chargers: false,
     tram: false,
     ferry: false,
     carparks: false,
@@ -45,6 +48,8 @@ export default function App() {
     nature: false,
     hospitals: false,
     clinics: false,
+    aed: false,
+    pharmacies: false,
     libraries: false,
     markets: false,
     sports: false,
@@ -59,12 +64,14 @@ export default function App() {
   const [fitnessData, setFitnessData] = useState(null);
   const [supportData, setSupportData] = useState(null);
   const [schoolsData, setSchoolsData] = useState(null);
+  const [hikingData, setHikingData] = useState(null);
   const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
   const [selectedRunRouteId, setSelectedRunRouteId] = useState(null);
+  const [selectedHikeId, setSelectedHikeId] = useState(null);
   const [showRunningDrawer, setShowRunningDrawer] = useState(false);
   const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, simulated? }
   const [locLoading, setLocLoading] = useState(false);
@@ -101,6 +108,11 @@ export default function App() {
       .then((r) => r.json())
       .then((data) => setFitnessData(data))
       .catch((err) => console.error('Failed to load fitness/running dataset:', err));
+
+    fetch('./data/hk-hiking-trails.json?v=1')
+      .then((r) => r.json())
+      .then((data) => setHikingData(data))
+      .catch((err) => console.error('Failed to load hiking trails dataset:', err));
   }, []);
 
   useEffect(() => {
@@ -249,6 +261,7 @@ export default function App() {
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
     setShowRunningDrawer(true);
+    setSelectedHikeId(null);
     setSelectedRunRouteId((prev) => {
       const next = prev === route.id ? null : route.id;
       if (next) {
@@ -260,6 +273,27 @@ export default function App() {
           water_free: true,
           water_paid: true,
           sports_lockers: true,
+        }));
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSelectHike = useCallback((hike) => {
+    if (!hike) return;
+    setSelectedKey(null);
+    setSelectedMtrStation(null);
+    setShowNearbyDrawer(false);
+    setShowRunningDrawer(true);
+    setSelectedRunRouteId(null);
+    setSelectedHikeId((prev) => {
+      const next = prev === hike.id ? null : hike.id;
+      if (next) {
+        setOverlays((ov) => ({
+          ...ov,
+          running_routes: true,
+          toilets: true,
+          water_free: true,
         }));
       }
       return next;
@@ -443,11 +477,13 @@ export default function App() {
             fitnessData={fitnessData}
             supportData={supportData}
             schoolsData={schoolsData}
+            hikingData={hikingData}
             schoolFilters={schoolFilters}
             clinicOpenOnly={clinicOpenOnly}
             selectedEntity={selectedEntity}
             selectedMtrStation={selectedMtrStation}
             selectedRunRouteId={selectedRunRouteId}
+            selectedHikeId={selectedHikeId}
             userLocation={userLocation}
             locLoading={locLoading}
             showNearbyDrawer={showNearbyDrawer}
@@ -465,10 +501,14 @@ export default function App() {
               lang={lang}
               fitnessData={fitnessData}
               supportData={supportData}
+              hikingData={hikingData}
+              liveData={liveData}
               districts={enrichedDistricts}
               userLocation={userLocation}
               selectedRouteId={selectedRunRouteId}
+              selectedHikeId={selectedHikeId}
               onSelectRoute={handleSelectRunRoute}
+              onSelectHike={handleSelectHike}
               onEnableRunnerKit={handleEnableRunnerKit}
               onClose={() => setShowRunningDrawer(false)}
             />
