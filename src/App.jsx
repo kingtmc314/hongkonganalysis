@@ -32,6 +32,8 @@ export default function App() {
     ferry: false,
     carparks: false,
     running_routes: false,
+    toilets: false,
+    supply_stations: false,
     water_free: false,
     water_paid: false,
     sports_grounds: false,
@@ -42,6 +44,7 @@ export default function App() {
     recycling: false,
     nature: false,
     hospitals: false,
+    clinics: false,
     libraries: false,
     markets: false,
     sports: false,
@@ -54,6 +57,7 @@ export default function App() {
   const [liveData, setLiveData] = useState(null);
   const [loadingLive, setLoadingLive] = useState(true);
   const [fitnessData, setFitnessData] = useState(null);
+  const [supportData, setSupportData] = useState(null);
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
@@ -95,6 +99,20 @@ export default function App() {
       .then((data) => setFitnessData(data))
       .catch((err) => console.error('Failed to load fitness/running dataset:', err));
   }, []);
+
+  useEffect(() => {
+    const needsSupport =
+      showRunningDrawer ||
+      overlays.toilets ||
+      overlays.supply_stations ||
+      overlays.clinics;
+    if (needsSupport && !supportData) {
+      fetch('./data/hk-runner-support.json')
+        .then((r) => r.json())
+        .then((data) => setSupportData(data))
+        .catch((err) => console.error('Failed to load runner support dataset:', err));
+    }
+  }, [showRunningDrawer, overlays.toilets, overlays.supply_stations, overlays.clinics, supportData]);
 
   const enrichedDistricts = useMemo(() => {
     const liveMap = liveData?.districtLiveMap || {};
@@ -222,6 +240,8 @@ export default function App() {
     setOverlays((prev) => ({
       ...prev,
       running_routes: true,
+      toilets: true,
+      supply_stations: true,
       water_free: true,
       water_paid: true,
       sports_lockers: true,
@@ -236,6 +256,8 @@ export default function App() {
     setOverlays((prev) => ({
       ...prev,
       running_routes: true,
+      toilets: true,
+      supply_stations: true,
       water_free: true,
       water_paid: true,
       sports_grounds: true,
@@ -390,6 +412,7 @@ export default function App() {
             subdistricts={enrichedSubdistricts}
             liveData={liveData}
             fitnessData={fitnessData}
+            supportData={supportData}
             selectedEntity={selectedEntity}
             selectedMtrStation={selectedMtrStation}
             selectedRunRouteId={selectedRunRouteId}
@@ -409,6 +432,7 @@ export default function App() {
             <SmartRunningDrawer
               lang={lang}
               fitnessData={fitnessData}
+              supportData={supportData}
               districts={enrichedDistricts}
               userLocation={userLocation}
               selectedRouteId={selectedRunRouteId}

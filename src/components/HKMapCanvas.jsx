@@ -78,6 +78,7 @@ export default function HKMapCanvas({
   subdistricts,
   liveData,
   fitnessData,
+  supportData,
   selectedEntity,
   selectedMtrStation,
   selectedRunRouteId,
@@ -109,6 +110,7 @@ export default function HKMapCanvas({
   const poiLayerRef = useRef(null);
   const bankLayerRef = useRef(null);
   const fitnessLayerRef = useRef(null);
+  const supportLayerRef = useRef(null);
   const canvasRendererRef = useRef(null);
   const measureLayerRef = useRef(null);
   const userLocLayerRef = useRef(null);
@@ -1230,6 +1232,96 @@ export default function HKMapCanvas({
     measureMode,
     onSelectRunRoute,
   ]);
+
+  // Render Toilets (1,621), Supply Stations (938) & Clinics (198) at 60fps via Canvas Renderer
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (supportLayerRef.current) {
+      map.removeLayer(supportLayerRef.current);
+      supportLayerRef.current = null;
+    }
+    if (!supportData) return;
+    if (!overlays.toilets && !overlays.supply_stations && !overlays.clinics) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+
+    if (overlays.toilets && supportData.toilets?.length) {
+      supportData.toilets.forEach((t) => {
+        const m = L.circleMarker([t.lat, t.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 4.5,
+          fillColor: '#0d9488',
+          color: '#ffffff',
+          weight: 1.3,
+          fillOpacity: 0.9,
+        });
+        m.bindPopup(
+          `<strong>🚻 ${isZh ? t.name_zh : t.name_en}</strong><br/>` +
+            `<span style="color:#0d9488;font-weight:700;font-size:11.5px">${
+              isZh ? '公廁 / 洗手間' : 'Public Toilet / Restroom'
+            }${t.access ? ` · ${t.access}` : ''}</span>` +
+            (t.name_en && t.name_en !== t.name_zh
+              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? t.name_en : t.name_zh}</span>`
+              : '')
+        );
+        m.addTo(group);
+      });
+    }
+
+    if (overlays.supply_stations && supportData.supply_stations?.length) {
+      supportData.supply_stations.forEach((s) => {
+        const m = L.circleMarker([s.lat, s.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 4.5,
+          fillColor: '#d97706',
+          color: '#ffffff',
+          weight: 1.3,
+          fillOpacity: 0.9,
+        });
+        m.bindPopup(
+          `<strong>🥤 ${isZh ? s.name_zh : s.name_en}</strong><br/>` +
+            `<span style="color:#d97706;font-weight:700;font-size:11.5px">${
+              isZh ? '跑步補給站 / 便利店' : 'Runner Supply / Convenience'
+            }${s.brand ? ` · ${s.brand}` : ''}</span>` +
+            (s.name_en && s.name_en !== s.name_zh
+              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? s.name_en : s.name_zh}</span>`
+              : '')
+        );
+        m.addTo(group);
+      });
+    }
+
+    if (overlays.clinics && supportData.clinics?.length) {
+      supportData.clinics.forEach((c) => {
+        const m = L.circleMarker([c.lat, c.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 5.5,
+          fillColor: '#e11d48',
+          color: '#ffffff',
+          weight: 1.5,
+          fillOpacity: 0.94,
+        });
+        m.bindPopup(
+          `<strong>🩺 ${isZh ? c.name_zh : c.name_en}</strong><br/>` +
+            `<span style="color:#e11d48;font-weight:700;font-size:11.5px">${
+              isZh ? c.type || '社區診所' : 'Medical Clinic / Out-Patient'
+            }</span>` +
+            (c.name_en && c.name_en !== c.name_zh
+              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? c.name_en : c.name_zh}</span>`
+              : '')
+        );
+        m.addTo(group);
+      });
+    }
+
+    group.addTo(map);
+    supportLayerRef.current = group;
+  }, [overlays.toilets, overlays.supply_stations, overlays.clinics, supportData, isZh]);
 
   // Render User Live GPS Marker + Accuracy Circle
   useEffect(() => {

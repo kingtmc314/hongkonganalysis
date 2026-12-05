@@ -28,6 +28,7 @@ function computeRunScore(temp, rain, aqhi) {
 export default function SmartRunningDrawer({
   lang,
   fitnessData,
+  supportData,
   districts,
   userLocation,
   selectedRouteId,
@@ -49,6 +50,8 @@ export default function SmartRunningDrawer({
     const waters = fitnessData?.water_stations || [];
     const lockers = fitnessData?.sports_lockers || [];
     const gyms = fitnessData?.fitness_247 || [];
+    const toilets = supportData?.toilets || [];
+    const supplies = supportData?.supply_stations || [];
 
     return routes
       .map((r) => {
@@ -56,11 +59,13 @@ export default function SmartRunningDrawer({
         const start = r.coords[0];
         const score = computeRunScore(d.liveTemp, d.liveRainfall, d.liveAqhi);
 
-        // Count nearby water stations, lockers, and 24/7 Fitness within 1.5km of route midpoint
+        // Count nearby water stations, toilets, supplies, lockers, and 24/7 Fitness within 1.6km of route midpoint
         const mid = r.coords[Math.floor(r.coords.length / 2)] || start;
         const nearWater = waters.filter((w) => haversineKm(mid, [w.lat, w.lng]) <= 1.6).length;
         const nearLockers = lockers.filter((l) => haversineKm(mid, [l.lat, l.lng]) <= 1.6).length;
         const nearGyms = gyms.filter((g) => haversineKm(mid, [g.lat, g.lng]) <= 1.6).length;
+        const nearToilets = toilets.filter((t) => haversineKm(mid, [t.lat, t.lng]) <= 1.6).length;
+        const nearSupplies = supplies.filter((s) => haversineKm(mid, [s.lat, s.lng]) <= 1.6).length;
         const distFromUser = userLocation
           ? haversineKm([userLocation.lat, userLocation.lng], start)
           : null;
@@ -74,6 +79,8 @@ export default function SmartRunningDrawer({
           nearWater,
           nearLockers,
           nearGyms,
+          nearToilets,
+          nearSupplies,
           distFromUser,
         };
       })
@@ -91,7 +98,7 @@ export default function SmartRunningDrawer({
         }
         return b.runScore - a.runScore;
       });
-  }, [fitnessData, districtMap, userLocation, regionFilter, distFilter]);
+  }, [fitnessData, supportData, districtMap, userLocation, regionFilter, distFilter]);
 
   const topRoute = enrichedRoutes[0];
   const isIndoorRecommended = topRoute && topRoute.runScore < 65;
@@ -122,8 +129,8 @@ export default function SmartRunningDrawer({
             </h2>
             <div className="inspector-subtitle">
               {isZh
-                ? '結合實時氣溫、雨量、AQHI、水站與儲物櫃推薦最佳路線'
-                : 'Ranked live by HKO weather, AQHI, water stations & lockers'}
+                ? '結合實時氣溫、雨量、AQHI、公廁、補給站與水站推薦最佳路線'
+                : 'Ranked live by HKO weather, AQHI, toilets, supplies & water'}
             </div>
           </div>
         </div>
@@ -137,8 +144,8 @@ export default function SmartRunningDrawer({
             <Droplets size={13} />
             <span>
               {isZh
-                ? '一鍵顯示全港水站 + Locker + 運動場 + 24/7'
-                : 'Show All Water + Lockers + Tracks + 24/7'}
+                ? '一鍵顯示公廁 + 補給 + 水站 + Locker + 運動場 + 24/7'
+                : 'Show All Toilets + Supplies + Water + Lockers + 24/7'}
             </span>
           </button>
         </div>
@@ -250,13 +257,15 @@ export default function SmartRunningDrawer({
                     {r.liveTemp ?? '—'}°C · {r.liveRainfall}mm · AQHI{' '}
                     <strong style={{ color: aqhiStyle.color }}>{r.liveAqhi ?? '—'}</strong>
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <span title={isZh ? '附近公廁' : 'Nearby Toilets'}>🚻 {r.nearToilets}</span>
+                  <span title={isZh ? '附近補給站' : 'Nearby Supply'}>🥤 {r.nearSupplies}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }} title={isZh ? '附近水站' : 'Nearby Water'}>
                     <Droplets size={11} color="#0284c7" /> {r.nearWater}
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }} title={isZh ? '附近儲物櫃' : 'Nearby Lockers'}>
                     <Lock size={11} color="#7c3aed" /> {r.nearLockers}
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }} title="24/7 Fitness">
                     <Dumbbell size={11} color="#111827" /> {r.nearGyms}
                   </span>
                   {r.distFromUser != null && (
