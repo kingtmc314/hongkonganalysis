@@ -1072,15 +1072,15 @@ export default function HKMapCanvas({
     const group = L.layerGroup();
     const renderer = canvasRendererRef.current;
 
-    // 1. 12 Smart Running Routes (Curved Polylines with white halo + highlight when selected)
-    if (overlays.running_routes && fitnessData.running_routes?.length) {
-      fitnessData.running_routes.forEach((r) => {
-        const isSel = selectedRunRouteId === r.id;
+    // 1. Selected Smart Running Route ONLY (Tap a route in Smart Running Hub to display on map — no clutter!)
+    if (overlays.running_routes && selectedRunRouteId && fitnessData.running_routes?.length) {
+      const r = fitnessData.running_routes.find((item) => item.id === selectedRunRouteId);
+      if (r && r.coords?.length >= 2) {
         L.polyline(r.coords, {
           pane: 'mtrTrackPane',
           color: '#ffffff',
-          weight: isSel ? 8.5 : 6,
-          opacity: 0.85,
+          weight: 8.5,
+          opacity: 0.9,
           lineCap: 'round',
           lineJoin: 'round',
           interactive: false,
@@ -1088,28 +1088,58 @@ export default function HKMapCanvas({
 
         const line = L.polyline(r.coords, {
           pane: 'mtrTrackPane',
-          color: isSel ? '#c2410c' : '#ea580c',
-          weight: isSel ? 5.2 : 3.4,
-          opacity: isSel ? 1 : 0.9,
+          color: '#ea580c',
+          weight: 4.8,
+          opacity: 0.98,
           lineCap: 'round',
           lineJoin: 'round',
         });
 
-        line.bindTooltip(
-          `🏃 ${isZh ? r.name_zh : r.name_en} (${r.distKm} km)`,
-          { sticky: true }
-        );
         line.bindPopup(
           `<strong>🏃 ${isZh ? r.name_zh : r.name_en}</strong><br/>` +
             `<span style="color:#ea580c;font-weight:700;font-size:11.5px">${r.distKm} km · ${isZh ? r.level_zh : r.level_en}</span><br/>` +
             `<div style="font-size:11.5px;color:#475569;margin-top:3px">${isZh ? r.highlights_zh : r.highlights_en}</div>`
         );
-        line.on('click', (e) => {
-          L.DomEvent.stopPropagation(e);
-          if (!measureMode && onSelectRunRoute) onSelectRunRoute(r);
-        });
         line.addTo(group);
-      });
+
+        // Crisp Start / Finish pins
+        const startPt = r.coords[0];
+        const endPt = r.coords[r.coords.length - 1];
+        const isLoop = haversineKm(startPt, endPt) < 0.08;
+
+        const startMarker = L.circleMarker(startPt, {
+          pane: 'mtrStationPane',
+          radius: 7,
+          fillColor: '#16a34a',
+          color: '#ffffff',
+          weight: 2.2,
+          fillOpacity: 1,
+        });
+        startMarker.bindPopup(
+          `<strong>${isLoop ? (isZh ? '🔄 起點 / 終點 (環迴)' : '🔄 Start / Finish (Loop)') : (isZh ? '🟢 跑步起點' : '🟢 Route Start')}</strong><br/>` +
+            `${isZh ? r.name_zh : r.name_en} (${r.distKm} km)`
+        );
+        startMarker.addTo(group);
+
+        if (!isLoop) {
+          const endMarker = L.circleMarker(endPt, {
+            pane: 'mtrStationPane',
+            radius: 7,
+            fillColor: '#dc2626',
+            color: '#ffffff',
+            weight: 2.2,
+            fillOpacity: 1,
+          });
+          endMarker.bindPopup(
+            `<strong>${isZh ? '🏁 跑步終點' : '🏁 Route Finish'}</strong><br/>` +
+              `${isZh ? r.name_zh : r.name_en} (${r.distKm} km)`
+          );
+          endMarker.addTo(group);
+        }
+
+        // Smoothly frame the entire selected route on screen
+        map.fitBounds(L.latLngBounds(r.coords), { padding: [52, 52], maxZoom: 15 });
+      }
     }
 
     // 2. Water Stations (Free #0284c7 vs Paid #4f46e5)

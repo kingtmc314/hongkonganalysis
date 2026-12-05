@@ -125,12 +125,14 @@ export default function SmartRunningDrawer({
         <div className="inspector-title-row">
           <div>
             <h2 className="inspector-title">
-              {isZh ? '全港智能跑步推薦' : 'Smart HK Running Spots'}
+              {isZh
+                ? `全港智能跑步路線 (${fitnessData?.running_routes?.length || 22}條)`
+                : `Smart HK Running (${fitnessData?.running_routes?.length || 22} Routes)`}
             </h2>
             <div className="inspector-subtitle">
               {isZh
-                ? '結合實時氣溫、雨量、AQHI、公廁、補給站與水站推薦最佳路線'
-                : 'Ranked live by HKO weather, AQHI, toilets, supplies & water'}
+                ? '點選任何路線即於地圖單獨顯示該路線＋沿線公廁、補給與水站'
+                : 'Tap any route to display it on map with nearby toilets, supplies & water'}
             </div>
           </div>
         </div>

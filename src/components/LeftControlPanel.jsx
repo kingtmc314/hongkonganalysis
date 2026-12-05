@@ -40,10 +40,10 @@ const LAYER_CATEGORIES = [
     label_zh: '運動、跑步、水站與 24/7 Fitness',
     label_en: 'Running · Water · Gym · Lockers',
     items: [
-      { key: 'running_routes', zh: '全港 12 條智能跑步路線', en: '12 Smart Running Routes', dot: '#ea580c' },
+      { key: 'running_routes', zh: '已選智能跑步路線 (22 條可選)', en: 'Selected Running Route (22)', dot: '#ea580c' },
       { key: 'toilets', zh: '全港公廁 / 跑步洗手間 (1,621)', en: 'Public Toilets & Restrooms (1,621)', dot: '#0d9488' },
       { key: 'supply_stations', zh: '補給站 / 24h 便利店 (938)', en: 'Supply Stations & Convenience (938)', dot: '#d97706' },
-      { key: 'water_free', zh: '免費飲水機 / 加水站 (61)', en: 'Free Water Stations (61)', dot: '#0284c7' },
+      { key: 'water_free', zh: '免費飲水機 / 加水站 (353)', en: 'Free Water Stations (353)', dot: '#0284c7' },
       { key: 'water_paid', zh: '付款智能加水站 (16)', en: 'Paid Water Refill (16)', dot: '#4f46e5' },
       { key: 'sports_grounds', zh: '田徑運動場 400m (21)', en: 'Sports Grounds 400m (21)', dot: '#dc2626' },
       { key: 'sports', zh: '康文署體育館 (200)', en: 'LCSD Sports Centres (200)', dot: '#0891b2' },

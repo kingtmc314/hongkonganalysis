@@ -94,7 +94,7 @@ export default function App() {
   }, [loadLive]);
 
   useEffect(() => {
-    fetch('./data/hk-fitness-running.json')
+    fetch('./data/hk-fitness-running.json?v=3')
       .then((r) => r.json())
       .then((data) => setFitnessData(data))
       .catch((err) => console.error('Failed to load fitness/running dataset:', err));
@@ -107,7 +107,7 @@ export default function App() {
       overlays.supply_stations ||
       overlays.clinics;
     if (needsSupport && !supportData) {
-      fetch('./data/hk-runner-support.json')
+      fetch('./data/hk-runner-support.json?v=3')
         .then((r) => r.json())
         .then((data) => setSupportData(data))
         .catch((err) => console.error('Failed to load runner support dataset:', err));
@@ -236,20 +236,21 @@ export default function App() {
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
     setShowRunningDrawer(true);
-    setSelectedRunRouteId(route.id);
-    setOverlays((prev) => ({
-      ...prev,
-      running_routes: true,
-      toilets: true,
-      supply_stations: true,
-      water_free: true,
-      water_paid: true,
-      sports_lockers: true,
-    }));
-    const mid = route.coords?.[Math.floor((route.coords.length || 1) / 2)];
-    if (mid) {
-      setFlyTarget({ center: mid, zoom: 14, ts: Date.now() });
-    }
+    setSelectedRunRouteId((prev) => {
+      const next = prev === route.id ? null : route.id;
+      if (next) {
+        setOverlays((ov) => ({
+          ...ov,
+          running_routes: true,
+          toilets: true,
+          supply_stations: true,
+          water_free: true,
+          water_paid: true,
+          sports_lockers: true,
+        }));
+      }
+      return next;
+    });
   }, []);
 
   const handleEnableRunnerKit = useCallback(() => {
