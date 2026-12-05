@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Car, Compass, Cross, LocateFixed, TrainFront, Trash2, Wind } from 'lucide-react';
+import { Car, Compass, Cross, Footprints, LocateFixed, TrainFront, Trash2, Wind } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import {
@@ -77,12 +77,17 @@ export default function HKMapCanvas({
   regions,
   subdistricts,
   liveData,
+  fitnessData,
   selectedEntity,
   selectedMtrStation,
+  selectedRunRouteId,
   userLocation,
   locLoading,
   showNearbyDrawer,
+  showRunningDrawer,
   onLocateMe,
+  onOpenRunningDrawer,
+  onSelectRunRoute,
   onSelectEntity,
   onSelectMtrStation,
   flyTarget,
@@ -103,6 +108,7 @@ export default function HKMapCanvas({
   const tramFerryLayerRef = useRef(null);
   const poiLayerRef = useRef(null);
   const bankLayerRef = useRef(null);
+  const fitnessLayerRef = useRef(null);
   const canvasRendererRef = useRef(null);
   const measureLayerRef = useRef(null);
   const userLocLayerRef = useRef(null);
@@ -1042,6 +1048,189 @@ export default function HKMapCanvas({
     bankLayerRef.current = group;
   }, [overlays.banks, bankPois]);
 
+  // Render Water Stations (Free/Paid), Sports Grounds, 24/7 Fitness, Sports Lockers & 12 Smart Running Routes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (fitnessLayerRef.current) {
+      map.removeLayer(fitnessLayerRef.current);
+      fitnessLayerRef.current = null;
+    }
+    if (!fitnessData) return;
+
+    const anyOn =
+      overlays.running_routes ||
+      overlays.water_free ||
+      overlays.water_paid ||
+      overlays.sports_grounds ||
+      overlays.fitness_247 ||
+      overlays.sports_lockers;
+    if (!anyOn) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+
+    // 1. 12 Smart Running Routes (Curved Polylines with white halo + highlight when selected)
+    if (overlays.running_routes && fitnessData.running_routes?.length) {
+      fitnessData.running_routes.forEach((r) => {
+        const isSel = selectedRunRouteId === r.id;
+        L.polyline(r.coords, {
+          pane: 'mtrTrackPane',
+          color: '#ffffff',
+          weight: isSel ? 8.5 : 6,
+          opacity: 0.85,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(group);
+
+        const line = L.polyline(r.coords, {
+          pane: 'mtrTrackPane',
+          color: isSel ? '#c2410c' : '#ea580c',
+          weight: isSel ? 5.2 : 3.4,
+          opacity: isSel ? 1 : 0.9,
+          lineCap: 'round',
+          lineJoin: 'round',
+        });
+
+        line.bindTooltip(
+          `🏃 ${isZh ? r.name_zh : r.name_en} (${r.distKm} km)`,
+          { sticky: true }
+        );
+        line.bindPopup(
+          `<strong>🏃 ${isZh ? r.name_zh : r.name_en}</strong><br/>` +
+            `<span style="color:#ea580c;font-weight:700;font-size:11.5px">${r.distKm} km · ${isZh ? r.level_zh : r.level_en}</span><br/>` +
+            `<div style="font-size:11.5px;color:#475569;margin-top:3px">${isZh ? r.highlights_zh : r.highlights_en}</div>`
+        );
+        line.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          if (!measureMode && onSelectRunRoute) onSelectRunRoute(r);
+        });
+        line.addTo(group);
+      });
+    }
+
+    // 2. Water Stations (Free #0284c7 vs Paid #4f46e5)
+    if ((overlays.water_free || overlays.water_paid) && fitnessData.water_stations?.length) {
+      fitnessData.water_stations.forEach((w) => {
+        if (w.paid && !overlays.water_paid) return;
+        if (!w.paid && !overlays.water_free) return;
+        const color = w.paid ? '#4f46e5' : '#0284c7';
+        const m = L.circleMarker([w.lat, w.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 5.5,
+          fillColor: color,
+          color: '#ffffff',
+          weight: 1.5,
+          fillOpacity: 0.94,
+        });
+        m.bindPopup(
+          `<strong>💧 ${isZh ? w.name_zh : w.name_en}</strong><br/>` +
+            `<span style="color:${color};font-weight:700;font-size:11.5px">${
+              w.paid
+                ? isZh
+                  ? '付款智能加水站'
+                  : 'Paid Smart Water Refill'
+                : isZh
+                ? '免費飲水機 / 加水站'
+                : 'Free Drinking Water Fountain'
+            }</span>` +
+            (w.name_en && w.name_en !== w.name_zh
+              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? w.name_en : w.name_zh}</span>`
+              : '')
+        );
+        m.addTo(group);
+      });
+    }
+
+    // 3. LCSD Sports Grounds (21 official tracks)
+    if (overlays.sports_grounds && fitnessData.sports_grounds?.length) {
+      fitnessData.sports_grounds.forEach((sg) => {
+        const m = L.circleMarker([sg.lat, sg.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 6.5,
+          fillColor: '#dc2626',
+          color: '#ffffff',
+          weight: 1.8,
+          fillOpacity: 0.95,
+        });
+        m.bindPopup(
+          `<strong>🏟️ ${isZh ? sg.name_zh : sg.name_en}</strong><br/>` +
+            `<span style="color:#dc2626;font-weight:700;font-size:11.5px">${
+              isZh ? `康文署運動場 · ${sg.track} 跑道` : `LCSD Sports Ground · ${sg.track} Track`
+            }</span><br/>` +
+            `<span style="color:#64748b;font-size:11px">${
+              isZh ? '設有免費飲水機、更衣室、淋浴及儲物櫃' : 'Free water fountain, changing room, showers & lockers'
+            }</span>`
+        );
+        m.addTo(group);
+      });
+    }
+
+    // 4. 24/7 Fitness Branches (44 branches, signature black + yellow rim)
+    if (overlays.fitness_247 && fitnessData.fitness_247?.length) {
+      fitnessData.fitness_247.forEach((g) => {
+        const m = L.circleMarker([g.lat, g.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 6,
+          fillColor: '#111827',
+          color: '#facc15',
+          weight: 2,
+          fillOpacity: 0.95,
+        });
+        m.bindPopup(
+          `<strong>🏋️ ${isZh ? g.name_zh : g.name_en}</strong><br/>` +
+            `<span style="color:#ca8a04;font-weight:700;font-size:11.5px">${
+              isZh ? '24小時健身室 · 淋浴 / Locker' : '24/7 Fitness · Showers & Lockers'
+            }</span><br/>` +
+            `<span style="color:#64748b;font-size:11px">${isZh ? g.name_en : g.name_zh}</span>`
+        );
+        m.addTo(group);
+      });
+    }
+
+    // 5. Sports Lockers & Showers (71 hubs)
+    if (overlays.sports_lockers && fitnessData.sports_lockers?.length) {
+      fitnessData.sports_lockers.forEach((lk) => {
+        const m = L.circleMarker([lk.lat, lk.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: 5.5,
+          fillColor: '#7c3aed',
+          color: '#ffffff',
+          weight: 1.5,
+          fillOpacity: 0.92,
+        });
+        m.bindPopup(
+          `<strong>🔐 ${isZh ? lk.name_zh : lk.name_en}</strong><br/>` +
+            `<span style="color:#7c3aed;font-weight:700;font-size:11.5px">${
+              isZh ? '運動儲物櫃 / 更衣淋浴' : 'Sports Lockers & Showers'
+            } · ${lk.fee}</span><br/>` +
+            `<span style="color:#64748b;font-size:11px">${isZh ? lk.name_en : lk.name_zh}</span>`
+        );
+        m.addTo(group);
+      });
+    }
+
+    group.addTo(map);
+    fitnessLayerRef.current = group;
+  }, [
+    overlays.running_routes,
+    overlays.water_free,
+    overlays.water_paid,
+    overlays.sports_grounds,
+    overlays.fitness_247,
+    overlays.sports_lockers,
+    fitnessData,
+    selectedRunRouteId,
+    isZh,
+    measureMode,
+    onSelectRunRoute,
+  ]);
+
   // Render User Live GPS Marker + Accuracy Circle
   useEffect(() => {
     const map = mapRef.current;
@@ -1103,6 +1292,15 @@ export default function HKMapCanvas({
         >
           <LocateFixed size={14} color="#2563eb" className={locLoading ? 'spin' : ''} />
           <span>{isZh ? '我的位置' : 'My Location'}</span>
+        </button>
+
+        <button
+          id="btn-smart-running"
+          className={`btn btn-sm hud-card ${showRunningDrawer ? 'btn-active' : ''}`}
+          onClick={onOpenRunningDrawer}
+        >
+          <Footprints size={14} color="#ea580c" />
+          <span>{isZh ? '智能跑步' : 'Smart Run'}</span>
         </button>
 
         <button

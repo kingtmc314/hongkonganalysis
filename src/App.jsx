@@ -8,6 +8,7 @@ import LeftControlPanel from './components/LeftControlPanel';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import SmartFinderView from './components/SmartFinderView';
+import SmartRunningDrawer from './components/SmartRunningDrawer';
 import TopBar from './components/TopBar';
 import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
 import { MTR_STATIONS } from './data/mtrData';
@@ -30,6 +31,12 @@ export default function App() {
     tram: false,
     ferry: false,
     carparks: false,
+    running_routes: false,
+    water_free: false,
+    water_paid: false,
+    sports_grounds: false,
+    fitness_247: false,
+    sports_lockers: false,
     aqhi: false,
     green_stations: false,
     recycling: false,
@@ -46,9 +53,12 @@ export default function App() {
 
   const [liveData, setLiveData] = useState(null);
   const [loadingLive, setLoadingLive] = useState(true);
+  const [fitnessData, setFitnessData] = useState(null);
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
+  const [selectedRunRouteId, setSelectedRunRouteId] = useState(null);
+  const [showRunningDrawer, setShowRunningDrawer] = useState(false);
   const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, simulated? }
   const [locLoading, setLocLoading] = useState(false);
   const [locError, setLocError] = useState(null);
@@ -78,6 +88,13 @@ export default function App() {
     const timer = setInterval(loadLive, 5 * 60 * 1000);
     return () => clearInterval(timer);
   }, [loadLive]);
+
+  useEffect(() => {
+    fetch('./data/hk-fitness-running.json')
+      .then((r) => r.json())
+      .then((data) => setFitnessData(data))
+      .catch((err) => console.error('Failed to load fitness/running dataset:', err));
+  }, []);
 
   const enrichedDistricts = useMemo(() => {
     const liveMap = liveData?.districtLiveMap || {};
@@ -155,6 +172,7 @@ export default function App() {
     if (!entity) return;
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
+    setShowRunningDrawer(false);
     setSelectedKey({ level: entity.level, id: entity.id });
     if (entity.level === 'subdistrict') {
       setGeoLevel('subdistrict');
@@ -170,6 +188,7 @@ export default function App() {
     if (!code) return;
     setSelectedKey(null);
     setShowNearbyDrawer(false);
+    setShowRunningDrawer(false);
     setSelectedMtrStation(code);
     setActiveView('map');
     setOverlays((prev) => (prev.mtr ? prev : { ...prev, mtr: true }));
@@ -179,10 +198,58 @@ export default function App() {
     }
   }, []);
 
+  const handleOpenRunningDrawer = useCallback(() => {
+    setSelectedKey(null);
+    setSelectedMtrStation(null);
+    setShowNearbyDrawer(false);
+    setShowRunningDrawer((v) => {
+      const next = !v;
+      if (next) {
+        setOverlays((prev) => ({ ...prev, running_routes: true }));
+      }
+      return next;
+    });
+    setActiveView('map');
+  }, []);
+
+  const handleSelectRunRoute = useCallback((route) => {
+    if (!route) return;
+    setSelectedKey(null);
+    setSelectedMtrStation(null);
+    setShowNearbyDrawer(false);
+    setShowRunningDrawer(true);
+    setSelectedRunRouteId(route.id);
+    setOverlays((prev) => ({
+      ...prev,
+      running_routes: true,
+      water_free: true,
+      water_paid: true,
+      sports_lockers: true,
+    }));
+    const mid = route.coords?.[Math.floor((route.coords.length || 1) / 2)];
+    if (mid) {
+      setFlyTarget({ center: mid, zoom: 14, ts: Date.now() });
+    }
+  }, []);
+
+  const handleEnableRunnerKit = useCallback(() => {
+    setOverlays((prev) => ({
+      ...prev,
+      running_routes: true,
+      water_free: true,
+      water_paid: true,
+      sports_grounds: true,
+      sports: true,
+      fitness_247: true,
+      sports_lockers: true,
+    }));
+  }, []);
+
   const handleLocateMe = useCallback(
     (justOpenIfCached = false) => {
       setSelectedKey(null);
       setSelectedMtrStation(null);
+      setShowRunningDrawer(false);
       setShowNearbyDrawer(true);
       setActiveView('map');
       setLocError(null);
@@ -236,6 +303,7 @@ export default function App() {
 
   const handleSimulateLocation = useCallback((lat, lng) => {
     setLocError(null);
+    setShowRunningDrawer(false);
     setUserLocation({ lat, lng, accuracy: 50, simulated: true });
     setShowNearbyDrawer(true);
     setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
@@ -321,18 +389,36 @@ export default function App() {
             regions={enrichedRegions}
             subdistricts={enrichedSubdistricts}
             liveData={liveData}
+            fitnessData={fitnessData}
             selectedEntity={selectedEntity}
             selectedMtrStation={selectedMtrStation}
+            selectedRunRouteId={selectedRunRouteId}
             userLocation={userLocation}
             locLoading={locLoading}
             showNearbyDrawer={showNearbyDrawer}
+            showRunningDrawer={showRunningDrawer}
             onLocateMe={handleLocateMe}
+            onOpenRunningDrawer={handleOpenRunningDrawer}
+            onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
             flyTarget={flyTarget}
           />
 
-          {showNearbyDrawer && (
+          {showRunningDrawer && (
+            <SmartRunningDrawer
+              lang={lang}
+              fitnessData={fitnessData}
+              districts={enrichedDistricts}
+              userLocation={userLocation}
+              selectedRouteId={selectedRunRouteId}
+              onSelectRoute={handleSelectRunRoute}
+              onEnableRunnerKit={handleEnableRunnerKit}
+              onClose={() => setShowRunningDrawer(false)}
+            />
+          )}
+
+          {!showRunningDrawer && showNearbyDrawer && (
             <NearbyLocationDrawer
               lang={lang}
               userLocation={userLocation}
@@ -349,7 +435,7 @@ export default function App() {
             />
           )}
 
-          {!showNearbyDrawer && selectedMtrStation && (
+          {!showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
             <MtrLiveDrawer
               lang={lang}
               stationCode={selectedMtrStation}
@@ -358,7 +444,7 @@ export default function App() {
             />
           )}
 
-          {!showNearbyDrawer && !selectedMtrStation && selectedEntity && (
+          {!showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
             <InspectorDrawer
               lang={lang}
               entity={selectedEntity}
