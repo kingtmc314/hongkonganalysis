@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarChart3, GitCompareArrows, Map as MapIcon, Sparkles } from 'lucide-react';
+import AirportDrawer from './components/AirportDrawer';
 import AnalyticsView from './components/AnalyticsView';
 import ComparisonView from './components/ComparisonView';
 import HKMapCanvas from './components/HKMapCanvas';
@@ -29,7 +30,9 @@ export default function App() {
     weather: true,
     light_rail: true,
     bus_stops: false,
+    trunk_routes: false,
     traffic_cctv: false,
+    airport: false,
     ev_chargers: false,
     tram: false,
     ferry: false,
@@ -65,6 +68,7 @@ export default function App() {
   const [supportData, setSupportData] = useState(null);
   const [schoolsData, setSchoolsData] = useState(null);
   const [hikingData, setHikingData] = useState(null);
+  const [airportData, setAirportData] = useState(null);
   const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
 
@@ -73,6 +77,7 @@ export default function App() {
   const [selectedRunRouteId, setSelectedRunRouteId] = useState(null);
   const [selectedHikeId, setSelectedHikeId] = useState(null);
   const [showRunningDrawer, setShowRunningDrawer] = useState(false);
+  const [showAirportDrawer, setShowAirportDrawer] = useState(false);
   const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, simulated? }
   const [locLoading, setLocLoading] = useState(false);
   const [locError, setLocError] = useState(null);
@@ -109,10 +114,15 @@ export default function App() {
       .then((data) => setFitnessData(data))
       .catch((err) => console.error('Failed to load fitness/running dataset:', err));
 
-    fetch('./data/hk-hiking-trails.json?v=1')
+    fetch('./data/hk-hiking-trails.json?v=2')
       .then((r) => r.json())
       .then((data) => setHikingData(data))
       .catch((err) => console.error('Failed to load hiking trails dataset:', err));
+
+    fetch('./data/hk-airport.json?v=1')
+      .then((r) => r.json())
+      .then((data) => setAirportData(data))
+      .catch((err) => console.error('Failed to load airport dataset:', err));
   }, []);
 
   useEffect(() => {
@@ -245,10 +255,27 @@ export default function App() {
     setSelectedKey(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
+    setShowAirportDrawer(false);
     setShowRunningDrawer((v) => {
       const next = !v;
       if (next) {
         setOverlays((prev) => ({ ...prev, running_routes: true }));
+      }
+      return next;
+    });
+    setActiveView('map');
+  }, []);
+
+  const handleOpenAirportDrawer = useCallback(() => {
+    setSelectedKey(null);
+    setSelectedMtrStation(null);
+    setShowNearbyDrawer(false);
+    setShowRunningDrawer(false);
+    setShowAirportDrawer((v) => {
+      const next = !v;
+      if (next) {
+        setOverlays((prev) => ({ ...prev, airport: true }));
+        setFlyTarget({ center: [22.3145, 113.9365], zoom: 14, ts: Date.now() });
       }
       return next;
     });
@@ -260,6 +287,7 @@ export default function App() {
     setSelectedKey(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
+    setShowAirportDrawer(false);
     setShowRunningDrawer(true);
     setSelectedHikeId(null);
     setSelectedRunRouteId((prev) => {
@@ -284,6 +312,7 @@ export default function App() {
     setSelectedKey(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
+    setShowAirportDrawer(false);
     setShowRunningDrawer(true);
     setSelectedRunRouteId(null);
     setSelectedHikeId((prev) => {
@@ -320,6 +349,7 @@ export default function App() {
       setSelectedKey(null);
       setSelectedMtrStation(null);
       setShowRunningDrawer(false);
+      setShowAirportDrawer(false);
       setShowNearbyDrawer(true);
       setActiveView('map');
       setLocError(null);
@@ -374,6 +404,7 @@ export default function App() {
   const handleSimulateLocation = useCallback((lat, lng) => {
     setLocError(null);
     setShowRunningDrawer(false);
+    setShowAirportDrawer(false);
     setUserLocation({ lat, lng, accuracy: 50, simulated: true });
     setShowNearbyDrawer(true);
     setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
@@ -478,6 +509,7 @@ export default function App() {
             supportData={supportData}
             schoolsData={schoolsData}
             hikingData={hikingData}
+            airportData={airportData}
             schoolFilters={schoolFilters}
             clinicOpenOnly={clinicOpenOnly}
             selectedEntity={selectedEntity}
@@ -488,15 +520,28 @@ export default function App() {
             locLoading={locLoading}
             showNearbyDrawer={showNearbyDrawer}
             showRunningDrawer={showRunningDrawer}
+            showAirportDrawer={showAirportDrawer}
             onLocateMe={handleLocateMe}
             onOpenRunningDrawer={handleOpenRunningDrawer}
+            onOpenAirportDrawer={handleOpenAirportDrawer}
             onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
             flyTarget={flyTarget}
           />
 
-          {showRunningDrawer && (
+          {showAirportDrawer && (
+            <AirportDrawer
+              lang={lang}
+              airportData={airportData}
+              liveData={liveData}
+              onFocusPoi={handleFocusPoi}
+              onSelectMtrStation={handleSelectMtrStation}
+              onClose={() => setShowAirportDrawer(false)}
+            />
+          )}
+
+          {!showAirportDrawer && showRunningDrawer && (
             <SmartRunningDrawer
               lang={lang}
               fitnessData={fitnessData}
@@ -514,7 +559,7 @@ export default function App() {
             />
           )}
 
-          {!showRunningDrawer && showNearbyDrawer && (
+          {!showAirportDrawer && !showRunningDrawer && showNearbyDrawer && (
             <NearbyLocationDrawer
               lang={lang}
               userLocation={userLocation}
@@ -536,7 +581,7 @@ export default function App() {
             />
           )}
 
-          {!showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
+          {!showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
             <MtrLiveDrawer
               lang={lang}
               stationCode={selectedMtrStation}
@@ -545,7 +590,7 @@ export default function App() {
             />
           )}
 
-          {!showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
+          {!showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
             <InspectorDrawer
               lang={lang}
               entity={selectedEntity}

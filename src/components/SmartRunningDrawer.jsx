@@ -65,7 +65,8 @@ export default function SmartRunningDrawer({
   const [mode, setMode] = useState('run'); // 'run' | 'hike'
   const [regionFilter, setRegionFilter] = useState('all');
   const [distFilter, setDistFilter] = useState('all'); // 'all' | 'short' | 'long'
-  const [trailFilter, setTrailFilter] = useState('all'); // 'all' | 'maclehose' | 'hktrail' | 'wilson' | 'lantau'
+  const [trailFilter, setTrailFilter] = useState('all'); // 'all' | 'maclehose' | 'hktrail' | 'wilson' | 'lantau' | 'featured'
+  const [hikeQuery, setHikeQuery] = useState('');
 
   const districtMap = useMemo(
     () => Object.fromEntries(districts.map((d) => [d.id, d])),
@@ -128,8 +129,16 @@ export default function SmartRunningDrawer({
 
   const filteredHikes = useMemo(() => {
     const list = hikingData || [];
+    const q = hikeQuery.trim().toLowerCase();
     return list
       .filter((h) => trailFilter === 'all' || h.trail === trailFilter)
+      .filter((h) =>
+        !q
+          ? true
+          : h.name_zh.toLowerCase().includes(q) ||
+            h.name_en.toLowerCase().includes(q) ||
+            (h.highlights_zh || '').toLowerCase().includes(q)
+      )
       .map((h) => {
         const d = districtMap[h.districtId] || {};
         return {
@@ -139,7 +148,7 @@ export default function SmartRunningDrawer({
           liveAqhi: d.liveAqhi ?? null,
         };
       });
-  }, [hikingData, trailFilter, districtMap]);
+  }, [hikingData, trailFilter, hikeQuery, districtMap]);
 
   const topRoute = enrichedRoutes[0];
   const isIndoorRecommended = topRoute && topRoute.runScore < 65;
@@ -168,7 +177,7 @@ export default function SmartRunningDrawer({
           <div>
             <h2 className="inspector-title">
               {mode === 'hike'
-                ? isZh ? `全港四大行山徑 (${hikingData?.length || 8}段)` : `HK 4 Major Hiking Trails (${hikingData?.length || 8})`
+                ? isZh ? `全港所有行山徑 (${hikingData?.length || 52}條)` : `All HK Hiking Trails (${hikingData?.length || 52})`
                 : isZh
                 ? `全港智能跑步路線 (${fitnessData?.running_routes?.length || 22}條)`
                 : `Smart HK Running (${fitnessData?.running_routes?.length || 22} Routes)`}
@@ -176,8 +185,8 @@ export default function SmartRunningDrawer({
             <div className="inspector-subtitle">
               {mode === 'hike'
                 ? isZh
-                  ? '麥理浩徑 · 港島徑 · 衛奕信徑 · 鳳凰徑（附海拔坡度與撤退點）'
-                  : 'MacLehose · HK Trail · Wilson · Lantau (Elevation & Exits)'
+                  ? '麥理浩徑全10段 · 港島徑全8段 · 衛奕信徑全10段 · 鳳凰徑全12段 · 精選郊遊徑'
+                  : 'All 40 Stages of HK 4 Major Trails + 12 Iconic Country Trails'
                 : isZh
                 ? '點選任何路線即於地圖單獨顯示該路線＋沿線公廁、補給與水站'
                 : 'Tap any route to display on map with toilets, supplies & water'}
@@ -191,13 +200,13 @@ export default function SmartRunningDrawer({
             className={`seg-btn ${mode === 'run' ? 'active' : ''}`}
             onClick={() => setMode('run')}
           >
-            🏃 {isZh ? '智能跑步 (22)' : 'Running (22)'}
+            🏃 {isZh ? `智能跑步 (${fitnessData?.running_routes?.length || 22})` : `Running (${fitnessData?.running_routes?.length || 22})`}
           </button>
           <button
             className={`seg-btn ${mode === 'hike' ? 'active' : ''}`}
             onClick={() => setMode('hike')}
           >
-            ⛰️ {isZh ? '四大行山徑 (8)' : 'Hiking Trails (8)'}
+            ⛰️ {isZh ? `全港行山徑 (${hikingData?.length || 52})` : `All Trails (${hikingData?.length || 52})`}
           </button>
         </div>
 
@@ -373,16 +382,25 @@ export default function SmartRunningDrawer({
           </>
         )}
 
-        {/* === HIKING TRAILS MODE (4 MAJOR HK TRAILS + ELEVATION PROFILE) === */}
+        {/* === HIKING TRAILS MODE (ALL 52 HK TRAILS + ELEVATION PROFILE) === */}
         {mode === 'hike' && (
           <>
+            <input
+              type="text"
+              className="search-input"
+              style={{ paddingLeft: 10, fontSize: 12 }}
+              value={hikeQuery}
+              onChange={(e) => setHikeQuery(e.target.value)}
+              placeholder={isZh ? '搜尋行山徑 (如 龍脊、獅子山、千島湖、大東山、麥理浩)…' : 'Search trail (Dragon Back, Lion Rock, Lantau…)'}
+            />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
               {[
-                { id: 'all', zh: '全部4大徑', en: 'All 4 Trails' },
-                { id: 'maclehose', zh: '麥理浩徑', en: 'MacLehose' },
-                { id: 'hktrail', zh: '港島徑', en: 'HK Trail' },
-                { id: 'wilson', zh: '衛奕信徑', en: 'Wilson' },
-                { id: 'lantau', zh: '鳳凰徑', en: 'Lantau' },
+                { id: 'all', zh: '全部 (52)', en: 'All (52)' },
+                { id: 'maclehose', zh: '麥理浩徑 (10)', en: 'MacLehose (10)' },
+                { id: 'hktrail', zh: '港島徑 (8)', en: 'HK Trail (8)' },
+                { id: 'wilson', zh: '衛奕信徑 (10)', en: 'Wilson (10)' },
+                { id: 'lantau', zh: '鳳凰徑 (12)', en: 'Lantau (12)' },
+                { id: 'featured', zh: '精選郊遊徑 (12)', en: 'Featured (12)' },
               ].map((t) => (
                 <button
                   key={t.id}

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { DISTRICT_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
-import { getClinicLiveStatus } from '../utils/clinicHours';
+import { getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import { getAqhiBadgeStyle, haversineKm } from '../utils/metrics';
 
 function formatDist(km) {
@@ -256,6 +256,7 @@ export default function NearbyLocationDrawer({
   const renderPoiGroup = (titleZh, titleEn, emoji, color, overlayKey, items, subtitleFn) => {
     if (!items?.length) return null;
     const displayItems = tab === 'all' ? items.slice(0, 2) : items;
+    const showHours = !['light_rail', 'tram', 'ferry', 'bus_stops', 'traffic_cctv'].includes(overlayKey);
     return (
       <div>
         <div className="section-title" style={{ marginBottom: 5 }}>
@@ -265,32 +266,54 @@ export default function NearbyLocationDrawer({
           </span>
         </div>
         <div className="child-list">
-          {displayItems.map((it, idx) => (
-            <button
-              key={`${overlayKey}-${idx}-${it.lat}-${it.lng}`}
-              className="child-row"
-              onClick={() => onFocusPoi(it.lat, it.lng, overlayKey)}
-            >
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="child-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {isZh ? it.name_zh || it.name : it.name_en || it.name}
-                </div>
-                {subtitleFn && (
-                  <div className="child-sub" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {subtitleFn(it)}
+          {displayItems.map((it, idx) => {
+            const st = showHours ? getFacilityOpenStatus(overlayKey, it, lang) : null;
+            return (
+              <button
+                key={`${overlayKey}-${idx}-${it.lat}-${it.lng}`}
+                className="child-row"
+                onClick={() => onFocusPoi(it.lat, it.lng, overlayKey)}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="child-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {isZh ? it.name_zh || it.name : it.name_en || it.name}
                   </div>
-                )}
-              </div>
-              <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: 8 }}>
-                <div className="num" style={{ fontWeight: 700, fontSize: 12, color }}>
-                  {formatDist(it.distKm)}
+                  {st && (
+                    <div style={{ fontSize: 10.5, marginTop: 1, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          background: st.bg,
+                          color: st.color,
+                          fontWeight: 700,
+                          padding: '0 5px',
+                          borderRadius: 999,
+                          fontSize: 10,
+                        }}
+                      >
+                        {st.badge}
+                      </span>
+                      <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 165 }}>
+                        {st.hours}
+                      </span>
+                    </div>
+                  )}
+                  {subtitleFn && (
+                    <div className="child-sub" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {subtitleFn(it)}
+                    </div>
+                  )}
                 </div>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                  {isZh ? '地圖查看 ›' : 'Locate ›'}
+                <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: 8 }}>
+                  <div className="num" style={{ fontWeight: 700, fontSize: 12, color }}>
+                    {formatDist(it.distKm)}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    {isZh ? '地圖查看 ›' : 'Locate ›'}
+                  </div>
                 </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       </div>
     );

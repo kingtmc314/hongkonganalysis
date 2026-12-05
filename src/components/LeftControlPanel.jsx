@@ -21,7 +21,7 @@ import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
 import { METRICS, METRIC_GROUPS } from '../utils/metrics';
 
 const HUB_TABS = [
-  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'traffic_cctv', 'tram', 'ferry', 'carparks', 'ev_chargers'] },
+  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'trunk_routes', 'traffic_cctv', 'airport', 'tram', 'ferry', 'carparks', 'ev_chargers'] },
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'clinics', 'aed', 'pharmacies'] },
@@ -32,8 +32,10 @@ const HUB_LAYERS = {
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
-    { key: 'bus_stops', zh: '九巴官方實時巴士站 (2,778)', en: 'KMB Live Bus Stops (2,778)', dot: '#dc2626', live: true },
+    { key: 'bus_stops', zh: '九巴 / 城巴 / 嶼巴 實時巴士站 (3,085)', en: 'KMB · Citybus · NLB Live Stops (3,085)', dot: '#dc2626', live: true },
+    { key: 'trunk_routes', zh: '1–10號公路幹線 + 實時擠塞路況', en: 'Routes 1–10 + Live Traffic Speed', dot: '#16a34a', live: true },
     { key: 'traffic_cctv', zh: '運輸署實時交通快拍 CCTV (1,013)', en: 'TD Live Traffic CCTV (1,013)', dot: '#0284c7', live: true },
+    { key: 'airport', zh: '香港國際機場設施 (HKG · 13點)', en: 'HK Intl Airport Facilities (13)', dot: '#0369a1' },
     { key: 'carparks', zh: '實時停車場空位 (576+)', en: 'Live Carparks (576+)', dot: '#0ea5e9', live: true },
     { key: 'ev_chargers', zh: '全港電動車充電站 快/中充 (52)', en: 'EV Charging Stations (52)', dot: '#10b981' },
     { key: 'tram', zh: '香港電車路線 + 115 站', en: 'HK Tramways (6 Lines / 115)', dot: '#047857' },

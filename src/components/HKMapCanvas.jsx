@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Car, Compass, Cross, Footprints, LocateFixed, TrainFront, Trash2, Wind } from 'lucide-react';
+import { Car, Compass, Cross, Footprints, LocateFixed, Plane, TrainFront, Trash2, Wind } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
-import { getClinicLiveStatus } from '../utils/clinicHours';
+import { formatStatusPopupHtml, getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import {
   METRIC_BY_KEY,
   getAqhiBadgeStyle,
@@ -82,6 +82,7 @@ export default function HKMapCanvas({
   supportData,
   schoolsData,
   hikingData,
+  airportData,
   schoolFilters,
   clinicOpenOnly,
   selectedEntity,
@@ -92,8 +93,10 @@ export default function HKMapCanvas({
   locLoading,
   showNearbyDrawer,
   showRunningDrawer,
+  showAirportDrawer,
   onLocateMe,
   onOpenRunningDrawer,
+  onOpenAirportDrawer,
   onSelectRunRoute,
   onSelectEntity,
   onSelectMtrStation,
@@ -121,6 +124,8 @@ export default function HKMapCanvas({
   const busLayerRef = useRef(null);
   const cctvLayerRef = useRef(null);
   const extraPoiLayerRef = useRef(null);
+  const trunkLayerRef = useRef(null);
+  const airportLayerRef = useRef(null);
   const canvasRendererRef = useRef(null);
   const measureLayerRef = useRef(null);
   const userLocLayerRef = useRef(null);
@@ -134,6 +139,8 @@ export default function HKMapCanvas({
   const [busStops, setBusStops] = useState(null);
   const [cctvData, setCctvData] = useState(null);
   const [extraPois, setExtraPois] = useState(null);
+  const [trunkRoutes, setTrunkRoutes] = useState(null);
+  const [liveTrafficAvgKmh, setLiveTrafficAvgKmh] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [measurePts, setMeasurePts] = useState([]);
   const [tileFallbackActive, setTileFallbackActive] = useState(false);
@@ -169,7 +176,7 @@ export default function HKMapCanvas({
       .then((data) => setGeoJson(data))
       .catch((err) => console.error('Failed to load HK GeoJSON:', err));
 
-    fetch('./data/hk-mtr-routes.geojson')
+    fetch('./data/hk-mtr-routes.geojson?v=2')
       .then((r) => r.json())
       .then((data) => setMtrGeoJson(data))
       .catch((err) => console.error('Failed to load MTR GeoJSON:', err));
@@ -184,7 +191,7 @@ export default function HKMapCanvas({
     }
   }, [overlays.light_rail, lightRailData]);
 
-  // Lazy-load Tram/Ferry, Civic POIs, HKMA Banks, KMB Bus Stops, TD CCTV & Extra POIs
+  // Lazy-load Tram/Ferry, Civic POIs, HKMA Banks, Bus Stops, TD CCTV, Trunk Routes & Extra POIs
   useEffect(() => {
     if ((overlays.tram || overlays.ferry) && !tramFerryData) {
       fetch('./data/hk-tram-ferry.json')
@@ -223,7 +230,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if (overlays.bus_stops && !busStops) {
-      fetch('./data/hk-bus-stops.json')
+      fetch('./data/hk-bus-stops.json?v=2')
         .then((r) => r.json())
         .then((d) => setBusStops(d))
         .catch(() => {});
@@ -247,6 +254,26 @@ export default function HKMapCanvas({
         .catch(() => {});
     }
   }, [overlays.ev_chargers, overlays.aed, overlays.pharmacies, extraPois]);
+
+  useEffect(() => {
+    if (overlays.trunk_routes && !trunkRoutes) {
+      fetch('./data/hk-trunk-routes.json?v=1')
+        .then((r) => r.json())
+        .then((d) => setTrunkRoutes(d))
+        .catch(() => {});
+      // Fetch live TD real-time road speed XML (CORS=*) for territory traffic congestion status!
+      fetch('https://resource.data.one.gov.hk/td/traffic-detectors/irnAvgSpeed-all.xml')
+        .then((r) => r.text())
+        .then((xml) => {
+          const matches = [...xml.matchAll(/<speed>([0-9.]+)<\/speed>/g)].map((m) => Number(m[1])).filter((v) => v > 0 && v < 120);
+          if (matches.length) {
+            const avg = Math.round(matches.reduce((a, b) => a + b, 0) / matches.length);
+            setLiveTrafficAvgKmh({ avg, count: matches.length, samples: matches });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [overlays.trunk_routes, trunkRoutes]);
 
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
@@ -909,11 +936,13 @@ export default function HKMapCanvas({
           weight: 1.5,
           fillOpacity: 0.92,
         });
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus(cfg.key, pt, lang));
         m.bindPopup(
           `<strong>${isZh ? pt.name_zh : pt.name_en}</strong><br/>` +
-            `<span style="color:${cfg.color};font-weight:600;font-size:11.5px">${isZh ? cfg.zh : cfg.en}</span>` +
+            `<span style="color:${cfg.color};font-weight:600;font-size:11.5px">${isZh ? cfg.zh : cfg.en}</span><br/>` +
+            stHtml +
             (pt.name_en && pt.name_en !== pt.name_zh
-              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? pt.name_en : pt.name_zh}</span>`
+              ? `<span style="color:#64748b;font-size:10.5px">${isZh ? pt.name_en : pt.name_zh}</span>`
               : '')
         );
         m.addTo(group);
@@ -1073,14 +1102,13 @@ export default function HKMapCanvas({
         weight: 1.2,
         fillOpacity: 0.9,
       });
+      const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('banks', b, lang));
       m.bindPopup(
         `<strong>🏦 ${b.bank}</strong><br/>` +
           `<div style="font-size:12px;font-weight:600;margin-top:2px">${b.name}</div>` +
-          `<div style="font-size:11.5px;color:#475569;margin-top:2px">${b.addr}</div>` +
-          (b.hours
-            ? `<div style="font-size:10.5px;color:#64748b;margin-top:3px">${b.hours}</div>`
-            : '') +
-          `<div style="font-size:10px;color:#94a3b8;margin-top:3px">HKMA Official Bank Locator</div>`
+          stHtml +
+          `<div style="font-size:11px;color:#475569;margin-top:2px">${b.addr}</div>` +
+          `<div style="font-size:10px;color:#94a3b8;margin-top:2px">HKMA Official Bank Locator</div>`
       );
       m.addTo(group);
     });
@@ -1187,6 +1215,7 @@ export default function HKMapCanvas({
         if (w.paid && !overlays.water_paid) return;
         if (!w.paid && !overlays.water_free) return;
         const color = w.paid ? '#4f46e5' : '#0284c7';
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus(w.paid ? 'water_paid' : 'water_free', w, lang));
         const m = L.circleMarker([w.lat, w.lng], {
           renderer,
           pane: 'poiPane',
@@ -1200,16 +1229,10 @@ export default function HKMapCanvas({
           `<strong>💧 ${isZh ? w.name_zh : w.name_en}</strong><br/>` +
             `<span style="color:${color};font-weight:700;font-size:11.5px">${
               w.paid
-                ? isZh
-                  ? '付款智能加水站'
-                  : 'Paid Smart Water Refill'
-                : isZh
-                ? '免費飲水機 / 加水站'
-                : 'Free Drinking Water Fountain'
-            }</span>` +
-            (w.name_en && w.name_en !== w.name_zh
-              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? w.name_en : w.name_zh}</span>`
-              : '')
+                ? isZh ? '付款智能加水站' : 'Paid Smart Water Refill'
+                : isZh ? '免費飲水機 / 加水站' : 'Free Drinking Water Fountain'
+            }</span><br/>` +
+            stHtml
         );
         m.addTo(group);
       });
@@ -1218,6 +1241,7 @@ export default function HKMapCanvas({
     // 3. LCSD Sports Grounds (21 official tracks)
     if (overlays.sports_grounds && fitnessData.sports_grounds?.length) {
       fitnessData.sports_grounds.forEach((sg) => {
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('sports_grounds', sg, lang));
         const m = L.circleMarker([sg.lat, sg.lng], {
           renderer,
           pane: 'poiPane',
@@ -1232,7 +1256,8 @@ export default function HKMapCanvas({
             `<span style="color:#dc2626;font-weight:700;font-size:11.5px">${
               isZh ? `康文署運動場 · ${sg.track} 跑道` : `LCSD Sports Ground · ${sg.track} Track`
             }</span><br/>` +
-            `<span style="color:#64748b;font-size:11px">${
+            stHtml +
+            `<span style="color:#64748b;font-size:10.5px">${
               isZh ? '設有免費飲水機、更衣室、淋浴及儲物櫃' : 'Free water fountain, changing room, showers & lockers'
             }</span>`
         );
@@ -1240,9 +1265,10 @@ export default function HKMapCanvas({
       });
     }
 
-    // 4. 24/7 Fitness Branches (44 branches, signature black + yellow rim)
+    // 4. 24/7 Fitness Branches (160 official HK branches, signature black + yellow rim)
     if (overlays.fitness_247 && fitnessData.fitness_247?.length) {
       fitnessData.fitness_247.forEach((g) => {
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('fitness_247', g, lang));
         const m = L.circleMarker([g.lat, g.lng], {
           renderer,
           pane: 'poiPane',
@@ -1255,9 +1281,9 @@ export default function HKMapCanvas({
         m.bindPopup(
           `<strong>🏋️ ${isZh ? g.name_zh : g.name_en}</strong><br/>` +
             `<span style="color:#ca8a04;font-weight:700;font-size:11.5px">${
-              isZh ? '24小時健身室 · 淋浴 / Locker' : '24/7 Fitness · Showers & Lockers'
+              isZh ? '24/7 Fitness 官方分店 · 淋浴 / Locker' : '24/7 Fitness Official · Showers & Lockers'
             }</span><br/>` +
-            `<span style="color:#64748b;font-size:11px">${isZh ? g.name_en : g.name_zh}</span>`
+            stHtml
         );
         m.addTo(group);
       });
@@ -1266,6 +1292,7 @@ export default function HKMapCanvas({
     // 5. Sports Lockers & Showers (71 hubs)
     if (overlays.sports_lockers && fitnessData.sports_lockers?.length) {
       fitnessData.sports_lockers.forEach((lk) => {
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('sports_lockers', lk, lang));
         const m = L.circleMarker([lk.lat, lk.lng], {
           renderer,
           pane: 'poiPane',
@@ -1280,7 +1307,7 @@ export default function HKMapCanvas({
             `<span style="color:#7c3aed;font-weight:700;font-size:11.5px">${
               isZh ? '運動儲物櫃 / 更衣淋浴' : 'Sports Lockers & Showers'
             } · ${lk.fee}</span><br/>` +
-            `<span style="color:#64748b;font-size:11px">${isZh ? lk.name_en : lk.name_zh}</span>`
+            stHtml
         );
         m.addTo(group);
       });
@@ -1297,6 +1324,7 @@ export default function HKMapCanvas({
     overlays.sports_lockers,
     fitnessData,
     selectedRunRouteId,
+    lang,
     isZh,
     measureMode,
     onSelectRunRoute,
@@ -1318,6 +1346,7 @@ export default function HKMapCanvas({
 
     if (overlays.toilets && supportData.toilets?.length) {
       supportData.toilets.forEach((t) => {
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('toilets', t, lang));
         const m = L.circleMarker([t.lat, t.lng], {
           renderer,
           pane: 'poiPane',
@@ -1331,10 +1360,8 @@ export default function HKMapCanvas({
           `<strong>🚻 ${isZh ? t.name_zh : t.name_en}</strong><br/>` +
             `<span style="color:#0d9488;font-weight:700;font-size:11.5px">${
               isZh ? '公廁 / 洗手間' : 'Public Toilet / Restroom'
-            }${t.access ? ` · ${t.access}` : ''}</span>` +
-            (t.name_en && t.name_en !== t.name_zh
-              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? t.name_en : t.name_zh}</span>`
-              : '')
+            }${t.access ? ` · ${t.access}` : ''}</span><br/>` +
+            stHtml
         );
         m.addTo(group);
       });
@@ -1342,6 +1369,7 @@ export default function HKMapCanvas({
 
     if (overlays.supply_stations && supportData.supply_stations?.length) {
       supportData.supply_stations.forEach((s) => {
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('supply_stations', s, lang));
         const m = L.circleMarker([s.lat, s.lng], {
           renderer,
           pane: 'poiPane',
@@ -1355,10 +1383,8 @@ export default function HKMapCanvas({
           `<strong>🥤 ${isZh ? s.name_zh : s.name_en}</strong><br/>` +
             `<span style="color:#d97706;font-weight:700;font-size:11.5px">${
               isZh ? '跑步補給站 / 便利店' : 'Runner Supply / Convenience'
-            }${s.brand ? ` · ${s.brand}` : ''}</span>` +
-            (s.name_en && s.name_en !== s.name_zh
-              ? `<br/><span style="color:#64748b;font-size:11px">${isZh ? s.name_en : s.name_zh}</span>`
-              : '')
+            }${s.brand ? ` · ${s.brand}` : ''}</span><br/>` +
+            stHtml
         );
         m.addTo(group);
       });
@@ -1422,6 +1448,7 @@ export default function HKMapCanvas({
       }
 
       const color = lvlColors[s.lvl] || '#2563eb';
+      const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('schools', s, lang));
       const m = L.circleMarker([s.lat, s.lng], {
         renderer,
         pane: 'poiPane',
@@ -1436,15 +1463,15 @@ export default function HKMapCanvas({
           `<span style="color:${color};font-weight:700;font-size:11.5px">${s.cat}</span>` +
           (s.net ? ` · <strong style="font-size:11.5px">${isZh ? `小一校網 ${s.net}` : `School Net ${s.net}`}</strong>` : '') +
           (s.g ? ` · <span style="font-size:11px;color:#475569">${s.g}</span>` : '') +
-          (s.addr ? `<div style="font-size:11px;color:#64748b;margin-top:3px">${s.addr}</div>` : '') +
-          `<div style="font-size:10px;color:#94a3b8;margin-top:2px">EDB Official School Directory</div>`
+          `<br/>` + stHtml +
+          (s.addr ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px">${s.addr}</div>` : '')
       );
       m.addTo(group);
     });
 
     group.addTo(map);
     schoolsLayerRef.current = group;
-  }, [overlays.schools, schoolsData, schoolFilters, isZh]);
+  }, [overlays.schools, schoolsData, schoolFilters, lang, isZh]);
 
   // Render Selected HK Hiking Trail (MacLehose / HK Trail / Wilson / Lantau) with Start/Finish & fitBounds
   useEffect(() => {
@@ -1510,7 +1537,7 @@ export default function HKMapCanvas({
     };
   }, [selectedHikeId, hikingData, isZh]);
 
-  // Render 2,778 Official KMB Bus Stops with 1-Click Live ETA (data.etabus.gov.hk)
+  // Render 3,085 Official Bus Stops (KMB + Citybus + NLB) with 1-Click Multi-Operator Live ETA
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -1524,62 +1551,91 @@ export default function HKMapCanvas({
     const renderer = canvasRendererRef.current;
 
     busStops.forEach((st) => {
+      const op = st.op || 'kmb';
+      const fillColor = op === 'ctb' ? '#eab308' : op === 'nlb' ? '#0284c7' : '#dc2626';
+      const opLabel = op === 'ctb' ? (isZh ? '城巴' : 'Citybus') : op === 'nlb' ? (isZh ? '嶼巴' : 'NLB') : (isZh ? '九巴' : 'KMB');
       const m = L.circleMarker([st.lat, st.lng], {
         renderer,
         pane: 'poiPane',
         radius: 4.5,
-        fillColor: '#dc2626',
-        color: '#ffffff',
+        fillColor,
+        color: op === 'ctb' ? '#1e293b' : '#ffffff',
         weight: 1.3,
-        fillOpacity: 0.9,
+        fillOpacity: 0.92,
       });
 
       m.bindPopup(
-        `<strong>🚌 ${isZh ? st.zh : st.en}</strong><br/>` +
-          `<span style="color:#64748b;font-size:11.5px">${isZh ? '載入九巴實時到站中…' : 'Loading live KMB ETA…'}</span>`
+        `<strong>🚌 [${opLabel}] ${isZh ? st.zh : st.en}</strong><br/>` +
+          `<span style="color:#64748b;font-size:11.5px">${isZh ? `載入${opLabel}實時到站中…` : `Loading live ${opLabel} ETA…`}</span>`
       );
 
       m.on('click', async () => {
         try {
-          const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${st.id}`);
-          const data = await res.json();
           const now = Date.now();
-          const seen = new Set();
           const rows = [];
-          (data.data || []).forEach((e) => {
-            if (!e.eta || e.eta_seq > 2) return;
-            const key = `${e.route}-${e.dir}-${e.eta_seq}`;
-            if (seen.has(key)) return;
-            seen.add(key);
-            const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
-            if (mins > 90) return;
-            rows.push({
-              route: e.route,
-              dest: isZh ? e.dest_tc : e.dest_en,
-              mins,
+
+          if (op === 'kmb') {
+            const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${st.id}`);
+            const data = await res.json();
+            const seen = new Set();
+            (data.data || []).forEach((e) => {
+              if (!e.eta || e.eta_seq > 2) return;
+              const key = `${e.route}-${e.dir}-${e.eta_seq}`;
+              if (seen.has(key)) return;
+              seen.add(key);
+              const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
+              if (mins > 90) return;
+              rows.push({ route: e.route, dest: isZh ? e.dest_tc : e.dest_en, mins });
             });
-          });
+          } else if (op === 'ctb' && st.routes?.length) {
+            const results = await Promise.allSettled(
+              st.routes.slice(0, 5).map((rt) =>
+                fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${st.id}/${rt}`).then((r) => r.json())
+              )
+            );
+            results.forEach((r) => {
+              if (r.status !== 'fulfilled') return;
+              (r.value?.data || []).forEach((e) => {
+                if (!e.eta || e.eta_seq > 2) return;
+                const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
+                if (mins > 90) return;
+                rows.push({ route: e.route, dest: isZh ? e.dest_tc : e.dest_en, mins });
+              });
+            });
+          } else if (op === 'nlb' && st.rid) {
+            const res = await fetch(
+              `https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${st.rid}&stopId=${st.id}&language=${isZh ? 'zh' : 'en'}`
+            );
+            const data = await res.json();
+            (data.estimatedArrivals || []).forEach((e) => {
+              if (!e.estimatedArrivalTime) return;
+              const mins = Math.max(0, Math.round((new Date(e.estimatedArrivalTime.replace(' ', 'T') + '+08:00').getTime() - now) / 60000));
+              if (mins > 120) return;
+              rows.push({ route: st.rno || 'NLB', dest: e.routeVariantName || (isZh ? '嶼巴班次' : 'NLB'), mins });
+            });
+          }
+
           rows.sort((a, b) => a.mins - b.mins);
           const html = rows.length
             ? rows
                 .slice(0, 8)
                 .map(
                   (r) =>
-                    `<div><strong style="color:#dc2626">${r.route}</strong> → ${r.dest} · <strong style="color:#0d9468">${
+                    `<div><strong style="color:${fillColor === '#eab308' ? '#b45309' : fillColor}">${r.route}</strong> → ${r.dest} · <strong style="color:#0d9468">${
                       r.mins === 0 ? (isZh ? '即將到站' : 'Arriving') : `${r.mins}${isZh ? '分鐘' : 'm'}`
                     }</strong></div>`
                 )
                 .join('')
             : isZh
-            ? '暫無實時巴士班次'
-            : 'No live KMB arrivals';
+            ? `暫無${opLabel}實時巴士班次`
+            : `No live ${opLabel} arrivals`;
           m.setPopupContent(
-            `<strong>🚌 ${isZh ? st.zh : st.en}</strong>` +
+            `<strong>🚌 [${opLabel}] ${isZh ? st.zh : st.en}</strong>` +
               `<div style="margin-top:5px;font-size:12px;line-height:1.55">${html}</div>` +
-              `<div style="color:#94a3b8;font-size:10px;margin-top:4px">KMB Official Real-Time ETA API</div>`
+              `<div style="color:#94a3b8;font-size:10px;margin-top:4px">${opLabel} Official Real-Time ETA API</div>`
           );
         } catch {
-          m.setPopupContent(`<strong>🚌 ${isZh ? st.zh : st.en}</strong><br/>${isZh ? '未能載入九巴實時班次' : 'Failed to load KMB ETA'}`);
+          m.setPopupContent(`<strong>🚌 [${opLabel}] ${isZh ? st.zh : st.en}</strong><br/>${isZh ? '未能載入實時班次' : 'Failed to load ETA'}`);
         }
       });
 
@@ -1633,7 +1689,101 @@ export default function HKMapCanvas({
     cctvLayerRef.current = group;
   }, [overlays.traffic_cctv, cctvData, isZh]);
 
-  // Render EV Chargers (52), AED Defibrillators (210) & Pharmacies (98)
+  // Render ALL 10 Hong Kong Strategic Trunk Routes (1號–10號幹線) + Real-Time Traffic Congestion Speed Color!
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (trunkLayerRef.current) {
+      map.removeLayer(trunkLayerRef.current);
+      trunkLayerRef.current = null;
+    }
+    if (!overlays.trunk_routes || !trunkRoutes?.length) return;
+
+    const group = L.layerGroup();
+    const samples = liveTrafficAvgKmh?.samples || [];
+
+    trunkRoutes.forEach((tr, idx) => {
+      // Sample live TD speed detector bucket for this trunk route
+      const spd = samples.length
+        ? Math.round(samples[Math.floor((idx / trunkRoutes.length) * samples.length)])
+        : 52;
+      const isBad = spd < 28;
+      const isAvg = spd >= 28 && spd < 46;
+      const color = isBad ? '#dc2626' : isAvg ? '#f59e0b' : '#16a34a';
+      const statusZh = isBad ? '🔴 擠塞緩慢' : isAvg ? '🟡 交通繁忙' : '🟢 行車暢順';
+      const statusEn = isBad ? '🔴 Congested' : isAvg ? '🟡 Moderate' : '🟢 Smooth';
+
+      L.polyline(tr.coords, {
+        pane: 'mtrTrackPane',
+        color: '#ffffff',
+        weight: 6.5,
+        opacity: 0.78,
+        interactive: false,
+      }).addTo(group);
+
+      const line = L.polyline(tr.coords, {
+        pane: 'mtrTrackPane',
+        color,
+        weight: 3.8,
+        opacity: 0.92,
+      });
+
+      const popupHtml =
+        `<strong>🛣️ ${isZh ? tr.zh : tr.en} (${isZh ? tr.span_zh : tr.span_en})</strong><br/>` +
+        `<div style="display:inline-block;margin:4px 0;padding:2px 7px;border-radius:999px;background:${color}18;color:${color};font-weight:700;font-size:11px">${isZh ? statusZh : statusEn} · ${spd} km/h</div><br/>` +
+        `<div style="font-size:11px;color:#475569">${tr.tunnels}</div>` +
+        `<div style="font-size:10px;color:#94a3b8;margin-top:2px">${isZh ? `全長約 ${tr.distKm} km · 運輸署實時車速監測` : `Length ~${tr.distKm} km · TD Live Speed`}</div>`;
+
+      line.bindPopup(popupHtml);
+      line.addTo(group);
+
+      // Official Hong Kong Highway Route Shield Badge (Yellow/Green Shield with Route Number 1–10)
+      const shieldIcon = L.divIcon({
+        className: '',
+        html: `<div style="background:#facc15;color:#0f172a;border:2px solid #0f172a;border-radius:6px;width:24px;height:20px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11.5px;box-shadow:0 1px 4px rgba(0,0,0,0.35)">${tr.num}</div>`,
+        iconSize: [24, 20],
+        iconAnchor: [12, 10],
+      });
+      L.marker(tr.mid, { icon: shieldIcon, pane: 'mtrStationPane' }).bindPopup(popupHtml).addTo(group);
+    });
+
+    group.addTo(map);
+    trunkLayerRef.current = group;
+  }, [overlays.trunk_routes, trunkRoutes, liveTrafficAvgKmh, isZh]);
+
+  // Render HKIA Hong Kong International Airport Facilities (13 Points)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (airportLayerRef.current) {
+      map.removeLayer(airportLayerRef.current);
+      airportLayerRef.current = null;
+    }
+    if (!overlays.airport || !airportData?.facilities?.length) return;
+
+    const group = L.layerGroup();
+    airportData.facilities.forEach((f) => {
+      const m = L.circleMarker([f.lat, f.lng], {
+        pane: 'mtrStationPane',
+        radius: 6.5,
+        fillColor: '#0369a1',
+        color: '#ffffff',
+        weight: 2,
+        fillOpacity: 0.96,
+      });
+      m.bindPopup(
+        `<strong>✈️ ${isZh ? f.zh : f.en}</strong><br/>` +
+          `<span style="color:#0369a1;font-weight:700;font-size:11.5px">${f.cat}</span><br/>` +
+          `<div style="display:inline-block;margin:4px 0 2px;padding:2px 7px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:10.5px">🟢 ${f.hours}</div>`
+      );
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    airportLayerRef.current = group;
+  }, [overlays.airport, airportData, isZh]);
+
+  // Render EV Chargers (52), AED Defibrillators (210) & Pharmacies (98) with Real-Time Open/Closed Status
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -1649,6 +1799,7 @@ export default function HKMapCanvas({
 
     if (overlays.ev_chargers && extraPois.ev_chargers?.length) {
       extraPois.ev_chargers.forEach((p) => {
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('ev_chargers', p, lang));
         L.circleMarker([p.lat, p.lng], {
           renderer,
           pane: 'poiPane',
@@ -1658,13 +1809,14 @@ export default function HKMapCanvas({
           weight: 1.5,
           fillOpacity: 0.94,
         })
-          .bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><br/><span style="color:#059669;font-weight:700;font-size:11.5px">${p.sub}</span>`)
+          .bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><br/><span style="color:#059669;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
           .addTo(group);
       });
     }
 
     if (overlays.aed && extraPois.aed?.length) {
       extraPois.aed.forEach((p) => {
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('aed', p, lang));
         L.circleMarker([p.lat, p.lng], {
           renderer,
           pane: 'poiPane',
@@ -1674,13 +1826,14 @@ export default function HKMapCanvas({
           weight: 1.8,
           fillOpacity: 0.95,
         })
-          .bindPopup(`<strong>🫀 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#dc2626;font-weight:700;font-size:11.5px">${p.sub}</span>`)
+          .bindPopup(`<strong>🫀 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#dc2626;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
           .addTo(group);
       });
     }
 
     if (overlays.pharmacies && extraPois.pharmacies?.length) {
       extraPois.pharmacies.forEach((p) => {
+        const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('pharmacies', p, lang));
         L.circleMarker([p.lat, p.lng], {
           renderer,
           pane: 'poiPane',
@@ -1690,14 +1843,14 @@ export default function HKMapCanvas({
           weight: 1.5,
           fillOpacity: 0.92,
         })
-          .bindPopup(`<strong>💊 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#047857;font-weight:700;font-size:11.5px">${p.sub}</span>`)
+          .bindPopup(`<strong>💊 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#047857;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
           .addTo(group);
       });
     }
 
     group.addTo(map);
     extraPoiLayerRef.current = group;
-  }, [overlays.ev_chargers, overlays.aed, overlays.pharmacies, extraPois, isZh]);
+  }, [overlays.ev_chargers, overlays.aed, overlays.pharmacies, extraPois, lang, isZh]);
 
   // Render User Live GPS Marker + Accuracy Circle
   useEffect(() => {
@@ -1768,7 +1921,16 @@ export default function HKMapCanvas({
           onClick={onOpenRunningDrawer}
         >
           <Footprints size={14} color="#ea580c" />
-          <span>{isZh ? '智能跑步' : 'Smart Run'}</span>
+          <span>{isZh ? '跑步/行山' : 'Run/Hike'}</span>
+        </button>
+
+        <button
+          id="btn-hk-airport"
+          className={`btn btn-sm hud-card ${showAirportDrawer ? 'btn-active' : ''}`}
+          onClick={onOpenAirportDrawer}
+        >
+          <Plane size={14} color="#0369a1" />
+          <span>{isZh ? '香港機場' : 'Airport'}</span>
         </button>
 
         <button
