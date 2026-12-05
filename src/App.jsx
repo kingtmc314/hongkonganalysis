@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarChart3, GitCompareArrows, Map as MapIcon, Sparkles } from 'lucide-react';
 import AirportDrawer from './components/AirportDrawer';
 import AnalyticsView from './components/AnalyticsView';
+import BorderDrawer from './components/BorderDrawer';
 import ComparisonView from './components/ComparisonView';
 import HKMapCanvas from './components/HKMapCanvas';
 import InspectorDrawer from './components/InspectorDrawer';
@@ -61,6 +62,7 @@ export default function App() {
     banks: false,
     subdistricts: false,
     private_hospitals: false,
+    border_ports: false,
   });
 
   const [liveData, setLiveData] = useState(null);
@@ -70,6 +72,9 @@ export default function App() {
   const [schoolsData, setSchoolsData] = useState(null);
   const [hikingData, setHikingData] = useState(null);
   const [airportData, setAirportData] = useState(null);
+  const [flightsData, setFlightsData] = useState(null);
+  const [borderData, setBorderData] = useState(null);
+  const [refreshingBorder, setRefreshingBorder] = useState(false);
   const [privateHospitalsData, setPrivateHospitalsData] = useState(null);
   const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
@@ -81,6 +86,7 @@ export default function App() {
   const [selectedHikeObj, setSelectedHikeObj] = useState(null);
   const [showRunningDrawer, setShowRunningDrawer] = useState(false);
   const [showAirportDrawer, setShowAirportDrawer] = useState(false);
+  const [showBorderDrawer, setShowBorderDrawer] = useState(false);
   const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, simulated? }
   const [locLoading, setLocLoading] = useState(false);
   const [locError, setLocError] = useState(null);
@@ -102,6 +108,48 @@ export default function App() {
       console.error('Live data fetch failed:', err);
     } finally {
       setLoadingLive(false);
+    }
+  }, []);
+
+  const refreshBorderData = useCallback(async () => {
+    setRefreshingBorder(true);
+    try {
+      const base = await fetch(`./data/hk-border-live.json?ts=${Date.now()}`).then((r) => r.json());
+      // Attempt live ImmD queue refresh via CORS-friendly proxy (graceful fallback to snapshot)
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 5000);
+        const liveQ = await fetch(
+          'https://api.allorigins.win/raw?url=' +
+            encodeURIComponent('https://secure1.info.gov.hk/immd/mobileapps/2bb9ae17/data/CPQueueTimeR.json'),
+          { signal: ctrl.signal }
+        ).then((r) => r.json());
+        clearTimeout(tid);
+        if (liveQ && typeof liveQ === 'object' && liveQ.LWS) {
+          base.controlPoints = (base.controlPoints || []).map((cp) => {
+            const q = liveQ[cp.code];
+            return q ? { ...cp, arrQueue: q.arrQueue, depQueue: q.depQueue } : cp;
+          });
+          const hkt = new Date(Date.now() + (new Date().getTimezoneOffset() + 480) * 60000);
+          base.updatedAtHkt = `${hkt.getFullYear()}-${String(hkt.getMonth() + 1).padStart(2, '0')}-${String(hkt.getDate()).padStart(2, '0')} ${String(hkt.getHours()).padStart(2, '0')}:${String(hkt.getMinutes()).padStart(2, '0')}`;
+        }
+      } catch {
+        // fallback cleanly to official snapshot
+      }
+      setBorderData(base);
+    } catch (err) {
+      console.error('Failed to load border data:', err);
+    } finally {
+      setRefreshingBorder(false);
+    }
+  }, []);
+
+  const refreshFlightsData = useCallback(async () => {
+    try {
+      const data = await fetch(`./data/hk-flights-live.json?ts=${Date.now()}`).then((r) => r.json());
+      setFlightsData(data);
+    } catch (err) {
+      console.error('Failed to load flights data:', err);
     }
   }, []);
 
@@ -131,7 +179,10 @@ export default function App() {
       .then((r) => r.json())
       .then((data) => setPrivateHospitalsData(data))
       .catch((err) => console.error('Failed to load private hospitals dataset:', err));
-  }, []);
+
+    refreshBorderData();
+    refreshFlightsData();
+  }, [refreshBorderData, refreshFlightsData]);
 
   useEffect(() => {
     const needsSupport =
@@ -264,6 +315,7 @@ export default function App() {
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
     setShowAirportDrawer(false);
+    setShowBorderDrawer(false);
     setShowRunningDrawer((v) => {
       const next = !v;
       if (next) {
@@ -279,11 +331,29 @@ export default function App() {
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
     setShowRunningDrawer(false);
+    setShowBorderDrawer(false);
     setShowAirportDrawer((v) => {
       const next = !v;
       if (next) {
         setOverlays((prev) => ({ ...prev, airport: true }));
         setFlyTarget({ center: [22.3145, 113.9365], zoom: 14, ts: Date.now() });
+      }
+      return next;
+    });
+    setActiveView('map');
+  }, []);
+
+  const handleOpenBorderDrawer = useCallback(() => {
+    setSelectedKey(null);
+    setSelectedMtrStation(null);
+    setShowNearbyDrawer(false);
+    setShowRunningDrawer(false);
+    setShowAirportDrawer(false);
+    setShowBorderDrawer((v) => {
+      const next = !v;
+      if (next) {
+        setOverlays((prev) => ({ ...prev, border_ports: true }));
+        setFlyTarget({ center: [22.46, 114.08], zoom: 11, ts: Date.now() });
       }
       return next;
     });
@@ -525,6 +595,7 @@ export default function App() {
             schoolsData={schoolsData}
             hikingData={hikingData}
             airportData={airportData}
+            borderData={borderData}
             privateHospitalsData={privateHospitalsData}
             schoolFilters={schoolFilters}
             clinicOpenOnly={clinicOpenOnly}
@@ -538,27 +609,42 @@ export default function App() {
             showNearbyDrawer={showNearbyDrawer}
             showRunningDrawer={showRunningDrawer}
             showAirportDrawer={showAirportDrawer}
+            showBorderDrawer={showBorderDrawer}
             onLocateMe={handleLocateMe}
             onOpenRunningDrawer={handleOpenRunningDrawer}
             onOpenAirportDrawer={handleOpenAirportDrawer}
+            onOpenBorderDrawer={handleOpenBorderDrawer}
             onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
             flyTarget={flyTarget}
           />
 
-          {showAirportDrawer && (
+          {showBorderDrawer && (
+            <BorderDrawer
+              lang={lang}
+              borderData={borderData}
+              onRefreshBorder={refreshBorderData}
+              refreshing={refreshingBorder}
+              onFocusPoi={handleFocusPoi}
+              onClose={() => setShowBorderDrawer(false)}
+            />
+          )}
+
+          {!showBorderDrawer && showAirportDrawer && (
             <AirportDrawer
               lang={lang}
               airportData={airportData}
+              flightsData={flightsData}
               liveData={liveData}
+              onRefreshFlights={refreshFlightsData}
               onFocusPoi={handleFocusPoi}
               onSelectMtrStation={handleSelectMtrStation}
               onClose={() => setShowAirportDrawer(false)}
             />
           )}
 
-          {!showAirportDrawer && showRunningDrawer && (
+          {!showBorderDrawer && !showAirportDrawer && showRunningDrawer && (
             <SmartRunningDrawer
               lang={lang}
               fitnessData={fitnessData}
@@ -576,7 +662,7 @@ export default function App() {
             />
           )}
 
-          {!showAirportDrawer && !showRunningDrawer && showNearbyDrawer && (
+          {!showBorderDrawer && !showAirportDrawer && !showRunningDrawer && showNearbyDrawer && (
             <NearbyLocationDrawer
               lang={lang}
               userLocation={userLocation}
@@ -599,7 +685,7 @@ export default function App() {
             />
           )}
 
-          {!showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
+          {!showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
             <MtrLiveDrawer
               lang={lang}
               stationCode={selectedMtrStation}
@@ -608,7 +694,7 @@ export default function App() {
             />
           )}
 
-          {!showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
+          {!showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
             <InspectorDrawer
               lang={lang}
               entity={selectedEntity}

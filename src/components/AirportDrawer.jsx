@@ -5,13 +5,16 @@ import {
   ExternalLink,
   MapPin,
   Plane,
+  PlaneLanding,
+  PlaneTakeoff,
   RefreshCw,
   Search,
   TrainFront,
   X,
 } from 'lucide-react';
-import { getFacilityOpenStatus } from '../utils/clinicHours';
+import { getFacilityOpenStatus, getHktNow } from '../utils/clinicHours';
 import { MTR_LINE_FARES } from '../utils/transportFares';
+import { getAirlineName, getCityLabel } from '../utils/airportCodes';
 
 const BUS_CATS = [
   { id: 'all', zh: '全部', en: 'All' },
@@ -22,22 +25,41 @@ const BUS_CATS = [
   { id: 'N', zh: '通宵 N/NA', en: 'Overnight' },
 ];
 
+function getFlightStatusStyle(status = '') {
+  const s = String(status);
+  if (/取消|Cancel/i.test(s)) return { bg: '#fee2e2', color: '#991b1b' };
+  if (/延誤|Delay/i.test(s)) return { bg: '#ffedd5', color: '#c2410c' };
+  if (/登機|最後召集|Boarding|Final/i.test(s)) return { bg: '#fef3c7', color: '#b45309' };
+  if (/啟航|已抵港|到閘口|Dep|Landed|At gate/i.test(s)) return { bg: '#dcfce7', color: '#15803d' };
+  return { bg: '#e0f2fe', color: '#0369a1' };
+}
+
+function parseTimeToMins(t = '') {
+  const [h, m] = String(t).split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return 0;
+  return h * 60 + m;
+}
+
 export default function AirportDrawer({
   lang,
   airportData,
+  flightsData,
   liveData,
+  onRefreshFlights,
   onFocusPoi,
   onSelectMtrStation,
   onClose,
 }) {
   const isZh = lang === 'zh';
-  const [activeTab, setActiveTab] = useState('buses'); // 'buses' | 'facilities'
+  const [activeTab, setActiveTab] = useState('departures'); // 'departures' | 'arrivals' | 'buses' | 'facilities'
+  const [flightQuery, setFlightQuery] = useState('');
+  const [flightWindow, setFlightWindow] = useState('upcoming'); // 'upcoming' | 'all'
   const [busCat, setBusCat] = useState('all');
   const [busQuery, setBusQuery] = useState('');
   const [aelData, setAelData] = useState(null);
-  const [loadingAel, setLoadingAel] = useState(true);
-  const [lwbEtas, setLwbEtas] = useState({}); // { route: ['3分', '18分'] }
-  const [ctbEtas, setCtbEtas] = useState({}); // { route: ['5分', '20分'] | 'loading' | 'none' }
+  const [loadingLive, setLoadingLive] = useState(true);
+  const [lwbEtas, setLwbEtas] = useState({});
+  const [ctbEtas, setCtbEtas] = useState({});
 
   const lwbStopId = airportData?.gtcStops?.lwb || '7CB61EFB024D9025';
   const ctbStopId = airportData?.gtcStops?.ctb || '001837';
@@ -50,11 +72,12 @@ export default function AirportDrawer({
   };
 
   const loadLiveTransport = async () => {
-    setLoadingAel(true);
+    setLoadingLive(true);
     try {
       const [aelRes, lwbRes] = await Promise.allSettled([
-        fetch('https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=AEL&sta=AIR').then(r => r.json()),
-        fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${lwbStopId}`).then(r => r.json()),
+        fetch('https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=AEL&sta=AIR').then((r) => r.json()),
+        fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${lwbStopId}`).then((r) => r.json()),
+        onRefreshFlights ? onRefreshFlights() : Promise.resolve(),
       ]);
       if (aelRes.status === 'fulfilled') {
         const entry = aelRes.value?.data?.['AEL-AIR'] || {};
@@ -73,9 +96,9 @@ export default function AirportDrawer({
         setLwbEtas(grouped);
       }
     } catch {
-      // ignore network error
+      // ignore
     } finally {
-      setLoadingAel(false);
+      setLoadingLive(false);
     }
   };
 
@@ -84,17 +107,17 @@ export default function AirportDrawer({
   }, []);
 
   const fetchCtbRouteEta = async (route) => {
-    setCtbEtas(prev => ({ ...prev, [route]: 'loading' }));
+    setCtbEtas((prev) => ({ ...prev, [route]: 'loading' }));
     try {
       const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${ctbStopId}/${route}`);
       const json = await res.json();
       const times = (json?.data || [])
-        .map(x => formatMins(x.eta))
+        .map((x) => formatMins(x.eta))
         .filter(Boolean)
         .slice(0, 3);
-      setCtbEtas(prev => ({ ...prev, [route]: times.length ? times : 'none' }));
+      setCtbEtas((prev) => ({ ...prev, [route]: times.length ? times : 'none' }));
     } catch {
-      setCtbEtas(prev => ({ ...prev, [route]: 'none' }));
+      setCtbEtas((prev) => ({ ...prev, [route]: 'none' }));
     }
   };
 
@@ -106,6 +129,32 @@ export default function AirportDrawer({
       null
     );
   }, [liveData]);
+
+  const filteredFlights = useMemo(() => {
+    const isArr = activeTab === 'arrivals';
+    const raw = isArr ? (flightsData?.arrivals || []) : (flightsData?.departures || []);
+    const q = flightQuery.trim().toLowerCase();
+    const { mins: nowMins } = getHktNow();
+
+    let list = raw;
+    if (q) {
+      list = list.filter((f) => {
+        const city = getCityLabel(f.iata, lang).toLowerCase();
+        const airline = getAirlineName(f.no).toLowerCase();
+        const hay = `${f.no} ${(f.cs || []).join(' ')} ${f.iata} ${city} ${airline} ${f.status} ${f.gate || ''} ${f.bag || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    } else if (flightWindow === 'upcoming') {
+      // Show flights within [-60m, +360m] of current HKT; if none (e.g. late night), show last 40
+      const windowed = list.filter((f) => {
+        const fm = parseTimeToMins(f.time);
+        return fm >= nowMins - 60 && fm <= nowMins + 360;
+      });
+      list = windowed.length > 0 ? windowed : list.slice(-40);
+    }
+
+    return list.slice(0, 80);
+  }, [flightsData, activeTab, flightQuery, flightWindow, lang]);
 
   const filteredBuses = useMemo(() => {
     const all = airportData?.busRoutes || [];
@@ -122,6 +171,8 @@ export default function AirportDrawer({
 
   const downTrains = aelData?.down || [];
   const upTrains = aelData?.up || [];
+  const depCount = flightsData?.departures?.length || 0;
+  const arrCount = flightsData?.arrivals?.length || 0;
 
   return (
     <aside className="inspector" aria-label="Hong Kong International Airport Hub">
@@ -130,7 +181,7 @@ export default function AirportDrawer({
         <div className="inspector-breadcrumb">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#0369a1' }}>
             <Plane size={13} />
-            {isZh ? 'HKIA 香港國際機場 · 航空與全港巴士樞紐' : 'HKIA Hong Kong Airport · Flight & Bus Hub'}
+            {isZh ? 'HKIA 香港國際機場 · 航班與交通樞紐' : 'HKIA Hong Kong Airport · Flights & Bus Hub'}
           </span>
           <button
             className="btn btn-sm"
@@ -149,64 +200,59 @@ export default function AirportDrawer({
             </h2>
             <div className="inspector-subtitle">
               {isZh
-                ? `三跑道系統 · ${airportData?.busRoutes?.length || 65} 條機場巴士 · 機場快綫 · 海天中轉`
-                : `3RS · ${airportData?.busRoutes?.length || 65} Airport Buses · AEL · SkyPier`}
+                ? `航班更新：${flightsData?.updatedAtHkt || '—'} HKT · 今日 ${depCount} 離港 / ${arrCount} 抵港`
+                : `Flights: ${flightsData?.updatedAtHkt || '—'} HKT · ${depCount} Dep / ${arrCount} Arr`}
             </div>
           </div>
-          <button className="btn btn-sm" onClick={loadLiveTransport} disabled={loadingAel} title={isZh ? '刷新實時班次' : 'Refresh Live'}>
-            <RefreshCw size={12} className={loadingAel ? 'spin' : ''} />
-          </button>
-        </div>
-
-        {/* Official Live Flight Boards Quick Links */}
-        <div style={{ display: 'flex', gap: 6, marginTop: 9 }}>
-          <a
-            href={isZh ? 'https://www.hongkongairport.com/tc/flights/arrivals/passenger.page' : 'https://www.hongkongairport.com/en/flights/arrivals/passenger.page'}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-sm btn-primary"
-            style={{ flex: 1, justifyContent: 'center', textDecoration: 'none' }}
-          >
-            <Plane size={12} />
-            <span>{isZh ? '實時抵港航班' : 'Live Arrivals'}</span>
-            <ExternalLink size={11} />
-          </a>
-          <a
-            href={isZh ? 'https://www.hongkongairport.com/tc/flights/departures/passenger.page' : 'https://www.hongkongairport.com/en/flights/departures/passenger.page'}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
             className="btn btn-sm"
-            style={{ flex: 1, justifyContent: 'center', textDecoration: 'none' }}
+            onClick={loadLiveTransport}
+            disabled={loadingLive}
+            title={isZh ? '刷新航班及交通數據' : 'Refresh Live Data'}
           >
-            <Plane size={12} />
-            <span>{isZh ? '實時離港航班' : 'Live Departures'}</span>
-            <ExternalLink size={11} />
-          </a>
+            <RefreshCw size={12} className={loadingLive ? 'spin' : ''} />
+          </button>
         </div>
 
-        {/* Sub-Navigation Tabs */}
-        <div className="segmented" style={{ marginTop: 9 }}>
-          <button
-            className={activeTab === 'buses' ? 'active' : ''}
-            onClick={() => setActiveTab('buses')}
-            style={{ flex: 1, justifyContent: 'center' }}
-          >
-            <Bus size={12} style={{ marginRight: 4 }} />
-            {isZh ? `全部機場巴士 (${airportData?.busRoutes?.length || 65})` : `All Buses (${airportData?.busRoutes?.length || 65})`}
-          </button>
-          <button
-            className={activeTab === 'facilities' ? 'active' : ''}
-            onClick={() => setActiveTab('facilities')}
-            style={{ flex: 1, justifyContent: 'center' }}
-          >
-            <Plane size={12} style={{ marginRight: 4 }} />
-            {isZh ? `機場設施與快綫 (${airportData?.facilities?.length || 14})` : `Terminals & AEL (${airportData?.facilities?.length || 14})`}
-          </button>
+        {/* 4-Tab Navigation: Departures | Arrivals | Airport Buses | Facilities */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, marginTop: 10 }}>
+          {[
+            { id: 'departures', icon: PlaneTakeoff, zh: '離港航班', en: 'Depart' },
+            { id: 'arrivals', icon: PlaneLanding, zh: '抵港航班', en: 'Arrive' },
+            { id: 'buses', icon: Bus, zh: '機場巴士', en: 'Buses' },
+            { id: 'facilities', icon: Plane, zh: '設施/快綫', en: 'Hub' },
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setActiveTab(t.id)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                  padding: '6px 3px',
+                  borderRadius: 8,
+                  border: `1.5px solid ${active ? '#0369a1' : 'var(--border-subtle)'}`,
+                  background: active ? '#e0f2fe' : 'var(--bg-surface)',
+                  color: active ? '#0369a1' : 'var(--text-secondary)',
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Icon size={13} />
+                <span>{isZh ? t.zh : t.en}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       <div className="inspector-body">
-        {/* Live Chek Lap Kok Weather + AEL Fare & Next Train */}
+        {/* Live Chek Lap Kok Weather + AEL Next Train */}
         <div className="stat-grid">
           <div className="live-card">
             <div className="live-card-label" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -227,7 +273,7 @@ export default function AirportDrawer({
               {isZh ? '機場快綫 (往中環)' : 'Airport Express'}
             </div>
             <div className="live-card-value num" style={{ color: '#00888a' }}>
-              {loadingAel
+              {loadingLive
                 ? '…'
                 : downTrains[0]
                 ? downTrains[0].ttnt === '0'
@@ -245,9 +291,146 @@ export default function AirportDrawer({
           </div>
         </div>
 
-        {activeTab === 'buses' ? (
+        {/* === TAB 1 & 2: LIVE DEPARTURES & ARRIVALS FLIGHT BOARD === */}
+        {(activeTab === 'departures' || activeTab === 'arrivals') && (
           <>
-            {/* Search & Category Filter for ALL Airport Buses */}
+            <div className="ui-card" style={{ padding: 10 }}>
+              <div style={{ position: 'relative', marginBottom: 8 }}>
+                <Search size={13} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  value={flightQuery}
+                  onChange={(e) => setFlightQuery(e.target.value)}
+                  placeholder={isZh ? '搜尋航班編號、航空公司或城市 (如 CX, UO, 東京, 台北, LHR)...' : 'Search flight, airline, or city (CX, UO, Tokyo, LHR)...'}
+                  style={{
+                    width: '100%',
+                    padding: '6px 10px 6px 28px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: 12,
+                    background: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <button
+                    className={`chip-pill ${flightWindow === 'upcoming' ? 'active' : ''}`}
+                    onClick={() => setFlightWindow('upcoming')}
+                  >
+                    {isZh ? '現時前後班次' : 'Around Now'}
+                  </button>
+                  <button
+                    className={`chip-pill ${flightWindow === 'all' ? 'active' : ''}`}
+                    onClick={() => setFlightWindow('all')}
+                  >
+                    {isZh ? `全日 (${activeTab === 'departures' ? depCount : arrCount})` : `All Today (${activeTab === 'departures' ? depCount : arrCount})`}
+                  </button>
+                </div>
+                <a
+                  href={
+                    activeTab === 'departures'
+                      ? (isZh ? 'https://www.hongkongairport.com/tc/flights/departures/passenger.page' : 'https://www.hongkongairport.com/en/flights/departures/passenger.page')
+                      : (isZh ? 'https://www.hongkongairport.com/tc/flights/arrivals/passenger.page' : 'https://www.hongkongairport.com/en/flights/arrivals/passenger.page')
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ fontSize: 10.5, color: '#0369a1', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3, textDecoration: 'none' }}
+                >
+                  <span>{isZh ? '機管局官網' : 'HKIA Official'}</span>
+                  <ExternalLink size={10} />
+                </a>
+              </div>
+            </div>
+
+            <div className="child-list" style={{ gap: 7 }}>
+              {filteredFlights.length === 0 ? (
+                <div className="ui-card" style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12, padding: 18 }}>
+                  {isZh ? '找不到符合條件的航班' : 'No matching flights found'}
+                </div>
+              ) : (
+                filteredFlights.map((f, idx) => {
+                  const stStyle = getFlightStatusStyle(f.status);
+                  const airlineZh = getAirlineName(f.no);
+                  const isArr = activeTab === 'arrivals';
+                  return (
+                    <div key={`${f.no}-${f.time}-${idx}`} className="transport-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <span
+                            className="num"
+                            style={{
+                              fontWeight: 800,
+                              fontSize: 13.5,
+                              color: '#0f172a',
+                              background: '#f1f5f9',
+                              padding: '3px 7px',
+                              borderRadius: 7,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {f.time}
+                          </span>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 800, fontSize: 13, color: '#0369a1', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                              <span>{f.no}</span>
+                              {airlineZh && <span style={{ fontSize: 10.5, fontWeight: 600, color: '#64748b' }}>{airlineZh}</span>}
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--text-primary)', marginTop: 1 }}>
+                              {isArr ? '↙ ' : '↗ '}
+                              {getCityLabel(f.iata, lang)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <span
+                          style={{
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: stStyle.bg,
+                            color: stStyle.color,
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {f.status || (isZh ? '準時' : 'On Time')}
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6, paddingTop: 5, borderTop: '1px dashed var(--border-subtle)', fontSize: 10.5, color: 'var(--text-secondary)' }}>
+                        {isArr ? (
+                          <>
+                            <span>🏢 {isZh ? '接機大堂' : 'Hall'}: <strong>{f.hall || '—'}</strong></span>
+                            <span>🧳 {isZh ? '行李轉盤' : 'Baggage'}: <strong>{f.bag || '—'}</strong></span>
+                          </>
+                        ) : (
+                          <>
+                            <span>🏢 {f.term || 'T1'}</span>
+                            <span>🛂 {isZh ? '登記行段' : 'Aisle'}: <strong>{f.aisle || '—'}</strong></span>
+                            <span>🚪 {isZh ? '閘口' : 'Gate'}: <strong>{f.gate || '—'}</strong></span>
+                          </>
+                        )}
+                        {f.cs?.length > 0 && (
+                          <span style={{ color: 'var(--text-muted)' }}>
+                            {isZh ? '共享：' : 'CS: '}{f.cs.join(', ')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </>
+        )}
+
+        {/* === TAB 3: ALL 65 AIRPORT BUSES === */}
+        {activeTab === 'buses' && (
+          <>
             <div className="ui-card" style={{ padding: 10 }}>
               <div style={{ position: 'relative', marginBottom: 8 }}>
                 <Search size={13} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
@@ -255,7 +438,7 @@ export default function AirportDrawer({
                   type="text"
                   value={busQuery}
                   onChange={(e) => setBusQuery(e.target.value)}
-                  placeholder={isZh ? '搜尋路線或地區 (如 A21, 銅鑼灣, 沙田, 屯門)...' : 'Search route or district (e.g. A21, Central, Sha Tin)...'}
+                  placeholder={isZh ? '搜尋路線或地區 (如 A21, 銅鑼灣, 沙田, 屯門)...' : 'Search route or district (A21, Central, Sha Tin)...'}
                   style={{
                     width: '100%',
                     padding: '6px 10px 6px 28px',
@@ -327,7 +510,6 @@ export default function AirportDrawer({
                       </span>
                     </div>
 
-                    {/* Live ETA Row */}
                     <div style={{ marginTop: 6, paddingTop: 5, borderTop: '1px dashed var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
                       <span style={{ color: 'var(--text-muted)' }}>
                         {isZh ? '機場總站實時開出：' : 'Live GTC Departure:'}
@@ -353,9 +535,11 @@ export default function AirportDrawer({
               })}
             </div>
           </>
-        ) : (
+        )}
+
+        {/* === TAB 4: AIRPORT FACILITIES & AEL === */}
+        {activeTab === 'facilities' && (
           <>
-            {/* Live Airport Express Next Trains + Exact Fares */}
             <div className="ui-card" style={{ background: 'var(--bg-subtle)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#00888a' }}>
@@ -392,7 +576,6 @@ export default function AirportDrawer({
               )}
             </div>
 
-            {/* Airport Facilities Directory */}
             <div>
               <div className="section-title">
                 <span>{isZh ? `機場設施與交通樞紐 (${airportData?.facilities?.length || 14})` : 'Airport Terminals & Hubs'}</span>

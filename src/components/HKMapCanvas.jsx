@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Car, Compass, Cross, Footprints, LocateFixed, Plane, TrainFront, Trash2, Wind } from 'lucide-react';
+import { Car, Compass, Cross, Footprints, LocateFixed, Plane, ShieldCheck, TrainFront, Trash2, Wind } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
+import { getQueueBadge } from './BorderDrawer';
 import { formatStatusPopupHtml, getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import { getBusRouteFare, getFerryFare, LIGHT_RAIL_FARE, TRAM_FARE } from '../utils/transportFares';
 import {
@@ -84,6 +85,7 @@ export default function HKMapCanvas({
   schoolsData,
   hikingData,
   airportData,
+  borderData,
   privateHospitalsData,
   schoolFilters,
   clinicOpenOnly,
@@ -97,9 +99,11 @@ export default function HKMapCanvas({
   showNearbyDrawer,
   showRunningDrawer,
   showAirportDrawer,
+  showBorderDrawer,
   onLocateMe,
   onOpenRunningDrawer,
   onOpenAirportDrawer,
+  onOpenBorderDrawer,
   onSelectRunRoute,
   onSelectEntity,
   onSelectMtrStation,
@@ -130,6 +134,7 @@ export default function HKMapCanvas({
   const extraPoiLayerRef = useRef(null);
   const trunkLayerRef = useRef(null);
   const airportLayerRef = useRef(null);
+  const borderLayerRef = useRef(null);
   const canvasRendererRef = useRef(null);
   const measureLayerRef = useRef(null);
   const userLocLayerRef = useRef(null);
@@ -1876,6 +1881,57 @@ export default function HKMapCanvas({
     airportLayerRef.current = group;
   }, [overlays.airport, airportData, isZh]);
 
+  // Render All 12 HK Immigration Control Points (出入境口岸實時輪候與人流)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (borderLayerRef.current) {
+      map.removeLayer(borderLayerRef.current);
+      borderLayerRef.current = null;
+    }
+    if (!overlays.border_ports || !borderData?.controlPoints?.length) return;
+
+    const group = L.layerGroup();
+    borderData.controlPoints.forEach((cp) => {
+      const isClosed = cp.status === 'closed' || cp.depQueue === 99;
+      const depSt = getQueueBadge(cp.depQueue, isZh ? 'zh' : 'en', isClosed);
+      const arrSt = getQueueBadge(cp.arrQueue, isZh ? 'zh' : 'en', isClosed);
+      const depTot = cp.depPax?.total || 0;
+      const arrTot = cp.arrPax?.total || 0;
+      const badgeColor = isClosed ? '#dc2626' : depSt.dot || '#0f766e';
+
+      const icon = L.divIcon({
+        className: 'hospital-badge',
+        html: `<div style="background:${badgeColor};color:#ffffff;border:2px solid #ffffff;border-radius:8px;padding:2px 7px;font-size:10.5px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(15,23,42,0.32)">🛂 ${isZh ? cp.zh.replace(/管制站|香港口岸|（.*?）/g, '') : cp.code}</div>`,
+        iconSize: [0, 0],
+        iconAnchor: [30, 12],
+      });
+
+      const m = L.marker([cp.lat, cp.lng], { icon, pane: 'mtrStationPane' });
+      m.bindPopup(
+        `<div style="min-width:220px">` +
+          `<div style="font-weight:800;font-size:13px;color:#0f172a">🛂 ${isZh ? cp.zh : cp.en}</div>` +
+          `<div style="font-size:10.5px;color:#64748b;margin-top:1px">🕒 ${isZh ? cp.hoursZh : cp.hoursEn}</div>` +
+          `<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px">` +
+            `<div style="padding:3px 6px;border-radius:6px;background:${depSt.bg};color:${depSt.color};font-size:10.5px;font-weight:700">${isZh ? '出境' : 'Dep'}: ${depSt.text}</div>` +
+            `<div style="padding:3px 6px;border-radius:6px;background:${arrSt.bg};color:${arrSt.color};font-size:10.5px;font-weight:700">${isZh ? '入境' : 'Arr'}: ${arrSt.text}</div>` +
+          `</div>` +
+          (depTot + arrTot > 0
+            ? `<div style="margin-top:6px;padding:4px 7px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;font-size:11px">` +
+                `<strong style="color:#be123c">↗ ${isZh ? '出境' : 'Dep'} ${depTot.toLocaleString()}</strong> · <strong style="color:#15803d">↙ ${isZh ? '入境' : 'Arr'} ${arrTot.toLocaleString()}</strong>` +
+                `<div style="font-size:10px;color:#64748b">${isZh ? '統計日期' : 'Date'}: ${borderData.paxDate || '—'}</div>` +
+              `</div>`
+            : '') +
+          `<div style="font-size:10.5px;color:#0369a1;margin-top:5px;font-weight:600">🚌 ${isZh ? cp.transportZh : cp.transportEn}</div>` +
+        `</div>`
+      );
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    borderLayerRef.current = group;
+  }, [overlays.border_ports, borderData, isZh]);
+
   // Render EV Chargers (52), AED Defibrillators (210) & Pharmacies (98) with Real-Time Open/Closed Status
   useEffect(() => {
     const map = mapRef.current;
@@ -2023,7 +2079,16 @@ export default function HKMapCanvas({
           onClick={onOpenAirportDrawer}
         >
           <Plane size={14} color="#0369a1" />
-          <span>{isZh ? '香港機場' : 'Airport'}</span>
+          <span>{isZh ? '機場/航班' : 'Airport'}</span>
+        </button>
+
+        <button
+          id="btn-hk-border"
+          className={`btn btn-sm hud-card ${showBorderDrawer ? 'btn-active' : ''}`}
+          onClick={onOpenBorderDrawer}
+        >
+          <ShieldCheck size={14} color="#0f766e" />
+          <span>{isZh ? '口岸人流' : 'Borders'}</span>
         </button>
 
         <button
