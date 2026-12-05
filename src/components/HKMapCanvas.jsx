@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Compass, Trash2 } from 'lucide-react';
-import { MTR_LINES, REGION_BY_ID } from '../data/hkData';
+import { Car, Compass, Cross, TrainFront, Trash2, Wind } from 'lucide-react';
+import { REGION_BY_ID } from '../data/hkData';
+import { ALL_MTR_LINES, MTR_STATIONS, MTR_STATION_LIST } from '../data/mtrData';
 import {
   METRIC_BY_KEY,
   getAqhiBadgeStyle,
@@ -10,8 +11,6 @@ import {
   haversineKm,
 } from '../utils/metrics';
 
-// Official HK Lands Department Map API (new hkmapservice.gov.hk domain, free public XYZ)
-// + Resilient global fallback tiles (OSM, Carto)
 function getBasemapConfig(basemap, lang) {
   const lblLang = lang === 'zh' ? 'tc' : 'en';
   const landsdLabelUrl = `https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/${lblLang}/WGS84/{z}/{x}/{y}.png`;
@@ -71,6 +70,7 @@ export default function HKMapCanvas({
   regionFilter,
   activeMetric,
   overlays,
+  setOverlays,
   basemap,
   measureMode,
   districts,
@@ -78,7 +78,9 @@ export default function HKMapCanvas({
   subdistricts,
   liveData,
   selectedEntity,
+  selectedMtrStation,
   onSelectEntity,
+  onSelectMtrStation,
   flyTarget,
 }) {
   const isZh = lang === 'zh';
@@ -111,7 +113,6 @@ export default function HKMapCanvas({
     [regions]
   );
 
-  // Min/Max for choropleth scale
   const { minVal, maxVal } = useMemo(() => {
     const source =
       geoLevel === 'region'
@@ -126,7 +127,6 @@ export default function HKMapCanvas({
     return { minVal: Math.min(...vals), maxVal: Math.max(...vals) };
   }, [geoLevel, regions, districts, subdistricts, activeMetric]);
 
-  // Load official 18 Districts GeoJSON once
   useEffect(() => {
     fetch('./data/hk-18-districts.geojson')
       .then((r) => r.json())
@@ -134,7 +134,6 @@ export default function HKMapCanvas({
       .catch((err) => console.error('Failed to load HK GeoJSON:', err));
   }, []);
 
-  // Initialize Leaflet map
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
     const map = L.map(mapElRef.current, {
@@ -154,7 +153,7 @@ export default function HKMapCanvas({
     };
   }, []);
 
-  // Update basemap + bilingual LandsD label tile layer with automatic OSM fallback
+  // Basemap + bilingual LandsD label tile layer with automatic OSM fallback
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -218,14 +217,12 @@ export default function HKMapCanvas({
     }
   }, [basemap, lang]);
 
-  // Smooth flyTo when user searches or picks a child entity
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !flyTarget) return;
     map.flyTo(flyTarget.center, flyTarget.zoom || 13, { duration: 0.75 });
   }, [flyTarget]);
 
-  // Measure mode click handler
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -244,7 +241,6 @@ export default function HKMapCanvas({
     };
   }, [measureMode]);
 
-  // Render measure polyline & markers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -282,7 +278,7 @@ export default function HKMapCanvas({
     return sum;
   }, [measurePts]);
 
-  // Render 18-District / Regional GeoJSON Choropleth Layer (Preserving exact 3-level map division)
+  // 18-District / Regional Choropleth Layer
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !geoJson) return;
@@ -321,8 +317,8 @@ export default function HKMapCanvas({
               : isSelected
               ? 0.72
               : basemap === 'hk_topo' || basemap === 'hk_imagery'
-              ? 0.52
-              : 0.65,
+              ? 0.5
+              : 0.64,
           color: isSelected
             ? '#0f172a'
             : geoLevel === 'region'
@@ -346,7 +342,7 @@ export default function HKMapCanvas({
               e.target.setStyle({
                 weight: 2.6,
                 color: '#0f172a',
-                fillOpacity: geoLevel === 'subdistrict' ? 0.22 : 0.76,
+                fillOpacity: geoLevel === 'subdistrict' ? 0.22 : 0.74,
               });
               setHovered(entity);
             }
@@ -382,7 +378,7 @@ export default function HKMapCanvas({
     onSelectEntity,
   ]);
 
-  // Render Sub-Districts (54 分區) Layer
+  // Sub-Districts (54 分區) Layer
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -443,7 +439,7 @@ export default function HKMapCanvas({
     onSelectEntity,
   ]);
 
-  // Render MTR Rail Network Overlay
+  // ALL 10 MTR Lines + 96 Clickable Stations (Live Next Train API on Click!)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -454,20 +450,69 @@ export default function HKMapCanvas({
     if (!overlays.mtr) return;
 
     const group = L.layerGroup();
-    MTR_LINES.forEach((line) => {
-      const poly = L.polyline(line.coords, {
+
+    ALL_MTR_LINES.forEach((line) => {
+      const mainCoords = line.stations
+        .map((c) => MTR_STATIONS[c])
+        .filter(Boolean)
+        .map((s) => [s.lat, s.lng]);
+      const poly = L.polyline(mainCoords, {
         color: line.color,
-        weight: 3.2,
-        opacity: 0.85,
+        weight: 3.4,
+        opacity: 0.9,
       });
       poly.bindTooltip(isZh ? line.name_zh : line.name_en, { sticky: true });
       poly.addTo(group);
+
+      (line.branches || []).forEach((br) => {
+        const brCoords = br
+          .map((c) => MTR_STATIONS[c])
+          .filter(Boolean)
+          .map((s) => [s.lat, s.lng]);
+        L.polyline(brCoords, {
+          color: line.color,
+          weight: 3.4,
+          opacity: 0.9,
+        })
+          .bindTooltip(isZh ? line.name_zh : line.name_en, { sticky: true })
+          .addTo(group);
+      });
     });
+
+    // Clickable MTR stations (96 stations)
+    MTR_STATION_LIST.forEach((st) => {
+      const isSelected = selectedMtrStation === st.code;
+      const primaryColor = st.lines[0]?.color || '#0f172a';
+      const marker = L.circleMarker([st.lat, st.lng], {
+        radius: isSelected ? 7.5 : st.isInterchange ? 5.2 : 3.6,
+        fillColor: isSelected ? '#0b5cab' : '#ffffff',
+        color: isSelected ? '#ffffff' : primaryColor,
+        weight: isSelected ? 3 : st.isInterchange ? 2.4 : 1.8,
+        fillOpacity: 1,
+      });
+
+      marker.bindTooltip(
+        `${isZh ? st.name_zh : st.name_en} (${st.lines.map((l) => (isZh ? l.name_zh : l.code)).join(' · ')}) — ${
+          isZh ? '點擊睇實時到站' : 'Click for live ETA'
+        }`,
+        { direction: 'top', offset: [0, -6] }
+      );
+
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        if (!measureMode) {
+          onSelectMtrStation(st.code);
+        }
+      });
+
+      marker.addTo(group);
+    });
+
     group.addTo(map);
     mtrLayerRef.current = group;
-  }, [overlays.mtr, isZh]);
+  }, [overlays.mtr, selectedMtrStation, isZh, measureMode, onSelectMtrStation]);
 
-  // Render Live HKO Weather Stations Overlay
+  // Live HKO Weather Stations Overlay
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -497,7 +542,7 @@ export default function HKMapCanvas({
     weatherLayerRef.current = group;
   }, [overlays.weather, liveData, isZh]);
 
-  // Render Live EPD AQHI Stations Overlay
+  // Live EPD AQHI Stations Overlay
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -529,7 +574,7 @@ export default function HKMapCanvas({
     aqhiLayerRef.current = group;
   }, [overlays.aqhi, liveData, isZh]);
 
-  // Render Live Hospital Authority A&E Overlay
+  // Live Hospital Authority A&E Overlay
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -560,7 +605,7 @@ export default function HKMapCanvas({
     hospLayerRef.current = group;
   }, [overlays.hospitals, liveData, isZh]);
 
-  // Render Live Transport Department Carpark Vacancy Overlay (576 Carparks)
+  // Live Transport Department Carpark Vacancy Overlay (576 Carparks)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -606,7 +651,7 @@ export default function HKMapCanvas({
     <div className="map-stage">
       <div ref={mapElRef} className="leaflet-container" />
 
-      {/* Top-Left Quick Map Toolbar */}
+      {/* Top-Left Effortless One-Click Quick Action Toolbar */}
       <div className="map-toolbar-top">
         <button
           id="btn-reset-map"
@@ -614,11 +659,51 @@ export default function HKMapCanvas({
           onClick={handleResetView}
         >
           <Compass size={14} />
-          <span>{isZh ? '重置全港視圖' : 'Reset HK View'}</span>
+          <span>{isZh ? '全港視圖' : 'Reset HK'}</span>
         </button>
+
+        <button
+          id="btn-quick-mtr"
+          className={`btn btn-sm hud-card ${selectedMtrStation ? 'btn-active' : ''}`}
+          onClick={() => {
+            if (!overlays.mtr) setOverlays((p) => ({ ...p, mtr: true }));
+            onSelectMtrStation(selectedMtrStation || 'CEN');
+          }}
+        >
+          <TrainFront size={14} color="#0075c2" />
+          <span>{isZh ? '實時港鐵到站' : 'Live MTR'}</span>
+        </button>
+
+        <button
+          id="btn-quick-parking"
+          className={`btn btn-sm hud-card ${overlays.carparks ? 'btn-active' : ''}`}
+          onClick={() => setOverlays((p) => ({ ...p, carparks: !p.carparks }))}
+        >
+          <Car size={14} color="#0284c7" />
+          <span>{isZh ? '實時車位' : 'Parking'}</span>
+        </button>
+
+        <button
+          id="btn-quick-hosp"
+          className={`btn btn-sm hud-card ${overlays.hospitals ? 'btn-active' : ''}`}
+          onClick={() => setOverlays((p) => ({ ...p, hospitals: !p.hospitals }))}
+        >
+          <Cross size={14} color="#b91c1c" />
+          <span>{isZh ? '急症輪候' : 'A&E'}</span>
+        </button>
+
+        <button
+          id="btn-quick-aqhi"
+          className={`btn btn-sm hud-card ${overlays.aqhi ? 'btn-active' : ''}`}
+          onClick={() => setOverlays((p) => ({ ...p, aqhi: !p.aqhi }))}
+        >
+          <Wind size={14} color="#0d9468" />
+          <span>{isZh ? '空氣 AQHI' : 'AQHI'}</span>
+        </button>
+
         {tileFallbackActive && (
           <div className="hud-card" style={{ padding: '4px 10px', fontSize: 11.5, color: 'var(--warn-amber)' }}>
-            {isZh ? '已自動切換至 OSM 備用圖磚' : 'Auto-switched to OSM fallback tiles'}
+            {isZh ? '已自動切換 OSM 備用圖磚' : 'Auto OSM fallback'}
           </div>
         )}
       </div>
@@ -641,16 +726,13 @@ export default function HKMapCanvas({
             </span>
             <strong className="num">{metricDef.format(hovered[activeMetric])}</strong>
           </div>
-          {hovered.liveTemp != null && activeMetric !== 'liveTemp' && (
+          {hovered.malePct != null && (
             <div className="hover-hud-metric" style={{ borderTop: 'none', paddingTop: 3 }}>
               <span style={{ color: 'var(--text-muted)' }}>
-                {isZh ? '氣溫 / AQHI / 車位' : 'Temp / AQHI / Park'}
+                {isZh ? '男女比例 / 65+' : 'M:F / 65+'}
               </span>
               <span className="num">
-                {hovered.liveTemp}°C · {hovered.liveAqhi ?? '—'} ·{' '}
-                {hovered.liveParkingSpaces != null
-                  ? hovered.liveParkingSpaces.toLocaleString()
-                  : '—'}
+                {hovered.malePct}:{hovered.femalePct}% · {hovered.elderlyPct}%
               </span>
             </div>
           )}

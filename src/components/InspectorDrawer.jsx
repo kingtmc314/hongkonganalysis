@@ -1,5 +1,6 @@
-import { Check, ChevronRight, GitCompareArrows, MapPin, Plus, X } from 'lucide-react';
+import { Check, ChevronRight, GitCompareArrows, MapPin, Plus, TrainFront, X } from 'lucide-react';
 import { DISTRICT_BY_ID, REGION_BY_ID } from '../data/hkData';
+import { MTR_STATION_LIST } from '../data/mtrData';
 import { getAqhiBadgeStyle } from '../utils/metrics';
 
 export default function InspectorDrawer({
@@ -10,6 +11,7 @@ export default function InspectorDrawer({
   compareIds,
   onToggleCompare,
   onSelectEntity,
+  onSelectMtrStation,
   onClose,
   onOpenCompareView,
 }) {
@@ -45,6 +47,17 @@ export default function InspectorDrawer({
       ? subdistricts.filter((s) => s.districtId === entity.id)
       : [];
 
+  // MTR Stations inside this district (or parent district for sub-district)
+  const targetDistId =
+    entity.level === 'district'
+      ? entity.id
+      : entity.level === 'subdistrict'
+      ? entity.districtId
+      : null;
+  const districtMtrStations = targetDistId
+    ? MTR_STATION_LIST.filter((s) => s.districtId === targetDistId)
+    : [];
+
   const getRank = (field) => {
     if (entity.level !== 'district' || entity[field] == null) return null;
     const sorted = [...districts]
@@ -53,6 +66,17 @@ export default function InspectorDrawer({
     const idx = sorted.findIndex((d) => d.id === entity.id);
     return idx >= 0 ? `#${idx + 1}/18` : null;
   };
+
+  const ageBands =
+    entity.age0_14Pct != null
+      ? [
+          { label: '0–14', val: entity.age0_14Pct, color: '#38bdf8' },
+          { label: '15–24', val: entity.age15_24Pct, color: '#34d399' },
+          { label: '25–44', val: entity.age25_44Pct, color: '#0b5cab' },
+          { label: '45–64', val: entity.age45_64Pct, color: '#d97706' },
+          { label: '65+', val: entity.age65PlusPct, color: '#dc2626' },
+        ]
+      : [];
 
   return (
     <aside className="inspector" aria-label="Area Inspector">
@@ -123,10 +147,10 @@ export default function InspectorDrawer({
           </p>
         )}
 
-        {/* Real-Time Live Snapshot (4 Official Sources) */}
+        {/* Real-Time Live Snapshot */}
         <div>
           <div className="section-title">
-            <span>{isZh ? '實時環境、醫療與泊車數據' : 'Real-Time Live Feed (4 Gov APIs)'}</span>
+            <span>{isZh ? '實時環境、醫療與泊車數據' : 'Real-Time Live Feed'}</span>
             <span className="live-tag">{isZh ? '官方實時' : 'LIVE'}</span>
           </div>
           <div className="stat-grid">
@@ -175,6 +199,89 @@ export default function InspectorDrawer({
           </div>
         </div>
 
+        {/* District MTR Stations Quick Live ETA Chips */}
+        {districtMtrStations.length > 0 && (
+          <div>
+            <div className="section-title">
+              <span>
+                {isZh
+                  ? `區內港鐵站實時到站 (${districtMtrStations.length} 站)`
+                  : `District MTR Live Arrivals (${districtMtrStations.length})`}
+              </span>
+              <TrainFront size={13} color="var(--accent-primary)" />
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {districtMtrStations.map((st) => (
+                <button
+                  key={st.code}
+                  className="pill-btn"
+                  onClick={() => onSelectMtrStation(st.code)}
+                  title={isZh ? '點擊查看實時列車到站時間' : 'Click for live next train'}
+                >
+                  <span
+                    className="region-swatch"
+                    style={{ background: st.lines[0]?.color || '#0b5cab' }}
+                  />
+                  <span>{isZh ? st.name_zh : st.name_en}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Gender & 5-Band Age Distribution */}
+        {entity.malePct != null && (
+          <div className="stat-card">
+            <div className="section-title" style={{ marginBottom: 6 }}>
+              <span>{isZh ? '性別分佈與年齡組別' : 'Gender & Age-Group Breakdown'}</span>
+              <span className="num">
+                {isZh ? '性別比' : 'Sex Ratio'}: {entity.sexRatio}
+              </span>
+            </div>
+
+            {/* Gender Split Bar */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
+              <span style={{ color: '#0b5cab', fontWeight: 600 }}>
+                {isZh ? '男性' : 'Male'} {entity.malePct}%
+              </span>
+              <span style={{ color: '#be185d', fontWeight: 600 }}>
+                {isZh ? '女性' : 'Female'} {entity.femalePct}%
+              </span>
+            </div>
+            <div className="stacked-bar" style={{ height: 9, margin: '0 0 12px' }}>
+              <div style={{ width: `${entity.malePct}%`, background: '#0b5cab' }} />
+              <div style={{ width: `${entity.femalePct}%`, background: '#ec4899' }} />
+            </div>
+
+            {/* 5 Age Bands Horizontal Bars */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {ageBands.map((b) => (
+                <div
+                  key={b.label}
+                  style={{ display: 'grid', gridTemplateColumns: '46px 1fr 42px', alignItems: 'center', gap: 8, fontSize: 11.5 }}
+                >
+                  <span className="num" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    {b.label}
+                  </span>
+                  <div style={{ height: 8, background: 'var(--bg-subtle)', borderRadius: 4, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${Math.min(100, (b.val / 36) * 100)}%`,
+                        height: '100%',
+                        background: b.color,
+                        borderRadius: 4,
+                      }}
+                    />
+                  </div>
+                  <span className="num" style={{ textAlign: 'right', color: 'var(--text-primary)' }}>
+                    {b.val}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Demographics & Society */}
         <div>
           <div className="section-title">
@@ -210,28 +317,10 @@ export default function InspectorDrawer({
             )}
             {entity.medianAge != null && (
               <div className="stat-card">
-                <div className="stat-card-label">
-                  {isZh ? '年齡中位數 / 65+' : 'Median Age / 65+'}
-                </div>
-                <div className="stat-card-val num">{entity.medianAge}</div>
+                <div className="stat-card-label">{isZh ? '年齡中位數' : 'Median Age'}</div>
+                <div className="stat-card-val num">{entity.medianAge} {isZh ? '歲' : 'yrs'}</div>
                 <div className="stat-card-meta num">
-                  65+: {entity.elderlyPct}% · &lt;15: {entity.youthPct}%
-                </div>
-              </div>
-            )}
-            {entity.degreePct != null && (
-              <div className="stat-card">
-                <div className="stat-card-label">{isZh ? '專上 / 大學學歷' : 'Degree Rate'}</div>
-                <div className="stat-card-val num">{entity.degreePct}%</div>
-                <div className="stat-card-meta num">{getRank('degreePct') || ''}</div>
-              </div>
-            )}
-            {entity.labourForcePct != null && (
-              <div className="stat-card">
-                <div className="stat-card-label">{isZh ? '勞動人口參與率' : 'Labour Force'}</div>
-                <div className="stat-card-val num">{entity.labourForcePct}%</div>
-                <div className="stat-card-meta">
-                  {isZh ? '就業活躍度' : 'Participation'}
+                  {isZh ? '大學學歷' : 'Degree'}: {entity.degreePct}%
                 </div>
               </div>
             )}
@@ -261,77 +350,28 @@ export default function InspectorDrawer({
                 HK${entity.propertyPriceSqft?.toLocaleString()}
               </div>
               <div className="stat-card-meta num">
-                {isZh ? '平均呎租' : 'Rent'}: HK${entity.medianRentSqft}/ft²
+                {isZh ? '呎租' : 'Rent'}: HK${entity.medianRentSqft} · {entity.rentalYieldPct}%
               </div>
             </div>
-            {entity.rentalYieldPct != null && (
-              <div className="stat-card">
-                <div className="stat-card-label">{isZh ? '住宅租金回報率' : 'Rental Yield'}</div>
-                <div className="stat-card-val num">{entity.rentalYieldPct}%</div>
-                <div className="stat-card-meta num">{getRank('rentalYieldPct') || ''}</div>
-              </div>
-            )}
-            {entity.priceToIncomeRatio != null && (
-              <div className="stat-card">
-                <div className="stat-card-label">{isZh ? '樓價入息比率' : 'Price-to-Income'}</div>
-                <div className="stat-card-val num">{entity.priceToIncomeRatio}x</div>
-                <div className="stat-card-meta">
-                  {isZh ? '500呎單位 ÷ 年入息' : '500ft² ÷ annual inc.'}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Urban, Transit, Education & Safety */}
-        <div>
-          <div className="section-title">
-            <span>{isZh ? '交通、商業、校網與社區配套' : 'Transit, Commercial, Schools & Safety'}</span>
-          </div>
-          <div className="stat-grid">
-            <div className="stat-card">
-              <div className="stat-card-label">{isZh ? '交通便利指數' : 'Transit Score'}</div>
-              <div className="stat-card-val num">{entity.transitScore}/100</div>
-              <div className="stat-card-meta">
-                {entity.keyMtr
-                  ? entity.keyMtr
-                  : entity.mtrStations != null
-                  ? `${entity.mtrStations} ${isZh ? '個港鐵站' : 'MTR stations'}`
-                  : ''}
-              </div>
-            </div>
-            {entity.commercialIndex != null && (
-              <div className="stat-card">
-                <div className="stat-card-label">{isZh ? '商業零售活力' : 'Commercial Index'}</div>
-                <div className="stat-card-val num">{entity.commercialIndex}/100</div>
-                <div className="stat-card-meta num">{getRank('commercialIndex') || ''}</div>
-              </div>
-            )}
             {entity.schoolNet && (
               <div className="stat-card">
-                <div className="stat-card-label">{isZh ? '小學校網 / 學校' : 'School Net / Schools'}</div>
+                <div className="stat-card-label">{isZh ? '小學校網 / 學校' : 'School Net'}</div>
                 <div className="stat-card-val num">
                   {isZh ? `${entity.schoolNet} 網` : `Net ${entity.schoolNet}`}
                 </div>
                 <div className="stat-card-meta">
-                  {entity.schoolsCount
-                    ? `${entity.schoolsCount} ${isZh ? '間中小學' : 'schools'}`
-                    : isZh
-                    ? '教育局官方校網'
-                    : 'EDB Primary Net'}
+                  {entity.schoolsCount ? `${entity.schoolsCount} ${isZh ? '間中小學' : 'schools'}` : ''}
                 </div>
               </div>
             )}
             {entity.crimeRatePer100k != null && (
               <div className="stat-card">
-                <div className="stat-card-label">{isZh ? '罪案率 (每10萬人)' : 'Crime / 100k'}</div>
+                <div className="stat-card-label">{isZh ? '罪案率 / 商業活力' : 'Crime / Commercial'}</div>
                 <div className="stat-card-val num">
                   {entity.crimeRatePer100k.toLocaleString()}
                 </div>
-                <div className="stat-card-meta">
-                  {entity.communityFacilities
-                    ? `${entity.communityFacilities} ${isZh ? '項康文設施' : 'LCSD facilities'}`
-                    : ''}
+                <div className="stat-card-meta num">
+                  {isZh ? '商業活力' : 'Comm.'}: {entity.commercialIndex}/100
                 </div>
               </div>
             )}

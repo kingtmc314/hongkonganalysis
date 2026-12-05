@@ -4,17 +4,20 @@ import ComparisonView from './components/ComparisonView';
 import HKMapCanvas from './components/HKMapCanvas';
 import InspectorDrawer from './components/InspectorDrawer';
 import LeftControlPanel from './components/LeftControlPanel';
+import MtrLiveDrawer from './components/MtrLiveDrawer';
+import SmartFinderView from './components/SmartFinderView';
 import TopBar from './components/TopBar';
 import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
+import { MTR_STATIONS } from './data/mtrData';
 import { fetchAllRealtimeData } from './services/realtimeApi';
 
 export default function App() {
   const [lang, setLang] = useState('zh');
-  const [activeView, setActiveView] = useState('map');
+  const [activeView, setActiveView] = useState('map'); // 'map' | 'compare' | 'finder' | 'analytics'
   const [geoLevel, setGeoLevel] = useState('district'); // 'region' | 'district' | 'subdistrict'
   const [regionFilter, setRegionFilter] = useState('all'); // 'all' | 'hki' | 'kln' | 'nt'
   const [activeMetric, setActiveMetric] = useState('medianIncome');
-  const [basemap, setBasemap] = useState('hk_topo'); // Default to Official HK LandsD GeoInfo Map
+  const [basemap, setBasemap] = useState('hk_topo');
   const [measureMode, setMeasureMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -31,6 +34,7 @@ export default function App() {
   const [loadingLive, setLoadingLive] = useState(true);
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
+  const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
   const [flyTarget, setFlyTarget] = useState(null);
   const [compareIds, setCompareIds] = useState([
     'region:hki',
@@ -56,7 +60,6 @@ export default function App() {
     return () => clearInterval(timer);
   }, [loadLive]);
 
-  // Enrich 18 Districts with live metrics (HKO, EPD, HA, TD)
   const enrichedDistricts = useMemo(() => {
     const liveMap = liveData?.districtLiveMap || {};
     return DISTRICTS.map((d) => ({
@@ -65,13 +68,11 @@ export default function App() {
     }));
   }, [liveData]);
 
-  // Compute 3 Regional aggregates with live metrics
   const enrichedRegions = useMemo(
     () => computeRegionStats(enrichedDistricts),
     [enrichedDistricts]
   );
 
-  // Enrich 54 Sub-Districts (分區) with parent district live metrics
   const enrichedSubdistricts = useMemo(() => {
     const dMap = Object.fromEntries(enrichedDistricts.map((d) => [d.id, d]));
     return SUBDISTRICTS.map((s) => {
@@ -105,7 +106,6 @@ export default function App() {
     return enrichedDistricts.find((d) => d.id === selectedKey.id) || null;
   }, [selectedKey, enrichedRegions, enrichedDistricts, enrichedSubdistricts]);
 
-  // Territory-wide summary for KPI ribbon
   const territorySummary = useMemo(() => {
     const totalPop = enrichedDistricts.reduce((s, d) => s + d.population, 0);
     const weighted = (k) =>
@@ -120,6 +120,8 @@ export default function App() {
 
     return {
       totalPop,
+      malePct: Number(weighted('malePct').toFixed(1)),
+      femalePct: Number(weighted('femalePct').toFixed(1)),
       medianIncome: Math.round(weighted('medianIncome')),
       avgPriceSqft: Math.round(weighted('propertyPriceSqft')),
       avgYield: Number(weighted('rentalYieldPct').toFixed(2)),
@@ -132,6 +134,7 @@ export default function App() {
 
   const handleSelectEntity = useCallback((entity) => {
     if (!entity) return;
+    setSelectedMtrStation(null);
     setSelectedKey({ level: entity.level, id: entity.id });
     if (entity.level === 'subdistrict') {
       setGeoLevel('subdistrict');
@@ -140,6 +143,17 @@ export default function App() {
       setFlyTarget({ center: entity.center, zoom: entity.zoom || 12, ts: Date.now() });
     } else if (entity.center) {
       setFlyTarget({ center: entity.center, zoom: 13, ts: Date.now() });
+    }
+  }, []);
+
+  const handleSelectMtrStation = useCallback((code) => {
+    if (!code) return;
+    setSelectedKey(null);
+    setSelectedMtrStation(code);
+    setActiveView('map');
+    const st = MTR_STATIONS[code];
+    if (st) {
+      setFlyTarget({ center: [st.lat, st.lng], zoom: 14, ts: Date.now() });
     }
   }, []);
 
@@ -196,6 +210,7 @@ export default function App() {
             setMeasureMode={setMeasureMode}
             allSearchableItems={allSearchableItems}
             onSelectEntity={handleSelectEntity}
+            onSelectMtrStation={handleSelectMtrStation}
             sidebarOpen={sidebarOpen}
             onCloseSidebar={() => setSidebarOpen(false)}
             carparkCount={liveData?.carparks?.length || 0}
@@ -207,6 +222,7 @@ export default function App() {
             regionFilter={regionFilter}
             activeMetric={activeMetric}
             overlays={overlays}
+            setOverlays={setOverlays}
             basemap={basemap}
             measureMode={measureMode}
             districts={enrichedDistricts}
@@ -214,11 +230,22 @@ export default function App() {
             subdistricts={enrichedSubdistricts}
             liveData={liveData}
             selectedEntity={selectedEntity}
+            selectedMtrStation={selectedMtrStation}
             onSelectEntity={handleSelectEntity}
+            onSelectMtrStation={handleSelectMtrStation}
             flyTarget={flyTarget}
           />
 
-          {selectedEntity && (
+          {selectedMtrStation && (
+            <MtrLiveDrawer
+              lang={lang}
+              stationCode={selectedMtrStation}
+              onSelectStation={handleSelectMtrStation}
+              onClose={() => setSelectedMtrStation(null)}
+            />
+          )}
+
+          {!selectedMtrStation && selectedEntity && (
             <InspectorDrawer
               lang={lang}
               entity={selectedEntity}
@@ -227,6 +254,7 @@ export default function App() {
               compareIds={compareIds}
               onToggleCompare={handleToggleCompare}
               onSelectEntity={handleSelectEntity}
+              onSelectMtrStation={handleSelectMtrStation}
               onClose={() => setSelectedKey(null)}
               onOpenCompareView={() => setActiveView('compare')}
             />
@@ -243,6 +271,18 @@ export default function App() {
           compareIds={compareIds}
           setCompareIds={setCompareIds}
           onInspectOnMap={handleInspectOnMap}
+        />
+      )}
+
+      {activeView === 'finder' && (
+        <SmartFinderView
+          lang={lang}
+          districts={enrichedDistricts}
+          onInspectOnMap={handleInspectOnMap}
+          onCompareTop={(keys) => {
+            setCompareIds(keys);
+            setActiveView('compare');
+          }}
         />
       )}
 

@@ -6,6 +6,7 @@ import {
   Map as MapIcon,
   Menu,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { getAqhiBadgeStyle } from '../utils/metrics';
 
@@ -25,6 +26,7 @@ export default function TopBar({
   const aqhiStyle = getAqhiBadgeStyle(territorySummary.avgAqhi);
 
   const liveCount =
+    1 + // MTR live on-demand API
     (liveData?.status?.hko ? 1 : 0) +
     (liveData?.status?.epd ? 1 : 0) +
     (liveData?.status?.ha ? 1 : 0) +
@@ -49,8 +51,8 @@ export default function TopBar({
             </h1>
             <div className="brand-subtitle">
               {isZh
-                ? '地政總署地圖 · 區域 · 18區 · 54分區 實時數據平台'
-                : 'HK LandsD Map · Regional · 18 Districts · 54 Sub-Districts'}
+                ? '地政地圖 · 全10線實時港鐵 · 區域/18區/54分區'
+                : 'HK LandsD Map · Live 10-Line MTR · Regional/18D/54Sub'}
             </div>
           </div>
         </div>
@@ -62,7 +64,7 @@ export default function TopBar({
             onClick={() => setActiveView('map')}
           >
             <MapIcon size={15} />
-            <span>{isZh ? '互動地圖' : 'Map Explorer'}</span>
+            <span>{isZh ? '互動地圖' : 'Map'}</span>
           </button>
           <button
             id="tab-compare"
@@ -74,12 +76,20 @@ export default function TopBar({
             {compareCount > 0 && <span className="tab-badge">{compareCount}</span>}
           </button>
           <button
+            id="tab-finder"
+            className={`nav-tab ${activeView === 'finder' ? 'active' : ''}`}
+            onClick={() => setActiveView('finder')}
+          >
+            <Sparkles size={15} />
+            <span>{isZh ? '智能選區' : 'Smart Finder'}</span>
+          </button>
+          <button
             id="tab-analytics"
             className={`nav-tab ${activeView === 'analytics' ? 'active' : ''}`}
             onClick={() => setActiveView('analytics')}
           >
             <BarChart3 size={15} />
-            <span>{isZh ? '數據排名與實時' : 'Analytics & Live'}</span>
+            <span>{isZh ? '排名與實時' : 'Analytics'}</span>
           </button>
         </nav>
 
@@ -88,7 +98,7 @@ export default function TopBar({
             className="live-indicator"
             title={
               liveData?.status?.fetchedAt
-                ? `Updated: ${new Date(liveData.status.fetchedAt).toLocaleTimeString()} (HKO / EPD / HA / TD)`
+                ? `Updated: ${new Date(liveData.status.fetchedAt).toLocaleTimeString()} (HKO / EPD / HA / TD / MTR)`
                 : 'Connecting...'
             }
           >
@@ -99,8 +109,8 @@ export default function TopBar({
                   ? '同步中…'
                   : 'Syncing…'
                 : isZh
-                ? `實時 ${liveCount}/4 源`
-                : `Live ${liveCount}/4 APIs`}
+                ? `實時 ${liveCount}/5 源`
+                : `Live ${liveCount}/5 APIs`}
             </span>
           </div>
 
@@ -109,7 +119,7 @@ export default function TopBar({
             className="btn btn-sm"
             onClick={onRefreshLive}
             disabled={loadingLive}
-            title={isZh ? '重新載入4大政府實時數據' : 'Refresh HK Gov Live Data'}
+            title={isZh ? '重新載入官方實時數據' : 'Refresh HK Gov Live Data'}
           >
             <RefreshCw size={14} className={loadingLive ? 'spin' : ''} />
             <span>{isZh ? '更新' : 'Refresh'}</span>
@@ -131,6 +141,9 @@ export default function TopBar({
           <span className="kpi-label">{isZh ? '全港人口' : 'HK Pop.'}</span>
           <span className="kpi-value num">
             {(territorySummary.totalPop / 1_000_000).toFixed(2)}M
+          </span>
+          <span className="kpi-label num">
+            ({isZh ? '男' : 'M'}{territorySummary.malePct}% / {isZh ? '女' : 'F'}{territorySummary.femalePct}%)
           </span>
         </div>
         <div className="kpi-divider" />
@@ -163,7 +176,7 @@ export default function TopBar({
         </div>
         <div className="kpi-divider" />
         <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '急症平均輪候' : 'Avg A&E'}</span>
+          <span className="kpi-label">{isZh ? '急症輪候' : 'Avg A&E'}</span>
           <span className="kpi-value num">
             {territorySummary.avgAedWaitHrs != null
               ? `${territorySummary.avgAedWaitHrs}h`
@@ -172,7 +185,7 @@ export default function TopBar({
         </div>
         <div className="kpi-divider" />
         <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '全港實時空置車位' : 'Live Vacant Park'}</span>
+          <span className="kpi-label">{isZh ? '實時空置車位' : 'Live Park'}</span>
           <span className="kpi-value num">
             {territorySummary.totalParking != null
               ? territorySummary.totalParking.toLocaleString()
