@@ -270,7 +270,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if (overlays.trunk_routes && !trunkRoutes) {
-      fetch('./data/hk-trunk-routes.json?v=1')
+      fetch('./data/hk-trunk-routes.json?v=2')
         .then((r) => r.json())
         .then((d) => setTrunkRoutes(d))
         .catch(() => {});
