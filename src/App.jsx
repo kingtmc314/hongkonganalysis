@@ -103,6 +103,7 @@ export default function App() {
   useEffect(() => {
     const needsSupport =
       showRunningDrawer ||
+      showNearbyDrawer ||
       overlays.toilets ||
       overlays.supply_stations ||
       overlays.clinics;
@@ -112,7 +113,7 @@ export default function App() {
         .then((data) => setSupportData(data))
         .catch((err) => console.error('Failed to load runner support dataset:', err));
     }
-  }, [showRunningDrawer, overlays.toilets, overlays.supply_stations, overlays.clinics, supportData]);
+  }, [showRunningDrawer, showNearbyDrawer, overlays.toilets, overlays.supply_stations, overlays.clinics, supportData]);
 
   const enrichedDistricts = useMemo(() => {
     const liveMap = liveData?.districtLiveMap || {};
@@ -332,6 +333,13 @@ export default function App() {
     setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
   }, []);
 
+  const handleFocusPoi = useCallback((lat, lng, overlayKey) => {
+    if (overlayKey) {
+      setOverlays((prev) => (prev[overlayKey] ? prev : { ...prev, [overlayKey]: true }));
+    }
+    setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
+  }, []);
+
   const handleInspectOnMap = useCallback(
     (entity) => {
       setActiveView('map');
@@ -454,8 +462,12 @@ export default function App() {
               districts={enrichedDistricts}
               subdistricts={enrichedSubdistricts}
               liveData={liveData}
+              fitnessData={fitnessData}
+              supportData={supportData}
               onSelectEntity={handleSelectEntity}
               onSelectMtrStation={handleSelectMtrStation}
+              onSelectRunRoute={handleSelectRunRoute}
+              onFocusPoi={handleFocusPoi}
               onClose={() => setShowNearbyDrawer(false)}
             />
           )}
