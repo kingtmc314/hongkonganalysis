@@ -188,7 +188,7 @@ export default function HKMapCanvas({
       .then((data) => setGeoJson(data))
       .catch((err) => console.error('Failed to load HK GeoJSON:', err));
 
-    fetch('./data/hk-mtr-routes.geojson?v=5')
+    fetch('./data/hk-mtr-routes.geojson?v=6')
       .then((r) => r.json())
       .then((data) => setMtrGeoJson(data))
       .catch((err) => console.error('Failed to load MTR GeoJSON:', err));
@@ -242,7 +242,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if (overlays.bus_stops && !busStops) {
-      fetch('./data/hk-bus-stops.json?v=2')
+      fetch('./data/hk-bus-stops.json?v=3')
         .then((r) => r.json())
         .then((d) => setBusStops(d))
         .catch(() => {});
@@ -1638,7 +1638,7 @@ export default function HKMapCanvas({
     };
   }, [selectedHikeId, selectedHikeObj, hikingData, isZh]);
 
-  // Render 3,085 Official Bus Stops (KMB + Citybus + NLB) with 1-Click Multi-Operator Live ETA
+  // Render Unified Bus Stops (2,836 stops incl. 144 Merged Shared KMB+CTB+NLB Stops) with Detailed Live ETA Cards
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -1651,89 +1651,181 @@ export default function HKMapCanvas({
     const group = L.layerGroup();
     const renderer = canvasRendererRef.current;
 
+    const fmtClock = (iso) => {
+      try {
+        const d = new Date(iso);
+        const hkt = new Date(d.getTime() + (d.getTimezoneOffset() + 480) * 60000);
+        return `${String(hkt.getHours()).padStart(2, '0')}:${String(hkt.getMinutes()).padStart(2, '0')}`;
+      } catch {
+        return '';
+      }
+    };
+
+    const opNameOf = (o) =>
+      o === 'ctb' ? (isZh ? '城巴' : 'CTB') : o === 'nlb' ? (isZh ? '嶼巴' : 'NLB') : (isZh ? '九巴' : 'KMB');
+    const opBadgeBg = (o) => (o === 'ctb' ? '#d97706' : o === 'nlb' ? '#0284c7' : '#dc2626');
+
     busStops.forEach((st) => {
       const op = st.op || 'kmb';
-      const fillColor = op === 'ctb' ? '#eab308' : op === 'nlb' ? '#0284c7' : '#dc2626';
-      const opLabel = op === 'ctb' ? (isZh ? '城巴' : 'Citybus') : op === 'nlb' ? (isZh ? '嶼巴' : 'NLB') : (isZh ? '九巴' : 'KMB');
+      const ops = st.ops?.length ? st.ops : [op];
+      const isShared = op === 'shared' || ops.length > 1;
+      const bayCount = st.subStops?.length || 1;
+      const fillColor = isShared ? '#7c3aed' : op === 'ctb' ? '#eab308' : op === 'nlb' ? '#0284c7' : '#dc2626';
+      const opLabel = isShared
+        ? `${ops.map(opNameOf).join('+')} ${isZh ? '共用站' : 'Shared'}`
+        : opNameOf(op);
+
       const m = L.circleMarker([st.lat, st.lng], {
         renderer,
         pane: 'poiPane',
-        radius: 4.5,
+        radius: isShared ? 6 : bayCount > 1 ? 5.2 : 4.5,
         fillColor,
-        color: op === 'ctb' ? '#1e293b' : '#ffffff',
-        weight: 1.3,
-        fillOpacity: 0.92,
+        color: isShared ? '#fef08a' : op === 'ctb' ? '#1e293b' : '#ffffff',
+        weight: isShared ? 2 : 1.3,
+        fillOpacity: 0.94,
       });
 
       m.bindPopup(
-        `<strong>🚌 [${opLabel}] ${isZh ? st.zh : st.en}</strong><br/>` +
-          `<span style="color:#64748b;font-size:11.5px">${isZh ? `載入${opLabel}實時到站中…` : `Loading live ${opLabel} ETA…`}</span>`
+        `<div style="min-width:255px">` +
+          `<div style="font-weight:800;font-size:13px;color:#0f172a">🚌 ${isZh ? st.zh : st.en}</div>` +
+          `<div style="font-size:10.5px;color:#64748b;margin-top:2px">${opLabel}${bayCount > 1 ? ` · ${bayCount} ${isZh ? '個合併月台' : 'merged bays'}` : ''}</div>` +
+          `<div style="margin-top:6px;color:#0284c7;font-size:11.5px;font-weight:600">🔄 ${isZh ? '正在同步所有路線實時到站…' : 'Loading live arrivals…'}</div>` +
+        `</div>`,
+        { maxWidth: 330 }
       );
 
       m.on('click', async () => {
         try {
           const now = Date.now();
-          const rows = [];
+          const targets = st.subStops?.length
+            ? st.subStops
+            : [{ op, id: st.id, routes: st.routes, rid: st.rid, rno: st.rno }];
 
-          if (op === 'kmb') {
-            const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${st.id}`);
-            const data = await res.json();
-            const seen = new Set();
-            (data.data || []).forEach((e) => {
-              if (!e.eta || e.eta_seq > 2) return;
-              const key = `${e.route}-${e.dir}-${e.eta_seq}`;
-              if (seen.has(key)) return;
-              seen.add(key);
-              const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
-              if (mins > 90) return;
-              rows.push({ route: e.route, dest: isZh ? e.dest_tc : e.dest_en, mins });
-            });
-          } else if (op === 'ctb' && st.routes?.length) {
-            const results = await Promise.allSettled(
-              st.routes.slice(0, 5).map((rt) =>
-                fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${st.id}/${rt}`).then((r) => r.json())
-              )
-            );
-            results.forEach((r) => {
-              if (r.status !== 'fulfilled') return;
-              (r.value?.data || []).forEach((e) => {
-                if (!e.eta || e.eta_seq > 2) return;
-                const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
-                if (mins > 90) return;
-                rows.push({ route: e.route, dest: isZh ? e.dest_tc : e.dest_en, mins });
+          const fetches = [];
+          targets.forEach((sub) => {
+            if (sub.op === 'kmb') {
+              fetches.push(
+                fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${sub.id}`)
+                  .then((r) => r.json())
+                  .then((d) => ({ op: 'kmb', rows: d?.data || [] }))
+              );
+            } else if (sub.op === 'ctb' && sub.routes?.length) {
+              sub.routes.slice(0, 8).forEach((rt) => {
+                fetches.push(
+                  fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${sub.id}/${rt}`)
+                    .then((r) => r.json())
+                    .then((d) => ({ op: 'ctb', rows: d?.data || [] }))
+                );
               });
-            });
-          } else if (op === 'nlb' && st.rid) {
-            const res = await fetch(
-              `https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${st.rid}&stopId=${st.id}&language=${isZh ? 'zh' : 'en'}`
-            );
-            const data = await res.json();
-            (data.estimatedArrivals || []).forEach((e) => {
-              if (!e.estimatedArrivalTime) return;
-              const mins = Math.max(0, Math.round((new Date(e.estimatedArrivalTime.replace(' ', 'T') + '+08:00').getTime() - now) / 60000));
-              if (mins > 120) return;
-              rows.push({ route: st.rno || 'NLB', dest: e.routeVariantName || (isZh ? '嶼巴班次' : 'NLB'), mins });
-            });
-          }
+            } else if (sub.op === 'nlb' && sub.rid) {
+              fetches.push(
+                fetch(
+                  `https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${sub.rid}&stopId=${sub.id}&language=${isZh ? 'zh' : 'en'}`
+                )
+                  .then((r) => r.json())
+                  .then((d) => ({ op: 'nlb', rno: sub.rno || 'NLB', rows: d?.estimatedArrivals || [] }))
+              );
+            }
+          });
 
-          rows.sort((a, b) => a.mins - b.mins);
-          const html = rows.length
-            ? rows
-                .slice(0, 8)
-                .map((r) => {
-                  const fare = getBusRouteFare(r.route, op.toUpperCase(), isZh ? 'zh' : 'en');
-                  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 0;border-bottom:1px dashed #e2e8f0"><span><strong style="color:${fillColor === '#eab308' ? '#b45309' : fillColor}">${r.route}</strong> → ${r.dest}</span><span style="white-space:nowrap"><span style="font-size:10px;color:#0f766e;background:#f0fdfa;padding:1px 4px;border-radius:4px;margin-right:4px">${fare}</span><strong style="color:#0d9468">${
-                    r.mins === 0 ? (isZh ? '即將到站' : 'Arriving') : `${r.mins}${isZh ? '分鐘' : 'm'}`
-                  }</strong></span></div>`;
+          const settled = await Promise.allSettled(fetches);
+          // Group arrivals by (op + route + dest) with up to 3 next buses each!
+          const grouped = new Map();
+
+          const pushArrival = (opCode, route, dest, mins, clockStr, rmk) => {
+            if (mins < -1 || mins > 100) return;
+            const cleanMins = Math.max(0, mins);
+            const gKey = `${opCode}|${route}|${dest}`;
+            if (!grouped.has(gKey)) {
+              grouped.set(gKey, { op: opCode, route, dest, arrivals: [] });
+            }
+            const bucket = grouped.get(gKey);
+            if (!bucket.arrivals.some((a) => a.mins === cleanMins)) {
+              bucket.arrivals.push({ mins: cleanMins, clock: clockStr, rmk: rmk || '' });
+            }
+          };
+
+          settled.forEach((res) => {
+            if (res.status !== 'fulfilled') return;
+            const { op: opCode, rows, rno } = res.value;
+            if (opCode === 'kmb' || opCode === 'ctb') {
+              rows.forEach((e) => {
+                if (!e.eta || e.eta_seq > 3) return;
+                const mins = Math.round((new Date(e.eta).getTime() - now) / 60000);
+                const dest = isZh ? (e.dest_tc || e.dest_en) : (e.dest_en || e.dest_tc);
+                const rmk = isZh ? (e.rmk_tc || '') : (e.rmk_en || '');
+                pushArrival(opCode, e.route, dest, mins, fmtClock(e.eta), rmk);
+              });
+            } else if (opCode === 'nlb') {
+              rows.forEach((e) => {
+                if (!e.estimatedArrivalTime) return;
+                const iso = e.estimatedArrivalTime.replace(' ', 'T') + '+08:00';
+                const mins = Math.round((new Date(iso).getTime() - now) / 60000);
+                pushArrival('nlb', rno, e.routeVariantName || (isZh ? '嶼巴班次' : 'NLB'), mins, fmtClock(iso), e.departed === '1' ? (isZh ? '已開出' : 'Departed') : '');
+              });
+            }
+          });
+
+          const cards = Array.from(grouped.values()).map((g) => {
+            g.arrivals.sort((a, b) => a.mins - b.mins);
+            g.arrivals = g.arrivals.slice(0, 3);
+            return g;
+          });
+          cards.sort((a, b) => (a.arrivals[0]?.mins ?? 999) - (b.arrivals[0]?.mins ?? 999));
+
+          const opPillsHtml = ops
+            .map(
+              (o) =>
+                `<span style="display:inline-block;background:${opBadgeBg(o)};color:#fff;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;margin-right:4px">${opNameOf(o)}</span>`
+            )
+            .join('');
+
+          const cardsHtml = cards.length
+            ? cards
+                .slice(0, 14)
+                .map((c) => {
+                  const fare = getBusRouteFare(c.route, c.op.toUpperCase(), isZh ? 'zh' : 'en');
+                  const timesHtml = c.arrivals
+                    .map((a, idx) => {
+                      const label = a.mins === 0 ? (isZh ? '即將到站' : 'Now') : `${a.mins}${isZh ? '分' : 'm'}`;
+                      const clockPart = a.clock ? ` <span style="opacity:0.75;font-weight:500">(${a.clock})</span>` : '';
+                      const bg = idx === 0 ? '#dcfce7' : '#f1f5f9';
+                      const col = idx === 0 ? '#15803d' : '#334155';
+                      return `<span style="display:inline-block;padding:1px 6px;border-radius:6px;background:${bg};color:${col};font-weight:700;font-size:10.5px;margin-right:4px;margin-top:2px">${label}${clockPart}</span>`;
+                    })
+                    .join('');
+                  const rmkText = c.arrivals[0]?.rmk;
+                  const rmkHtml = rmkText
+                    ? `<span style="font-size:9.5px;color:#b45309;background:#fef3c7;padding:0 5px;border-radius:4px;margin-left:4px">${rmkText}</span>`
+                    : '';
+
+                  return (
+                    `<div style="padding:6px 7px;margin-bottom:5px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0">` +
+                      `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">` +
+                        `<div style="display:flex;align-items:center;gap:5px;min-width:0">` +
+                          `<span style="background:${opBadgeBg(c.op)};color:#fff;padding:1px 6px;border-radius:5px;font-weight:800;font-size:11.5px;flex-shrink:0">${c.route}</span>` +
+                          `<span style="font-weight:700;font-size:11.5px;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">→ ${c.dest}</span>` +
+                        `</div>` +
+                        `<span style="font-size:10px;font-weight:700;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;padding:1px 5px;border-radius:999px;flex-shrink:0">${fare}</span>` +
+                      `</div>` +
+                      `<div style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center">${timesHtml}${rmkHtml}</div>` +
+                    `</div>`
+                  );
                 })
                 .join('')
-            : isZh
-            ? `暫無${opLabel}實時巴士班次`
-            : `No live ${opLabel} arrivals`;
+            : `<div style="padding:8px;color:#64748b;font-size:11.5px;text-align:center">${isZh ? '暫無實時巴士班次（或非服務時段）' : 'No live arrivals right now'}</div>`;
+
           m.setPopupContent(
-            `<strong>🚌 [${opLabel}] ${isZh ? st.zh : st.en}</strong>` +
-              `<div style="margin-top:5px;font-size:12px;line-height:1.55">${html}</div>` +
-              `<div style="color:#94a3b8;font-size:10px;margin-top:4px">${opLabel} Official Real-Time ETA API</div>`
+            `<div style="min-width:265px;max-width:320px">` +
+              `<div style="font-weight:800;font-size:13px;color:#0f172a">🚌 ${isZh ? st.zh : st.en}</div>` +
+              `<div style="margin:3px 0 6px;display:flex;align-items:center;flex-wrap:wrap;gap:3px">${opPillsHtml}${
+                isShared
+                  ? `<span style="font-size:10px;font-weight:700;color:#6d28d9;background:#f3e8ff;padding:1px 6px;border-radius:999px">${isZh ? '共用車站已合併' : 'Merged Shared Stop'}</span>`
+                  : ''
+              }${bayCount > 1 ? `<span style="font-size:10px;color:#64748b">(${bayCount}${isZh ? '月台' : ' bays'})</span>` : ''}</div>` +
+              `<div style="max-height:270px;overflow-y:auto;padding-right:2px">${cardsHtml}</div>` +
+              `<div style="color:#94a3b8;font-size:9.5px;margin-top:4px;display:flex;justify-content:space-between"><span>${isZh ? `共 ${cards.length} 條實時路線 · 顯示最近 3 班` : `${cards.length} live routes · Next 3 buses`}</span><span>Official ETA API</span></div>` +
+            `</div>`
           );
         } catch {
           m.setPopupContent(`<strong>🚌 [${opLabel}] ${isZh ? st.zh : st.en}</strong><br/>${isZh ? '未能載入實時班次' : 'Failed to load ETA'}`);
@@ -1917,8 +2009,23 @@ export default function HKMapCanvas({
       });
 
       const m = L.marker([cp.lat, cp.lng], { icon, pane: 'mtrStationPane' });
+      const transportsHtml = cp.transports?.length
+        ? `<div style="margin-top:6px;padding:5px 7px;border-radius:7px;background:#f8fafc;border:1px solid #e2e8f0;max-height:175px;overflow-y:auto">` +
+            `<div style="font-size:10px;font-weight:800;color:#0f172a;margin-bottom:3px">🚌 ${isZh ? '口岸全部接駁交通' : 'All Connecting Transport'}</div>` +
+            cp.transports
+              .map(
+                (tr, idx) =>
+                  `<div style="font-size:10px;line-height:1.38;padding-top:${idx > 0 ? 3 : 0}px;margin-top:${idx > 0 ? 3 : 0}px;border-top:${idx > 0 ? '1px dashed #e2e8f0' : 'none'}">` +
+                    `<div style="display:flex;justify-content:space-between;gap:4px"><strong style="color:#0369a1">${tr.mode} ${tr.route}</strong>${tr.fare && tr.fare !== '—' ? `<span style="color:#0f766e;font-weight:700">${tr.fare}</span>` : ''}</div>` +
+                    `<div style="color:#475569">${isZh ? tr.detailZh : tr.detailEn}</div>` +
+                  `</div>`
+              )
+              .join('') +
+          `</div>`
+        : `<div style="font-size:10.5px;color:#0369a1;margin-top:5px;font-weight:600">🚌 ${isZh ? cp.transportZh : cp.transportEn}</div>`;
+
       m.bindPopup(
-        `<div style="min-width:220px">` +
+        `<div style="min-width:255px;max-width:315px">` +
           `<div style="font-weight:800;font-size:13px;color:#0f172a">🛂 ${isZh ? cp.zh : cp.en}</div>` +
           `<div style="font-size:10.5px;color:#64748b;margin-top:1px">🕒 ${isZh ? cp.hoursZh : cp.hoursEn}</div>` +
           `<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px">` +
@@ -1931,8 +2038,9 @@ export default function HKMapCanvas({
                 `<div style="font-size:10px;color:#64748b">${isZh ? '統計日期' : 'Date'}: ${borderData.paxDate || '—'}</div>` +
               `</div>`
             : '') +
-          `<div style="font-size:10.5px;color:#0369a1;margin-top:5px;font-weight:600">🚌 ${isZh ? cp.transportZh : cp.transportEn}</div>` +
-        `</div>`
+          transportsHtml +
+        `</div>`,
+        { maxWidth: 330 }
       );
       m.addTo(group);
     });

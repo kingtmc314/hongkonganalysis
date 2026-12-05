@@ -267,9 +267,54 @@ export default function BorderDrawer({
                   </div>
                 )}
 
-                <div style={{ fontSize: 10.5, color: '#0369a1', marginTop: 5, fontWeight: 600 }}>
-                  🚌 {isZh ? cp.transportZh : cp.transportEn}
-                </div>
+                {/* Complete Multi-Modal Connecting Transport Directory */}
+                {cp.transports?.length > 0 ? (
+                  <div
+                    style={{
+                      marginTop: 7,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
+                    }}
+                  >
+                    <div style={{ fontSize: 10.5, fontWeight: 800, color: '#0f172a' }}>
+                      🚌 {isZh ? `口岸全部接駁交通 (${cp.transports.length}類)` : `All Connecting Transport (${cp.transports.length})`}
+                    </div>
+                    {cp.transports.map((tr, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          paddingTop: i > 0 ? 4 : 0,
+                          borderTop: i > 0 ? '1px dashed #e2e8f0' : 'none',
+                          fontSize: 10.5,
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontWeight: 700, color: '#0369a1' }}>
+                            {tr.mode} · {tr.route}
+                          </span>
+                          {tr.fare && tr.fare !== '—' && (
+                            <span className="fare-pill num" style={{ fontSize: 9.5, padding: '1px 6px' }}>
+                              {tr.fare}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ color: '#475569', marginTop: 1 }}>
+                          {isZh ? tr.detailZh : tr.detailEn}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 10.5, color: '#0369a1', marginTop: 5, fontWeight: 600 }}>
+                    🚌 {isZh ? cp.transportZh : cp.transportEn}
+                  </div>
+                )}
 
                 {/* Cross-Module Transit Action Buttons */}
                 {!isClosed && (
