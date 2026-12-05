@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Car, Compass, Cross, TrainFront, Trash2, Wind } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
-import { ALL_MTR_LINES, MTR_STATIONS, MTR_STATION_LIST } from '../data/mtrData';
+import { MTR_STATION_LIST } from '../data/mtrData';
 import {
   METRIC_BY_KEY,
   getAqhiBadgeStyle,
@@ -98,6 +98,7 @@ export default function HKMapCanvas({
   const measureLayerRef = useRef(null);
 
   const [geoJson, setGeoJson] = useState(null);
+  const [mtrGeoJson, setMtrGeoJson] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [measurePts, setMeasurePts] = useState([]);
   const [tileFallbackActive, setTileFallbackActive] = useState(false);
@@ -132,6 +133,11 @@ export default function HKMapCanvas({
       .then((r) => r.json())
       .then((data) => setGeoJson(data))
       .catch((err) => console.error('Failed to load HK GeoJSON:', err));
+
+    fetch('./data/hk-mtr-routes.geojson')
+      .then((r) => r.json())
+      .then((data) => setMtrGeoJson(data))
+      .catch((err) => console.error('Failed to load MTR GeoJSON:', err));
   }, []);
 
   useEffect(() => {
@@ -439,7 +445,7 @@ export default function HKMapCanvas({
     onSelectEntity,
   ]);
 
-  // ALL 10 MTR Lines + 96 Clickable Stations (Live Next Train API on Click!)
+  // ALL 10 MTR Lines (Exact Survey-Grade Curved Tracks) + 96 Clickable Live-ETA Stations
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -451,35 +457,38 @@ export default function HKMapCanvas({
 
     const group = L.layerGroup();
 
-    ALL_MTR_LINES.forEach((line) => {
-      const mainCoords = line.stations
-        .map((c) => MTR_STATIONS[c])
-        .filter(Boolean)
-        .map((s) => [s.lat, s.lng]);
-      const poly = L.polyline(mainCoords, {
-        color: line.color,
-        weight: 3.4,
-        opacity: 0.9,
-      });
-      poly.bindTooltip(isZh ? line.name_zh : line.name_en, { sticky: true });
-      poly.addTo(group);
+    if (mtrGeoJson) {
+      // Crisp white halo casing so colored tracks sit cleanly over LandsD basemap
+      L.geoJSON(mtrGeoJson, {
+        style: () => ({
+          color: '#ffffff',
+          weight: 5.5,
+          opacity: 0.78,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }),
+        interactive: false,
+      }).addTo(group);
 
-      (line.branches || []).forEach((br) => {
-        const brCoords = br
-          .map((c) => MTR_STATIONS[c])
-          .filter(Boolean)
-          .map((s) => [s.lat, s.lng]);
-        L.polyline(brCoords, {
-          color: line.color,
-          weight: 3.4,
-          opacity: 0.9,
-        })
-          .bindTooltip(isZh ? line.name_zh : line.name_en, { sticky: true })
-          .addTo(group);
-      });
-    });
+      // Exact curved official MTR tracks
+      L.geoJSON(mtrGeoJson, {
+        style: (feature) => ({
+          color: feature.properties.color || '#0f172a',
+          weight: 3.3,
+          opacity: 0.94,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }),
+        onEachFeature: (feature, layer) => {
+          layer.bindTooltip(
+            isZh ? feature.properties.name_zh : feature.properties.name_en,
+            { sticky: true }
+          );
+        },
+      }).addTo(group);
+    }
 
-    // Clickable MTR stations (96 stations)
+    // Clickable MTR stations (96 stations aligned to exact tracks)
     MTR_STATION_LIST.forEach((st) => {
       const isSelected = selectedMtrStation === st.code;
       const primaryColor = st.lines[0]?.color || '#0f172a';
@@ -510,7 +519,7 @@ export default function HKMapCanvas({
 
     group.addTo(map);
     mtrLayerRef.current = group;
-  }, [overlays.mtr, selectedMtrStation, isZh, measureMode, onSelectMtrStation]);
+  }, [overlays.mtr, mtrGeoJson, selectedMtrStation, isZh, measureMode, onSelectMtrStation]);
 
   // Live HKO Weather Stations Overlay
   useEffect(() => {
