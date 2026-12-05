@@ -1799,12 +1799,42 @@ export default function HKMapCanvas({
                 pushArrival('nlb', rno, e.routeVariantName || (isZh ? '嶼巴班次' : 'NLB'), mins, fmtClock(iso), e.departed === '1' ? (isZh ? '已開出' : 'Departed') : '');
               });
             } else if (opCode === 'mtrb' && mtrData?.busStop?.length) {
+              const MTR_BUS_DESTS = {
+                '506': { U: ['兆麟', 'Siu Lun'], D: ['屯門碼頭', 'Tuen Mun Ferry Pier'] },
+                K12: { U: ['八號花園', 'Eightland Garden'], D: ['大埔墟站', 'Tai Po Market Stn'] },
+                K14: { U: ['大埔墟站', 'Tai Po Market Stn'] },
+                K17: { U: ['富善', 'Fu Shin'], D: ['大埔墟站', 'Tai Po Market Stn'] },
+                K18: { U: ['大埔墟站', 'Tai Po Market Stn'] },
+                K51: { U: ['大欖', 'Tai Lam'], D: ['富泰', 'Fu Tai'] },
+                K51A: { U: ['掃管笏村', 'So Kwun Wat'], D: ['富泰', 'Fu Tai'] },
+                K52: { U: ['龍鼓灘', 'Lung Kwu Tan'], D: ['悅湖山莊', 'Yuet Wu Villa'] },
+                K52A: { U: ['曾咀', 'Tsang Tsui'], D: ['屯門站', 'Tuen Mun Stn'] },
+                K52P: { U: ['屯門站', 'Tuen Mun Stn'] },
+                K53: { U: ['屯門站 (循環線)', 'Tuen Mun Stn (Circular)'] },
+                K53S: { U: ['屯門站', 'Tuen Mun Stn'] },
+                K54: { U: ['和田邨 (循環線)', 'Wo Tin Estate (Circular)'] },
+                K54A: { U: ['兆康站 (北)', 'Siu Hong Stn (N)'], D: ['和田邨', 'Wo Tin Estate'] },
+                K58: { U: ['管翠路', 'Kwun Chui Rd'], D: ['富泰', 'Fu Tai'] },
+                K65: { U: ['流浮山', 'Lau Fau Shan'], D: ['元朗站', 'Yuen Long Stn'] },
+                K65A: { U: ['流浮山', 'Lau Fau Shan'], D: ['天水圍站', 'Tin Shui Wai Stn'] },
+                K66: { U: ['大棠黃泥墩村', 'Tai Tong'], D: ['朗屏', 'Long Ping'] },
+                K68: { U: ['元朗工業邨 (循環線)', 'Yuen Long Ind. Est.'] },
+                K73: { U: ['元朗西', 'Yuen Long West'], D: ['天恆', 'Tin Heng'] },
+                K74: { U: ['天水圍市中心 (循環線)', 'TSW Town Centre'] },
+                K75A: { U: ['天水圍站 (循環線)', 'Tin Shui Wai Stn'] },
+                K75P: { U: ['天瑞 (循環線)', 'Tin Shui (Circular)'] },
+                K75S: { U: ['天水圍站', 'Tin Shui Wai Stn'] },
+                K76: { U: ['天水圍站', 'Tin Shui Wai Stn'], D: ['天恆', 'Tin Heng'] },
+                K76S: { U: ['天盛苑', 'Tin Shing Court'], D: ['濕地公園路', 'Wetland Park Rd'] },
+              };
               const idSet = new Set(stopIds || []);
               mtrData.busStop.forEach((bs) => {
                 if (!idSet.has(bs.busStopId)) return;
-                const dirTag = /-U\d/.test(bs.busStopId)
-                  ? isZh ? '去程方向' : 'Outbound'
-                  : isZh ? '回程方向' : 'Inbound';
+                const dirKey = /-U\d/.test(bs.busStopId) ? 'U' : 'D';
+                const dPair = MTR_BUS_DESTS[mtrRoute]?.[dirKey] || MTR_BUS_DESTS[mtrRoute]?.U;
+                const destLabel = dPair
+                  ? (isZh ? dPair[0] : dPair[1])
+                  : (isZh ? `港鐵巴士 (${dirKey === 'U' ? '去程' : '回程'})` : `MTR Bus (${dirKey})`);
                 (bs.bus || []).slice(0, 3).forEach((b) => {
                   const arrSec = Number(b.arrivalTimeInSecond);
                   const depSec = Number(b.departureTimeInSecond);
@@ -1813,7 +1843,7 @@ export default function HKMapCanvas({
                   const mins = Math.round(sec / 60);
                   const clockStr = fmtClock(new Date(now + sec * 1000).toISOString());
                   const rmk = b.busRemark || (b.isScheduled === '1' ? (isZh ? '原定班次' : 'Scheduled') : '');
-                  pushArrival('mtrb', mtrRoute, `${isZh ? '港鐵巴士' : 'MTR Bus'} (${dirTag})`, mins, clockStr, rmk);
+                  pushArrival('mtrb', mtrRoute, destLabel, mins, clockStr, rmk);
                 });
               });
             }
