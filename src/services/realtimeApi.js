@@ -3,8 +3,12 @@ import { AQHI_STATIONS, DISTRICTS, HKO_STATIONS, HOSPITALS } from '../data/hkDat
 const HKO_BASE = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php';
 const EPD_AQHI_URL = 'https://dashboard.data.gov.hk/api/aqhi-individual?format=json';
 const HA_AED_URL = 'https://www.ha.org.hk/opendata/aed/aedwtdata2-en.json';
+const TD_CARPARK_INFO_URL =
+  'https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&vehicleTypes=privateCar&lang=zh_TW';
+const TD_CARPARK_VACANCY_URL =
+  'https://api.data.gov.hk/v1/carpark-info-vacancy?data=vacancy&vehicleTypes=privateCar&lang=en_US';
 
-async function fetchJson(url, timeoutMs = 9000) {
+async function fetchJson(url, timeoutMs = 10000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -16,7 +20,6 @@ async function fetchJson(url, timeoutMs = 9000) {
   }
 }
 
-// Parse HA wait time text like "28 minutes", "1 hour", "Over 2 hours", "less than 15 minutes"
 export function parseWaitHours(str) {
   if (!str || typeof str !== 'string') return null;
   const s = str.toLowerCase();
@@ -27,25 +30,55 @@ export function parseWaitHours(str) {
   return Number(val.toFixed(2));
 }
 
+function matchTdDistrictId(districtStr) {
+  if (!districtStr) return null;
+  const s = districtStr.trim().toLowerCase();
+  for (const d of DISTRICTS) {
+    if (
+      d.name_zh === districtStr.trim() ||
+      d.name_en.toLowerCase() === s ||
+      (d.tdDistrictNames || []).some((n) => n.toLowerCase() === s)
+    ) {
+      return d.id;
+    }
+  }
+  return null;
+}
+
 export async function fetchAllRealtimeData() {
   const results = await Promise.allSettled([
     fetchJson(`${HKO_BASE}?dataType=rhrread&lang=en`),
     fetchJson(`${HKO_BASE}?dataType=warnsum&lang=en`),
     fetchJson(`${HKO_BASE}?dataType=fnd&lang=en`),
+    fetchJson(`${HKO_BASE}?dataType=flw&lang=tc`),
+    fetchJson(`${HKO_BASE}?dataType=flw&lang=en`),
     fetchJson(EPD_AQHI_URL),
     fetchJson(HA_AED_URL),
+    fetchJson(TD_CARPARK_INFO_URL),
+    fetchJson(TD_CARPARK_VACANCY_URL),
   ]);
 
-  const [rhrRes, warnRes, fndRes, aqhiRes, aedRes] = results;
+  const [
+    rhrRes,
+    warnRes,
+    fndRes,
+    flwTcRes,
+    flwEnRes,
+    aqhiRes,
+    aedRes,
+    cpInfoRes,
+    cpVacRes,
+  ] = results;
 
   const status = {
     hko: rhrRes.status === 'fulfilled',
     epd: aqhiRes.status === 'fulfilled',
     ha: aedRes.status === 'fulfilled',
+    td: cpInfoRes.status === 'fulfilled' && cpVacRes.status === 'fulfilled',
     fetchedAt: new Date().toISOString(),
   };
 
-  // 1. Parse HKO real-time weather
+  // 1. HKO current weather
   const hkoRaw = rhrRes.status === 'fulfilled' ? rhrRes.value : null;
   const tempMap = {};
   const rainMap = {};
@@ -70,11 +103,16 @@ export async function fetchAllRealtimeData() {
     temp: tempMap[st.place] ?? null,
   })).filter((st) => st.temp !== null);
 
-  // 2. Parse HKO warnings
+  // 2. HKO warnings & local forecast bulletin
   const warnRaw = warnRes.status === 'fulfilled' ? warnRes.value : {};
   const warnings = Object.values(warnRaw || {}).filter((w) => w && w.name);
 
-  // 3. Parse HKO 9-day forecast
+  const localForecast = {
+    zh: flwTcRes.status === 'fulfilled' ? flwTcRes.value : null,
+    en: flwEnRes.status === 'fulfilled' ? flwEnRes.value : null,
+  };
+
+  // 3. HKO 7-day forecast
   const fndRaw = fndRes.status === 'fulfilled' ? fndRes.value : null;
   const forecast = (fndRaw?.weatherForecast || []).slice(0, 7).map((d) => ({
     date: d.forecastDate,
@@ -87,7 +125,7 @@ export async function fetchAllRealtimeData() {
     psr: d.PSR,
   }));
 
-  // 4. Parse EPD AQHI
+  // 4. EPD AQHI
   const aqhiRaw = aqhiRes.status === 'fulfilled' && Array.isArray(aqhiRes.value) ? aqhiRes.value : [];
   const aqhiByName = {};
   aqhiRaw.forEach((item) => {
@@ -104,7 +142,7 @@ export async function fetchAllRealtimeData() {
     };
   });
 
-  // 5. Parse Hospital Authority A&E
+  // 5. Hospital Authority A&E
   const aedRaw = aedRes.status === 'fulfilled' ? aedRes.value : null;
   const aedByHosp = {};
   (aedRaw?.waitTime || []).forEach((row) => {
@@ -129,22 +167,66 @@ export async function fetchAllRealtimeData() {
     };
   });
 
-  // 6. Enrich 18 Districts with live metrics
+  // 6. Transport Department Live Carparks (576 carparks)
+  const carparks = [];
+  const parkingByDistrict = {};
+  if (status.td) {
+    const vacMap = {};
+    (cpVacRes.value?.results || []).forEach((v) => {
+      const pc = v.privateCar?.[0];
+      if (pc && typeof pc.vacancy === 'number' && pc.vacancy >= 0) {
+        vacMap[v.park_Id] = {
+          vacancy: pc.vacancy,
+          lastupdate: pc.lastupdate,
+        };
+      }
+    });
+
+    (cpInfoRes.value?.results || []).forEach((info) => {
+      const vac = vacMap[info.park_Id];
+      if (!vac || !info.latitude || !info.longitude) return;
+      const districtId = matchTdDistrictId(info.district);
+      const cp = {
+        id: info.park_Id,
+        name: info.name,
+        district: info.district,
+        districtId,
+        lat: Number(info.latitude),
+        lng: Number(info.longitude),
+        vacancy: vac.vacancy,
+        lastupdate: vac.lastupdate,
+      };
+      carparks.push(cp);
+      if (districtId) {
+        parkingByDistrict[districtId] = (parkingByDistrict[districtId] || 0) + vac.vacancy;
+      }
+    });
+  }
+
+  // 7. Enrich 18 Districts with all 4 live data sources
   const districtLiveMap = {};
   DISTRICTS.forEach((d) => {
     const liveTemp =
-      tempMap[d.hkoStation] ??
-      tempMap['Hong Kong Observatory'] ??
-      null;
+      tempMap[d.hkoStation] ?? tempMap['Hong Kong Observatory'] ?? null;
     const liveRainfall = rainMap[d.hkoRainPlace] ?? 0;
     const aqhiEntry = aqhiByName[d.aqhiStation];
     const liveAqhi = aqhiEntry?.aqhi ?? null;
     const liveAqhiRisk = aqhiEntry?.health_risk ?? null;
 
-    const distHospitals = hospitals.filter((h) => h.districtId === d.id && h.waitHours !== null);
+    const distHospitals = hospitals.filter(
+      (h) => h.districtId === d.id && h.waitHours !== null
+    );
     const liveAedWaitHrs = distHospitals.length
-      ? Number((distHospitals.reduce((s, h) => s + h.waitHours, 0) / distHospitals.length).toFixed(2))
+      ? Number(
+          (
+            distHospitals.reduce((s, h) => s + h.waitHours, 0) /
+            distHospitals.length
+          ).toFixed(2)
+        )
       : null;
+
+    const liveParkingSpaces =
+      parkingByDistrict[d.id] !== undefined ? parkingByDistrict[d.id] : null;
 
     districtLiveMap[d.id] = {
       liveTemp,
@@ -152,7 +234,9 @@ export async function fetchAllRealtimeData() {
       liveAqhi,
       liveAqhiRisk,
       liveAedWaitHrs,
+      liveParkingSpaces,
       hospitals: hospitals.filter((h) => h.districtId === d.id),
+      carparkCount: carparks.filter((c) => c.districtId === d.id).length,
     };
   });
 
@@ -162,10 +246,12 @@ export async function fetchAllRealtimeData() {
     humidity,
     uvIndex,
     warnings,
+    localForecast,
     forecast,
     weatherStations,
     aqhiStations,
     hospitals,
+    carparks,
     districtLiveMap,
   };
 }

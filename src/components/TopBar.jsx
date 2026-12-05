@@ -27,7 +27,8 @@ export default function TopBar({
   const liveCount =
     (liveData?.status?.hko ? 1 : 0) +
     (liveData?.status?.epd ? 1 : 0) +
-    (liveData?.status?.ha ? 1 : 0);
+    (liveData?.status?.ha ? 1 : 0) +
+    (liveData?.status?.td ? 1 : 0);
 
   return (
     <>
@@ -48,8 +49,8 @@ export default function TopBar({
             </h1>
             <div className="brand-subtitle">
               {isZh
-                ? '區域 · 18區 · 54分區 實時數據與對比分析'
-                : 'Regional · 18 Districts · 54 Sub-Districts Live GIS'}
+                ? '地政總署地圖 · 區域 · 18區 · 54分區 實時數據平台'
+                : 'HK LandsD Map · Regional · 18 Districts · 54 Sub-Districts'}
             </div>
           </div>
         </div>
@@ -87,7 +88,7 @@ export default function TopBar({
             className="live-indicator"
             title={
               liveData?.status?.fetchedAt
-                ? `Updated: ${new Date(liveData.status.fetchedAt).toLocaleTimeString()}`
+                ? `Updated: ${new Date(liveData.status.fetchedAt).toLocaleTimeString()} (HKO / EPD / HA / TD)`
                 : 'Connecting...'
             }
           >
@@ -98,8 +99,8 @@ export default function TopBar({
                   ? '同步中…'
                   : 'Syncing…'
                 : isZh
-                ? `實時 ${liveCount}/3 源`
-                : `Live ${liveCount}/3 APIs`}
+                ? `實時 ${liveCount}/4 源`
+                : `Live ${liveCount}/4 APIs`}
             </span>
           </div>
 
@@ -108,7 +109,7 @@ export default function TopBar({
             className="btn btn-sm"
             onClick={onRefreshLive}
             disabled={loadingLive}
-            title={isZh ? '重新載入政府實時數據' : 'Refresh HK Gov Live Data'}
+            title={isZh ? '重新載入4大政府實時數據' : 'Refresh HK Gov Live Data'}
           >
             <RefreshCw size={14} className={loadingLive ? 'spin' : ''} />
             <span>{isZh ? '更新' : 'Refresh'}</span>
@@ -134,7 +135,7 @@ export default function TopBar({
         </div>
         <div className="kpi-divider" />
         <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '天文台實時氣溫' : 'Live Temp'}</span>
+          <span className="kpi-label">{isZh ? '天文台氣溫' : 'Live Temp'}</span>
           <span className="kpi-value num">
             {territorySummary.avgTemp != null ? `${territorySummary.avgTemp}°C` : '—'}
           </span>
@@ -144,7 +145,7 @@ export default function TopBar({
         </div>
         <div className="kpi-divider" />
         <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '平均空氣質素 AQHI' : 'Avg AQHI'}</span>
+          <span className="kpi-label">{isZh ? '平均 AQHI' : 'Avg AQHI'}</span>
           <span
             className="kpi-value num"
             style={{
@@ -162,7 +163,7 @@ export default function TopBar({
         </div>
         <div className="kpi-divider" />
         <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '平均急症輪候' : 'Avg A&E Wait'}</span>
+          <span className="kpi-label">{isZh ? '急症平均輪候' : 'Avg A&E'}</span>
           <span className="kpi-value num">
             {territorySummary.avgAedWaitHrs != null
               ? `${territorySummary.avgAedWaitHrs}h`
@@ -171,16 +172,25 @@ export default function TopBar({
         </div>
         <div className="kpi-divider" />
         <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '家庭入息中位數' : 'Median Income'}</span>
+          <span className="kpi-label">{isZh ? '全港實時空置車位' : 'Live Vacant Park'}</span>
+          <span className="kpi-value num">
+            {territorySummary.totalParking != null
+              ? territorySummary.totalParking.toLocaleString()
+              : '—'}
+          </span>
+        </div>
+        <div className="kpi-divider" />
+        <div className="kpi-item">
+          <span className="kpi-label">{isZh ? '入息中位數' : 'Med. Income'}</span>
           <span className="kpi-value num">
             HK${territorySummary.medianIncome.toLocaleString()}
           </span>
         </div>
         <div className="kpi-divider" />
         <div className="kpi-item">
-          <span className="kpi-label">{isZh ? '平均呎價' : 'Avg Price/ft²'}</span>
+          <span className="kpi-label">{isZh ? '平均呎價 / 回報' : 'Price / Yield'}</span>
           <span className="kpi-value num">
-            HK${territorySummary.avgPriceSqft.toLocaleString()}
+            HK${territorySummary.avgPriceSqft.toLocaleString()} ({territorySummary.avgYield}%)
           </span>
         </div>
 

@@ -10,24 +10,57 @@ import {
   haversineKm,
 } from '../utils/metrics';
 
-const BASEMAPS = {
-  light: {
-    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-  },
-  voyager: {
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-  },
-  dark: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-  },
-  satellite: {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: '&copy; Esri World Imagery',
-  },
-};
+// Official HK Lands Department Map API (new hkmapservice.gov.hk domain, free public XYZ)
+// + Resilient global fallback tiles (OSM, Carto)
+function getBasemapConfig(basemap, lang) {
+  const lblLang = lang === 'zh' ? 'tc' : 'en';
+  const landsdLabelUrl = `https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/${lblLang}/WGS84/{z}/{x}/{y}.png`;
+  const landsdAttr = 'Map from Lands Department (地政總署)';
+
+  switch (basemap) {
+    case 'hk_topo':
+      return {
+        url: 'https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/{z}/{x}/{y}.png',
+        labelUrl: landsdLabelUrl,
+        attribution: landsdAttr,
+        minZoom: 10,
+        maxZoom: 19,
+      };
+    case 'hk_imagery':
+      return {
+        url: 'https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/imagery/WGS84/{z}/{x}/{y}.png',
+        labelUrl: landsdLabelUrl,
+        attribution: 'Imagery from Lands Department (地政總署航攝照片)',
+        minZoom: 10,
+        maxZoom: 19,
+      };
+    case 'osm':
+      return {
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        labelUrl: null,
+        attribution: '&copy; OpenStreetMap contributors',
+        minZoom: 10,
+        maxZoom: 19,
+      };
+    case 'dark':
+      return {
+        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+        labelUrl: null,
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        minZoom: 10,
+        maxZoom: 18,
+      };
+    case 'light':
+    default:
+      return {
+        url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+        labelUrl: null,
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        minZoom: 10,
+        maxZoom: 18,
+      };
+  }
+}
 
 const HK_DEFAULT_CENTER = [22.345, 114.145];
 const HK_DEFAULT_ZOOM = 11;
@@ -52,17 +85,20 @@ export default function HKMapCanvas({
   const mapElRef = useRef(null);
   const mapRef = useRef(null);
   const tileRef = useRef(null);
+  const labelTileRef = useRef(null);
   const geoLayerRef = useRef(null);
   const subLayerRef = useRef(null);
   const weatherLayerRef = useRef(null);
   const aqhiLayerRef = useRef(null);
   const hospLayerRef = useRef(null);
+  const carparkLayerRef = useRef(null);
   const mtrLayerRef = useRef(null);
   const measureLayerRef = useRef(null);
 
   const [geoJson, setGeoJson] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [measurePts, setMeasurePts] = useState([]);
+  const [tileFallbackActive, setTileFallbackActive] = useState(false);
 
   const metricDef = METRIC_BY_KEY[activeMetric] || METRIC_BY_KEY.population;
 
@@ -105,7 +141,7 @@ export default function HKMapCanvas({
       center: HK_DEFAULT_CENTER,
       zoom: HK_DEFAULT_ZOOM,
       minZoom: 10,
-      maxZoom: 17,
+      maxZoom: 18,
       zoomControl: false,
     });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -118,19 +154,69 @@ export default function HKMapCanvas({
     };
   }, []);
 
-  // Update basemap tile layer
+  // Update basemap + bilingual LandsD label tile layer with automatic OSM fallback
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+
     if (tileRef.current) {
       map.removeLayer(tileRef.current);
+      tileRef.current = null;
     }
-    const cfg = BASEMAPS[basemap] || BASEMAPS.light;
-    tileRef.current = L.tileLayer(cfg.url, {
+    if (labelTileRef.current) {
+      map.removeLayer(labelTileRef.current);
+      labelTileRef.current = null;
+    }
+
+    setTileFallbackActive(false);
+    const cfg = getBasemapConfig(basemap, lang);
+    let errCount = 0;
+    let swapped = false;
+
+    const baseLayer = L.tileLayer(cfg.url, {
       attribution: cfg.attribution,
-      maxZoom: 18,
-    }).addTo(map);
-  }, [basemap]);
+      minZoom: cfg.minZoom,
+      maxZoom: cfg.maxZoom,
+      crossOrigin: true,
+    });
+
+    baseLayer.on('tileerror', () => {
+      errCount += 1;
+      if (errCount >= 6 && !swapped && basemap !== 'osm') {
+        swapped = true;
+        setTileFallbackActive(true);
+        if (tileRef.current) map.removeLayer(tileRef.current);
+        if (labelTileRef.current) {
+          map.removeLayer(labelTileRef.current);
+          labelTileRef.current = null;
+        }
+        tileRef.current = L.tileLayer(
+          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          {
+            attribution: '&copy; OpenStreetMap contributors (Auto Fallback)',
+            maxZoom: 18,
+          }
+        ).addTo(map);
+        tileRef.current.bringToBack();
+      }
+    });
+
+    baseLayer.addTo(map);
+    baseLayer.bringToBack();
+    tileRef.current = baseLayer;
+
+    if (cfg.labelUrl) {
+      const lblLayer = L.tileLayer(cfg.labelUrl, {
+        minZoom: cfg.minZoom,
+        maxZoom: cfg.maxZoom,
+        opacity: 0.92,
+        pane: 'overlayPane',
+        zIndex: 350,
+      });
+      lblLayer.addTo(map);
+      labelTileRef.current = lblLayer;
+    }
+  }, [basemap, lang]);
 
   // Smooth flyTo when user searches or picks a child entity
   useEffect(() => {
@@ -196,7 +282,7 @@ export default function HKMapCanvas({
     return sum;
   }, [measurePts]);
 
-  // Render 18-District / Regional GeoJSON Choropleth Layer
+  // Render 18-District / Regional GeoJSON Choropleth Layer (Preserving exact 3-level map division)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !geoJson) return;
@@ -229,16 +315,23 @@ export default function HKMapCanvas({
 
         return {
           fillColor,
-          fillOpacity: geoLevel === 'subdistrict' ? 0.14 : isSelected ? 0.85 : 0.68,
+          fillOpacity:
+            geoLevel === 'subdistrict'
+              ? 0.12
+              : isSelected
+              ? 0.72
+              : basemap === 'hk_topo' || basemap === 'hk_imagery'
+              ? 0.52
+              : 0.65,
           color: isSelected
             ? '#0f172a'
             : geoLevel === 'region'
             ? reg?.color || '#334155'
-            : basemap === 'dark'
-            ? '#334155'
-            : '#ffffff',
-          weight: isSelected ? 2.6 : geoLevel === 'region' ? 1.5 : 1.2,
-          opacity: 0.95,
+            : basemap === 'dark' || basemap === 'hk_imagery'
+            ? '#e2e8f0'
+            : '#1e293b',
+          weight: isSelected ? 2.8 : geoLevel === 'region' ? 1.8 : 1.15,
+          opacity: 0.88,
         };
       },
       onEachFeature: (feature, featureLayer) => {
@@ -251,9 +344,9 @@ export default function HKMapCanvas({
           mouseover: (e) => {
             if (!measureMode) {
               e.target.setStyle({
-                weight: 2.5,
+                weight: 2.6,
                 color: '#0f172a',
-                fillOpacity: geoLevel === 'subdistrict' ? 0.25 : 0.86,
+                fillOpacity: geoLevel === 'subdistrict' ? 0.22 : 0.76,
               });
               setHovered(entity);
             }
@@ -320,7 +413,7 @@ export default function HKMapCanvas({
         fillColor,
         color: isSelected ? '#0f172a' : '#ffffff',
         weight: isSelected ? 2.8 : 1.6,
-        fillOpacity: 0.9,
+        fillOpacity: 0.92,
       });
 
       marker.on('mouseover', () => {
@@ -457,7 +550,7 @@ export default function HKMapCanvas({
       const m = L.marker([h.lat, h.lng], { icon });
       m.bindPopup(
         `<strong>${isZh ? h.name_zh : h.apiName}</strong><br/>` +
-          `${isZh ? '次緊急/非緊急輪候 (中位數)' : 'Semi/Non-Urgent Wait (p50)'}: <strong>${h.t45p50 || '—'}</strong><br/>` +
+          `${isZh ? '次緊急/非緊急輪候 (中位數)' : 'T4/5 Median Wait'}: <strong>${h.t45p50 || '—'}</strong><br/>` +
           `${isZh ? '緊急 (中位數)' : 'Urgent (T3 p50)'}: ${h.t3p50 || '—'}<br/>` +
           `<span style="color:#64748b;font-size:11px">Hospital Authority Live</span>`
       );
@@ -466,6 +559,44 @@ export default function HKMapCanvas({
     group.addTo(map);
     hospLayerRef.current = group;
   }, [overlays.hospitals, liveData, isZh]);
+
+  // Render Live Transport Department Carpark Vacancy Overlay (576 Carparks)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (carparkLayerRef.current) {
+      map.removeLayer(carparkLayerRef.current);
+      carparkLayerRef.current = null;
+    }
+    if (!overlays.carparks || !liveData?.carparks?.length) return;
+
+    const group = L.layerGroup();
+    const list = liveData.carparks.filter(
+      (cp) =>
+        regionFilter === 'all' ||
+        (cp.districtId && districtMap[cp.districtId]?.regionId === regionFilter)
+    );
+
+    list.forEach((cp) => {
+      const color =
+        cp.vacancy >= 30 ? '#0d9468' : cp.vacancy > 0 ? '#d97706' : '#dc2626';
+      const marker = L.circleMarker([cp.lat, cp.lng], {
+        radius: 5,
+        fillColor: color,
+        color: '#ffffff',
+        weight: 1.3,
+        fillOpacity: 0.9,
+      });
+      marker.bindPopup(
+        `<strong>${cp.name}</strong><br/>` +
+          `${isZh ? '實時私家車空位' : 'Live Vacant Spaces'}: <strong style="color:${color}">${cp.vacancy}</strong><br/>` +
+          `<span style="color:#64748b;font-size:11px">${cp.district || ''} · TD Live (${cp.lastupdate?.slice(11, 16) || ''})</span>`
+      );
+      marker.addTo(group);
+    });
+    group.addTo(map);
+    carparkLayerRef.current = group;
+  }, [overlays.carparks, liveData, regionFilter, districtMap, isZh]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo(HK_DEFAULT_CENTER, HK_DEFAULT_ZOOM, { duration: 0.65 });
@@ -485,6 +616,11 @@ export default function HKMapCanvas({
           <Compass size={14} />
           <span>{isZh ? '重置全港視圖' : 'Reset HK View'}</span>
         </button>
+        {tileFallbackActive && (
+          <div className="hud-card" style={{ padding: '4px 10px', fontSize: 11.5, color: 'var(--warn-amber)' }}>
+            {isZh ? '已自動切換至 OSM 備用圖磚' : 'Auto-switched to OSM fallback tiles'}
+          </div>
+        )}
       </div>
 
       {/* Top-Right Hover HUD */}
@@ -508,10 +644,13 @@ export default function HKMapCanvas({
           {hovered.liveTemp != null && activeMetric !== 'liveTemp' && (
             <div className="hover-hud-metric" style={{ borderTop: 'none', paddingTop: 3 }}>
               <span style={{ color: 'var(--text-muted)' }}>
-                {isZh ? '實時氣溫 / AQHI' : 'Live Temp / AQHI'}
+                {isZh ? '氣溫 / AQHI / 車位' : 'Temp / AQHI / Park'}
               </span>
               <span className="num">
-                {hovered.liveTemp}°C · {hovered.liveAqhi ?? '—'}
+                {hovered.liveTemp}°C · {hovered.liveAqhi ?? '—'} ·{' '}
+                {hovered.liveParkingSpaces != null
+                  ? hovered.liveParkingSpaces.toLocaleString()
+                  : '—'}
               </span>
             </div>
           )}

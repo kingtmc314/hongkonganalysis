@@ -109,15 +109,16 @@ export default function ComparisonView({
     if (candidate) setCompareIds((prev) => [...prev, `district:${candidate.id}`]);
   };
 
-  // Radar chart normalized 0-100 across 6 key dimensions
+  // 7-Axis Normalized Radar Chart
   const radarData = useMemo(() => {
     const dims = [
       { key: 'medianIncome', max: 70000, label_en: 'Income', label_zh: '家庭入息' },
       { key: 'propertyPriceSqft', max: 30000, label_en: 'Property Value', label_zh: '平均呎價' },
-      { key: 'transitScore', max: 100, label_en: 'Transit Score', label_zh: '交通便利' },
-      { key: 'density', max: 65000, label_en: 'Urban Density', label_zh: '人口密度' },
+      { key: 'transitScore', max: 100, label_en: 'Transit', label_zh: '交通便利' },
+      { key: 'commercialIndex', max: 100, label_en: 'Commercial', label_zh: '商業活力' },
+      { key: 'density', max: 65000, label_en: 'Density', label_zh: '人口密度' },
       { key: 'greenSpacePct', max: 90, label_en: 'Green Space', label_zh: '綠化比率' },
-      { key: 'airScore', max: 100, label_en: 'Live Air Quality', label_zh: '實時空氣質素' },
+      { key: 'airScore', max: 100, label_en: 'Live Air Quality', label_zh: '實時空氣' },
     ];
 
     return {
@@ -144,7 +145,6 @@ export default function ComparisonView({
     };
   }, [items, isZh]);
 
-  // Grouped Bar Chart for selected metric
   const barData = useMemo(() => {
     const mDef = METRICS.find((m) => m.key === barMetric) || METRICS[0];
     return {
@@ -163,18 +163,28 @@ export default function ComparisonView({
 
   const compareRows = [
     { key: 'population', label_en: 'Population', label_zh: '總人口', fmt: (v) => v?.toLocaleString() ?? '—' },
+    { key: 'households', label_en: 'Households', label_zh: '家庭住戶數', fmt: (v) => v?.toLocaleString() ?? '—' },
     { key: 'density', label_en: 'Density (/km²)', label_zh: '人口密度 (/km²)', fmt: (v) => v?.toLocaleString() ?? '—' },
-    { key: 'medianIncome', label_en: 'Median Income (HK$/mo)', label_zh: '家庭入息中位數 (HK$)', fmt: (v) => (v != null ? `HK$${v.toLocaleString()}` : '—') },
-    { key: 'propertyPriceSqft', label_en: 'Avg Property Price (HK$/ft²)', label_zh: '平均住宅呎價 (HK$)', fmt: (v) => (v != null ? `HK$${v.toLocaleString()}` : '—') },
-    { key: 'medianRentSqft', label_en: 'Avg Rent (HK$/ft²)', label_zh: '平均呎租 (HK$)', fmt: (v) => (v != null ? `HK$${v}` : '—') },
-    { key: 'transitScore', label_en: 'Transit Score (/100)', label_zh: '交通便利指數', fmt: (v) => (v != null ? `${v}/100` : '—') },
+    { key: 'medianAge', label_en: 'Median Age (yrs)', label_zh: '年齡中位數 (歲)', fmt: (v) => (v != null ? `${v}` : '—') },
+    { key: 'degreePct', label_en: 'Degree Education (%)', label_zh: '專上 / 大學學歷 (%)', fmt: (v) => (v != null ? `${v}%` : '—') },
+    { key: 'medianIncome', label_en: 'Median Household Income', label_zh: '家庭月入中位數', fmt: (v) => (v != null ? `HK$${v.toLocaleString()}` : '—') },
+    { key: 'individualIncome', label_en: 'Individual Median Income', label_zh: '個人月入中位數', fmt: (v) => (v != null ? `HK$${v.toLocaleString()}` : '—') },
+    { key: 'propertyPriceSqft', label_en: 'Avg Property Price (/ft²)', label_zh: '平均住宅呎價', fmt: (v) => (v != null ? `HK$${v.toLocaleString()}` : '—') },
+    { key: 'medianRentSqft', label_en: 'Avg Rent (/ft²)', label_zh: '平均呎租', fmt: (v) => (v != null ? `HK$${v}` : '—') },
+    { key: 'rentalYieldPct', label_en: 'Gross Rental Yield (%)', label_zh: '租金回報率 (%)', fmt: (v) => (v != null ? `${v}%` : '—') },
+    { key: 'priceToIncomeRatio', label_en: 'Price-to-Income Ratio', label_zh: '樓價入息比率', fmt: (v) => (v != null ? `${v}x` : '—') },
     { key: 'publicHousingPct', label_en: 'Public Housing (%)', label_zh: '公屋比例 (%)', fmt: (v) => (v != null ? `${v}%` : '—') },
-    { key: 'homeOwnershipPct', label_en: 'Home Ownership (%)', label_zh: '自置居所比例 (%)', fmt: (v) => (v != null ? `${v}%` : '—') },
+    { key: 'homeOwnershipPct', label_en: 'Home Ownership (%)', label_zh: '自置居所 (%)', fmt: (v) => (v != null ? `${v}%` : '—') },
+    { key: 'transitScore', label_en: 'Transit Score (/100)', label_zh: '交通便利指數', fmt: (v) => (v != null ? `${v}/100` : '—') },
+    { key: 'commercialIndex', label_en: 'Commercial Vibrancy (/100)', label_zh: '商業零售活力指數', fmt: (v) => (v != null ? `${v}/100` : '—') },
+    { key: 'schoolsCount', label_en: 'Primary & Sec. Schools', label_zh: '中小學學校數目', fmt: (v) => (v != null ? `${v}` : '—') },
     { key: 'greenSpacePct', label_en: 'Green Space (%)', label_zh: '綠化面積 (%)', fmt: (v) => (v != null ? `${v}%` : '—') },
+    { key: 'crimeRatePer100k', label_en: 'Crime Rate (/100k)', label_zh: '罪案率 (每10萬人)', fmt: (v) => (v != null ? v.toLocaleString() : '—') },
     { key: 'liveTemp', label_en: 'Live Temp (°C)', label_zh: '實時氣溫 (°C)', fmt: (v) => (v != null ? `${v}°C` : '—') },
     { key: 'liveRainfall', label_en: 'Live Rainfall (mm)', label_zh: '實時雨量 (mm)', fmt: (v) => (v != null ? `${v} mm` : '—') },
-    { key: 'liveAqhi', label_en: 'Live AQHI', label_zh: '實時空氣質素 AQHI', fmt: (v) => (v != null ? `${v}` : '—') },
+    { key: 'liveAqhi', label_en: 'Live AQHI', label_zh: '實時空氣 AQHI', fmt: (v) => (v != null ? `${v}` : '—') },
     { key: 'liveAedWaitHrs', label_en: 'Live A&E Wait (hrs)', label_zh: '實時急症輪候 (小時)', fmt: (v) => (v != null ? `${v}h` : '—') },
+    { key: 'liveParkingSpaces', label_en: 'Live Vacant Parking', label_zh: '實時空置車位', fmt: (v) => (v != null ? v.toLocaleString() : '—') },
   ];
 
   const handleExportCsv = () => {
@@ -211,8 +221,8 @@ export default function ComparisonView({
             </h2>
             <p className="page-desc">
               {isZh
-                ? '支援同時對比最多 4 個三大區域、十八區或 54 個分區的經濟、人口、樓價與實時環境指標。'
-                : 'Compare up to 4 Regions, 18 Districts, or 54 Sub-Districts side by side across census, housing, and live HK Gov feeds.'}
+                ? '同時對比最多 4 個三大區域、十八區或 54 個分區的 23 項人口、經濟、樓市回報、配套與實時數據。'
+                : 'Compare up to 4 Regions, 18 Districts, or 54 Sub-Districts across 23 census, property, urban, and live HK Gov indicators.'}
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -346,7 +356,7 @@ export default function ComparisonView({
           <div className="panel">
             <div className="panel-header">
               <h3 className="panel-title">
-                {isZh ? '多維度綜合能力雷達圖 (標準化 0–100)' : 'Multi-Dimensional Profile (Normalized 0–100)'}
+                {isZh ? '七維度綜合實力雷達圖 (標準化 0–100)' : '7-Axis Profile Radar (Normalized 0–100)'}
               </h3>
             </div>
             <div className="chart-box">
@@ -404,11 +414,11 @@ export default function ComparisonView({
           </div>
         </div>
 
-        {/* Detailed Comparison Matrix Table */}
+        {/* 23-Row Detailed Comparison Matrix Table */}
         <div className="panel">
           <div className="panel-header">
             <h3 className="panel-title">
-              {isZh ? '詳細數據對比矩陣 (含與首選區差異 %)' : 'Full Metric Matrix (with % Delta vs. Primary)'}
+              {isZh ? '23 項完整指標對比矩陣 (含與首選區差異 %)' : '23-Indicator Comparison Matrix (% Delta vs. Primary)'}
             </h3>
           </div>
           <div className="table-wrap">

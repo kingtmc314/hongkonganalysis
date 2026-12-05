@@ -7,7 +7,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import { Scatter } from 'react-chartjs-2';
-import { ArrowUpDown, MapPin } from 'lucide-react';
+import { ArrowUpDown, CloudSun, MapPin } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { METRICS, getAqhiBadgeStyle } from '../utils/metrics';
 
@@ -52,7 +52,6 @@ export default function AnalyticsView({
     }
   };
 
-  // Scatter plot grouped by 3 Regions
   const scatterData = useMemo(() => {
     return {
       datasets: regions.map((reg) => ({
@@ -71,8 +70,10 @@ export default function AnalyticsView({
     };
   }, [regions, districts, xMetric, yMetric, isZh]);
 
-  const xDef = METRICS.find((m) => m.key === xMetric) || METRICS[4];
-  const yDef = METRICS.find((m) => m.key === yMetric) || METRICS[5];
+  const xDef = METRICS.find((m) => m.key === xMetric) || METRICS[10];
+  const yDef = METRICS.find((m) => m.key === yMetric) || METRICS[11];
+
+  const flw = isZh ? liveData?.localForecast?.zh : liveData?.localForecast?.en;
 
   return (
     <div className="page-scroll">
@@ -81,16 +82,34 @@ export default function AnalyticsView({
           <div>
             <h2 className="page-title">
               {isZh
-                ? '全港統計排名、關聯分析與實時監察'
-                : 'Territory Analytics, Rankings & Live Feeds'}
+                ? '全港統計排名、關聯分析與 4 大官方實時監察'
+                : 'Territory Analytics, Rankings & 4 Official Live Feeds'}
             </h2>
             <p className="page-desc">
               {isZh
-                ? '結合香港天文台、環保署及醫管局實時開放數據，深入分析區域與分區指標關聯。'
-                : 'Explore correlations across 18 districts, live HKO weather forecasts, EPD air quality, Hospital Authority A&E boards, and full rankings.'}
+                ? '結合香港天文台、環保署、醫管局及運輸署實時開放數據，全面分析區域與 54 分區指標。'
+                : 'Live HKO weather bulletins & forecasts, EPD AQHI, Hospital Authority A&E boards, Transport Dept parking vacancies, and full rankings.'}
             </p>
           </div>
         </div>
+
+        {/* Live HKO Bilingual Weather Bulletin */}
+        {flw && (flw.generalSituation || flw.forecastDesc) && (
+          <div className="panel" style={{ background: 'var(--bg-subtle)' }}>
+            <div className="panel-header" style={{ marginBottom: 8 }}>
+              <h3 className="panel-title" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                <CloudSun size={16} color="var(--accent-primary)" />
+                <span>
+                  {isZh ? '香港天文台實時本港天氣概況' : 'HKO Live Local Weather Bulletin'}
+                </span>
+              </h3>
+              <span className="live-tag">HKO Live</span>
+            </div>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+              {flw.generalSituation} {flw.forecastDesc} {flw.outlook}
+            </p>
+          </div>
+        )}
 
         {/* 3 Regions Executive Summary Strip */}
         <div className="compare-slots">
@@ -108,7 +127,8 @@ export default function AnalyticsView({
                       {isZh ? r.name_zh : r.name_en}
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                      {r.districtCount} {isZh ? '個行政區' : 'Districts'} · {r.areaKm2} km²
+                      {r.districtCount} {isZh ? '個行政區' : 'Districts'} · {r.areaKm2} km² ·{' '}
+                      {r.schoolsCount} {isZh ? '間學校' : 'schools'}
                     </div>
                   </div>
                   <button
@@ -121,28 +141,29 @@ export default function AnalyticsView({
                 </div>
                 <div className="stat-grid">
                   <div>
-                    <div className="stat-card-label">{isZh ? '總人口' : 'Population'}</div>
+                    <div className="stat-card-label">{isZh ? '人口 / 住戶' : 'Pop / Households'}</div>
                     <div className="num" style={{ fontWeight: 700 }}>
-                      {(r.population / 1_000_000).toFixed(2)}M
+                      {(r.population / 1_000_000).toFixed(2)}M · {(r.households / 1000).toFixed(0)}k
                     </div>
                   </div>
                   <div>
-                    <div className="stat-card-label">{isZh ? '入息中位數' : 'Med. Income'}</div>
+                    <div className="stat-card-label">{isZh ? '家庭入息 / 呎價' : 'Income / Price'}</div>
                     <div className="num" style={{ fontWeight: 700 }}>
-                      HK${r.medianIncome.toLocaleString()}
+                      ${(r.medianIncome / 1000).toFixed(1)}k · ${(r.propertyPriceSqft / 1000).toFixed(1)}k
                     </div>
                   </div>
                   <div>
-                    <div className="stat-card-label">{isZh ? '平均呎價' : 'Avg Price/ft²'}</div>
+                    <div className="stat-card-label">{isZh ? '租金回報 / 樓價比' : 'Yield / P-I Ratio'}</div>
                     <div className="num" style={{ fontWeight: 700 }}>
-                      HK${r.propertyPriceSqft.toLocaleString()}
+                      {r.rentalYieldPct}% · {r.priceToIncomeRatio}x
                     </div>
                   </div>
                   <div>
-                    <div className="stat-card-label">{isZh ? '實時氣溫 / AQHI' : 'Live Temp / AQHI'}</div>
+                    <div className="stat-card-label">{isZh ? '氣溫 / AQHI / 車位' : 'Temp / AQHI / Park'}</div>
                     <div className="num" style={{ fontWeight: 700 }}>
-                      {r.liveTemp ?? '—'}°C ·{' '}
-                      <span style={{ color: aqhiStyle.color }}>{r.liveAqhi ?? '—'}</span>
+                      {r.liveTemp ?? '—'}° ·{' '}
+                      <span style={{ color: aqhiStyle.color }}>{r.liveAqhi ?? '—'}</span> ·{' '}
+                      {r.liveParkingSpaces != null ? r.liveParkingSpaces.toLocaleString() : '—'}
                     </div>
                   </div>
                 </div>
@@ -155,7 +176,9 @@ export default function AnalyticsView({
         <div className="panel">
           <div className="panel-header">
             <h3 className="panel-title">
-              {isZh ? '十八區指標關聯散點圖 (點擊圓點可跳轉至地圖)' : '18-District Correlation Scatter (Click dot to locate)'}
+              {isZh
+                ? '十八區 19 項指標關聯散點圖 (點擊圓點跳轉至地圖)'
+                : '18-District Correlation Scatter (Click dot to locate)'}
             </h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>X:</label>
@@ -296,7 +319,7 @@ export default function AnalyticsView({
         <div className="panel">
           <div className="panel-header">
             <h3 className="panel-title">
-              {isZh ? '全港完整數據排名表' : 'Complete Sortable Rankings Table'}
+              {isZh ? '全港完整數據排名表 (支援 3 層級切換與排序)' : 'Complete Sortable Rankings Table (3 Levels)'}
             </h3>
             <div className="segmented-control" style={{ width: 290 }}>
               <button
@@ -327,22 +350,28 @@ export default function AnalyticsView({
                   <th>#</th>
                   <th>{isZh ? '地區名稱' : 'Area Name'}</th>
                   <th onClick={() => handleSort('population')}>
-                    {isZh ? '人口' : 'Population'} <ArrowUpDown size={11} />
-                  </th>
-                  <th onClick={() => handleSort('density')}>
-                    {isZh ? '密度' : 'Density'} <ArrowUpDown size={11} />
+                    {isZh ? '人口' : 'Pop.'} <ArrowUpDown size={11} />
                   </th>
                   <th onClick={() => handleSort('medianIncome')}>
-                    {isZh ? '入息中位數' : 'Med. Income'} <ArrowUpDown size={11} />
+                    {isZh ? '入息中位數' : 'Income'} <ArrowUpDown size={11} />
                   </th>
                   <th onClick={() => handleSort('propertyPriceSqft')}>
-                    {isZh ? '平均呎價' : 'Price/ft²'} <ArrowUpDown size={11} />
+                    {isZh ? '呎價' : 'Price/ft²'} <ArrowUpDown size={11} />
+                  </th>
+                  <th onClick={() => handleSort('rentalYieldPct')}>
+                    {isZh ? '回報率' : 'Yield'} <ArrowUpDown size={11} />
+                  </th>
+                  <th onClick={() => handleSort('commercialIndex')}>
+                    {isZh ? '商業活力' : 'Comm.'} <ArrowUpDown size={11} />
                   </th>
                   <th onClick={() => handleSort('transitScore')}>
-                    {isZh ? '交通指數' : 'Transit'} <ArrowUpDown size={11} />
+                    {isZh ? '交通' : 'Transit'} <ArrowUpDown size={11} />
+                  </th>
+                  <th onClick={() => handleSort('liveParkingSpaces')}>
+                    {isZh ? '實時車位' : 'Parking'} <ArrowUpDown size={11} />
                   </th>
                   <th onClick={() => handleSort('liveTemp')}>
-                    {isZh ? '實時氣溫' : 'Temp'} <ArrowUpDown size={11} />
+                    {isZh ? '氣溫' : 'Temp'} <ArrowUpDown size={11} />
                   </th>
                   <th onClick={() => handleSort('liveAqhi')}>
                     AQHI <ArrowUpDown size={11} />
@@ -364,14 +393,24 @@ export default function AnalyticsView({
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           {reg ? `${isZh ? reg.short_zh : reg.short_en} · ` : ''}
-                          {isZh ? row.name_en : row.name_zh}
+                          {row.schoolNet ? `${isZh ? '校網' : 'Net'} ${row.schoolNet}` : isZh ? row.name_en : row.name_zh}
                         </div>
                       </td>
                       <td className="num">{row.population?.toLocaleString()}</td>
-                      <td className="num">{row.density?.toLocaleString()}</td>
                       <td className="num">HK${row.medianIncome?.toLocaleString()}</td>
                       <td className="num">HK${row.propertyPriceSqft?.toLocaleString()}</td>
+                      <td className="num">
+                        {row.rentalYieldPct != null ? `${row.rentalYieldPct}%` : '—'}
+                      </td>
+                      <td className="num">
+                        {row.commercialIndex != null ? `${row.commercialIndex}` : '—'}
+                      </td>
                       <td className="num">{row.transitScore}/100</td>
+                      <td className="num">
+                        {row.liveParkingSpaces != null
+                          ? row.liveParkingSpaces.toLocaleString()
+                          : '—'}
+                      </td>
                       <td className="num">
                         {row.liveTemp != null ? `${row.liveTemp}°C` : '—'}
                       </td>

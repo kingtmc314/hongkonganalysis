@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Activity,
+  Car,
   CloudSun,
   Cross,
   Layers,
@@ -31,6 +32,7 @@ export default function LeftControlPanel({
   onSelectEntity,
   sidebarOpen,
   onCloseSidebar,
+  carparkCount,
 }) {
   const isZh = lang === 'zh';
   const [query, setQuery] = useState('');
@@ -44,7 +46,8 @@ export default function LeftControlPanel({
           item.name_en.toLowerCase().includes(q) ||
           item.name_zh.toLowerCase().includes(q) ||
           (item.tag_en && item.tag_en.toLowerCase().includes(q)) ||
-          (item.tag_zh && item.tag_zh.toLowerCase().includes(q))
+          (item.tag_zh && item.tag_zh.toLowerCase().includes(q)) ||
+          (item.schoolNet && String(item.schoolNet).includes(q))
       )
       .slice(0, 10);
   }, [query, allSearchableItems]);
@@ -64,7 +67,7 @@ export default function LeftControlPanel({
       {/* Search */}
       <div className="sidebar-section">
         <div className="section-title">
-          <span>{isZh ? '搜尋地區 / 分區' : 'Search Regions & Sub-Districts'}</span>
+          <span>{isZh ? '搜尋地區 / 分區 / 校網' : 'Search Areas & School Nets'}</span>
         </div>
         <div className="search-wrap">
           <Search size={14} className="search-icon" />
@@ -76,8 +79,8 @@ export default function LeftControlPanel({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               isZh
-                ? '搜尋中環、啟德、將軍澳、元朗…'
-                : 'Search Central, Kai Tak, Sha Tin…'
+                ? '搜尋中環、啟德、34校網、元朗…'
+                : 'Search Central, Kai Tak, Net 11…'
             }
           />
         </div>
@@ -99,6 +102,7 @@ export default function LeftControlPanel({
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                     {isZh ? item.name_en : item.name_zh}
+                    {item.schoolNet ? ` · ${isZh ? '校網' : 'Net'} ${item.schoolNet}` : ''}
                   </div>
                 </div>
                 <span className="search-tag">{levelLabels[item.level]}</span>
@@ -108,7 +112,7 @@ export default function LeftControlPanel({
         )}
       </div>
 
-      {/* Geographic Granularity: Regional + 18 Districts + Sub-Districts (分區) */}
+      {/* Geographic Granularity: Regional + 18 Districts + 54 Sub-Districts */}
       <div className="sidebar-section">
         <div className="section-title">
           <span>{isZh ? '地理層級 (區域 / 18區 / 分區)' : 'Geographic Level'}</span>
@@ -162,10 +166,10 @@ export default function LeftControlPanel({
         </div>
       </div>
 
-      {/* Choropleth Data Layer */}
+      {/* Choropleth Data Layer (19 Comprehensive Indicators) */}
       <div className="sidebar-section">
         <div className="section-title">
-          <span>{isZh ? '數據圖層 (色階指標)' : 'Data Layer (Choropleth)'}</span>
+          <span>{isZh ? '數據圖層 (19項指標)' : 'Data Layer (19 Metrics)'}</span>
           <Layers size={13} />
         </div>
         {METRIC_GROUPS.map((grp) => (
@@ -234,6 +238,21 @@ export default function LeftControlPanel({
           </label>
           <label className="toggle-row">
             <span className="toggle-left">
+              <Car size={15} color="#0284c7" />
+              <span>
+                {isZh
+                  ? `實時停車場空位 (${carparkCount || 570}+)`
+                  : `Live Carparks (${carparkCount || 570}+)`}
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={overlays.carparks}
+              onChange={() => toggleOverlay('carparks')}
+            />
+          </label>
+          <label className="toggle-row">
+            <span className="toggle-left">
               <TrainFront size={15} color="#0f172a" />
               <span>{isZh ? '港鐵鐵路網絡 (8線)' : 'MTR Rail Network'}</span>
             </span>
@@ -258,17 +277,18 @@ export default function LeftControlPanel({
         </div>
       </div>
 
-      {/* Basemap & Spatial Tools */}
+      {/* Basemap (Official HK LandsD + Fallbacks) & Spatial Tools */}
       <div className="sidebar-section">
         <div className="section-title">
-          <span>{isZh ? '地圖底圖與測距工具' : 'Basemap & GIS Tools'}</span>
+          <span>{isZh ? '官方地圖底圖與測距' : 'Official HK Basemaps & Tools'}</span>
         </div>
         <div className="basemap-grid">
           {[
+            { id: 'hk_topo', en: 'HK LandsD Topo', zh: '地政總署地圖' },
+            { id: 'hk_imagery', en: 'HK Aerial', zh: '地政總署航拍' },
             { id: 'light', en: 'Carto Light', zh: '簡潔淺色' },
-            { id: 'voyager', en: 'Street Map', zh: '標準街道' },
+            { id: 'osm', en: 'OpenStreetMap', zh: 'OSM 街道' },
             { id: 'dark', en: 'Dark Slate', zh: '深色夜視' },
-            { id: 'satellite', en: 'Satellite', zh: '衛星影像' },
           ].map((bm) => (
             <button
               key={bm.id}

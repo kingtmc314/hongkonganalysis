@@ -14,7 +14,7 @@ export default function App() {
   const [geoLevel, setGeoLevel] = useState('district'); // 'region' | 'district' | 'subdistrict'
   const [regionFilter, setRegionFilter] = useState('all'); // 'all' | 'hki' | 'kln' | 'nt'
   const [activeMetric, setActiveMetric] = useState('medianIncome');
-  const [basemap, setBasemap] = useState('light');
+  const [basemap, setBasemap] = useState('hk_topo'); // Default to Official HK LandsD GeoInfo Map
   const [measureMode, setMeasureMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -22,6 +22,7 @@ export default function App() {
     weather: true,
     aqhi: false,
     hospitals: false,
+    carparks: false,
     mtr: true,
     subdistricts: false,
   });
@@ -55,7 +56,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [loadLive]);
 
-  // Enrich 18 Districts with live metrics
+  // Enrich 18 Districts with live metrics (HKO, EPD, HA, TD)
   const enrichedDistricts = useMemo(() => {
     const liveMap = liveData?.districtLiveMap || {};
     return DISTRICTS.map((d) => ({
@@ -70,7 +71,7 @@ export default function App() {
     [enrichedDistricts]
   );
 
-  // Enrich 54 Sub-Districts (分區) with parent district live weather/AQHI/A&E
+  // Enrich 54 Sub-Districts (分區) with parent district live metrics
   const enrichedSubdistricts = useMemo(() => {
     const dMap = Object.fromEntries(enrichedDistricts.map((d) => [d.id, d]));
     return SUBDISTRICTS.map((s) => {
@@ -81,6 +82,7 @@ export default function App() {
         liveRainfall: parent.liveRainfall ?? 0,
         liveAqhi: parent.liveAqhi ?? null,
         liveAedWaitHrs: parent.liveAedWaitHrs ?? null,
+        liveParkingSpaces: parent.liveParkingSpaces ?? null,
         greenSpacePct: parent.greenSpacePct ?? null,
         hospitals: parent.hospitals || [],
       };
@@ -92,7 +94,6 @@ export default function App() {
     [enrichedRegions, enrichedDistricts, enrichedSubdistricts]
   );
 
-  // Resolve active selected entity with latest live values
   const selectedEntity = useMemo(() => {
     if (!selectedKey) return null;
     if (selectedKey.level === 'region') {
@@ -115,14 +116,17 @@ export default function App() {
     const temps = enrichedDistricts.map((d) => d.liveTemp).filter((v) => v != null);
     const aqhis = enrichedDistricts.map((d) => d.liveAqhi).filter((v) => v != null);
     const aeds = enrichedDistricts.map((d) => d.liveAedWaitHrs).filter((v) => v != null);
+    const parks = enrichedDistricts.map((d) => d.liveParkingSpaces).filter((v) => v != null);
 
     return {
       totalPop,
       medianIncome: Math.round(weighted('medianIncome')),
       avgPriceSqft: Math.round(weighted('propertyPriceSqft')),
+      avgYield: Number(weighted('rentalYieldPct').toFixed(2)),
       avgTemp: avgOf(temps),
       avgAqhi: avgOf(aqhis),
       avgAedWaitHrs: avgOf(aeds),
+      totalParking: parks.length ? parks.reduce((a, b) => a + b, 0) : null,
     };
   }, [enrichedDistricts]);
 
@@ -194,6 +198,7 @@ export default function App() {
             onSelectEntity={handleSelectEntity}
             sidebarOpen={sidebarOpen}
             onCloseSidebar={() => setSidebarOpen(false)}
+            carparkCount={liveData?.carparks?.length || 0}
           />
 
           <HKMapCanvas
