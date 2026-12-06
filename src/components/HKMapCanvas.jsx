@@ -247,7 +247,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if (overlays.bus_stops && !busStops) {
-      fetch('./data/hk-bus-stops.json?v=6')
+      fetch('./data/hk-bus-stops.json?v=7')
         .then((r) => r.json())
         .then((d) => setBusStops(d))
         .catch(() => {});
