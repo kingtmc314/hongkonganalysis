@@ -524,7 +524,7 @@ export default function LeftControlPanel({
                     className="child-row"
                     style={{ padding: '6px 8px' }}
                     onClick={() => {
-                      onFocusPoi(s.lat, s.lng, 'schools');
+                      onFocusPoi(s.lat, s.lng, 'schools', s);
                       onCloseSidebar();
                     }}
                   >
@@ -601,7 +601,7 @@ export default function LeftControlPanel({
                   {privateHospitalsData.map((h) => (
                     <button
                       key={h.id}
-                      onClick={() => onFocusPoi(h.lat, h.lng, 'private_hospitals')}
+                      onClick={() => onFocusPoi(h.lat, h.lng, 'private_hospitals', h)}
                       style={{
                         textAlign: 'left',
                         padding: '5px 7px',

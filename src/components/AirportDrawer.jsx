@@ -686,7 +686,7 @@ export default function AirportDrawer({
                     <button
                       key={idx}
                       className="child-row"
-                      onClick={() => onFocusPoi(f.lat, f.lng, 'airport')}
+                      onClick={() => onFocusPoi(f.lat, f.lng, 'airport', f)}
                     >
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="child-name">{isZh ? f.zh : f.en}</div>

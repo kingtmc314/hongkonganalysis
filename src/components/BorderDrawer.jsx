@@ -219,7 +219,7 @@ export default function BorderDrawer({
               >
                 <div
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, cursor: 'pointer' }}
-                  onClick={() => onFocusPoi(cp.lat, cp.lng, 'border_ports')}
+                  onClick={() => onFocusPoi(cp.lat, cp.lng, 'border_ports', cp)}
                 >
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-primary)' }}>

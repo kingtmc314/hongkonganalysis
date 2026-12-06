@@ -9,6 +9,7 @@ import InspectorDrawer from './components/InspectorDrawer';
 import LeftControlPanel from './components/LeftControlPanel';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
+import PoiDetailDrawer from './components/PoiDetailDrawer';
 import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
 import TopBar from './components/TopBar';
@@ -88,6 +89,7 @@ export default function App() {
   const [showRunningDrawer, setShowRunningDrawer] = useState(false);
   const [showAirportDrawer, setShowAirportDrawer] = useState(false);
   const [showBorderDrawer, setShowBorderDrawer] = useState(false);
+  const [selectedPoi, setSelectedPoi] = useState(null);
   const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, simulated? }
   const [locLoading, setLocLoading] = useState(false);
   const [locError, setLocError] = useState(null);
@@ -283,6 +285,7 @@ export default function App() {
 
   const handleSelectEntity = useCallback((entity) => {
     if (!entity) return;
+    setSelectedPoi(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
     setShowRunningDrawer(false);
@@ -301,6 +304,7 @@ export default function App() {
 
   const handleSelectMtrStation = useCallback((code) => {
     if (!code) return;
+    setSelectedPoi(null);
     setSelectedKey(null);
     setShowNearbyDrawer(false);
     setShowRunningDrawer(false);
@@ -316,6 +320,7 @@ export default function App() {
   }, []);
 
   const handleOpenRunningDrawer = useCallback(() => {
+    setSelectedPoi(null);
     setSelectedKey(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
@@ -332,6 +337,7 @@ export default function App() {
   }, []);
 
   const handleOpenAirportDrawer = useCallback(() => {
+    setSelectedPoi(null);
     setSelectedKey(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
@@ -349,6 +355,7 @@ export default function App() {
   }, []);
 
   const handleOpenBorderDrawer = useCallback(() => {
+    setSelectedPoi(null);
     setSelectedKey(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
@@ -493,6 +500,7 @@ export default function App() {
 
   const handleSimulateLocation = useCallback((lat, lng) => {
     setLocError(null);
+    setSelectedPoi(null);
     setShowRunningDrawer(false);
     setShowAirportDrawer(false);
     setShowBorderDrawer(false);
@@ -559,11 +567,19 @@ export default function App() {
     [handleOpenAirportDrawer, handleOpenBorderDrawer]
   );
 
-  const handleFocusPoi = useCallback((lat, lng, overlayKey) => {
+  const handleSelectPoi = useCallback((poi) => {
+    if (!poi) return;
+    setSelectedPoi(poi);
+  }, []);
+
+  const handleFocusPoi = useCallback((lat, lng, overlayKey, poiData = null) => {
     if (overlayKey) {
       setOverlays((prev) => (prev[overlayKey] ? prev : { ...prev, [overlayKey]: true }));
     }
     setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
+    if (poiData) {
+      setSelectedPoi({ ...poiData, lat, lng, overlayKey });
+    }
   }, []);
 
   const handleInspectOnMap = useCallback(
@@ -693,10 +709,33 @@ export default function App() {
             onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
+            onSelectPoi={handleSelectPoi}
             flyTarget={flyTarget}
           />
 
-          {showBorderDrawer && (
+          {selectedPoi && (
+            <PoiDetailDrawer
+              lang={lang}
+              poi={selectedPoi}
+              userLocation={userLocation}
+              districts={enrichedDistricts}
+              subdistricts={enrichedSubdistricts}
+              hasReturnDrawer={Boolean(
+                showBorderDrawer ||
+                  showAirportDrawer ||
+                  showRunningDrawer ||
+                  showNearbyDrawer ||
+                  selectedMtrStation ||
+                  selectedEntity
+              )}
+              onSelectMtrStation={handleSelectMtrStation}
+              onSimulateLocation={handleSimulateLocation}
+              onRecenter={(lat, lng) => setFlyTarget({ center: [lat, lng], zoom: 17, ts: Date.now() })}
+              onClose={() => setSelectedPoi(null)}
+            />
+          )}
+
+          {!selectedPoi && showBorderDrawer && (
             <BorderDrawer
               lang={lang}
               borderData={borderData}
@@ -710,7 +749,7 @@ export default function App() {
             />
           )}
 
-          {!showBorderDrawer && showAirportDrawer && (
+          {!selectedPoi && !showBorderDrawer && showAirportDrawer && (
             <AirportDrawer
               lang={lang}
               airportData={airportData}
@@ -725,7 +764,7 @@ export default function App() {
             />
           )}
 
-          {!showBorderDrawer && !showAirportDrawer && showRunningDrawer && (
+          {!selectedPoi && !showBorderDrawer && !showAirportDrawer && showRunningDrawer && (
             <SmartRunningDrawer
               lang={lang}
               fitnessData={fitnessData}
@@ -743,7 +782,7 @@ export default function App() {
             />
           )}
 
-          {!showBorderDrawer && !showAirportDrawer && !showRunningDrawer && showNearbyDrawer && (
+          {!selectedPoi && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && showNearbyDrawer && (
             <NearbyLocationDrawer
               lang={lang}
               userLocation={userLocation}
@@ -766,7 +805,7 @@ export default function App() {
             />
           )}
 
-          {!showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
+          {!selectedPoi && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
             <MtrLiveDrawer
               lang={lang}
               stationCode={selectedMtrStation}
@@ -775,7 +814,7 @@ export default function App() {
             />
           )}
 
-          {!showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
+          {!selectedPoi && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
             <InspectorDrawer
               lang={lang}
               entity={selectedEntity}

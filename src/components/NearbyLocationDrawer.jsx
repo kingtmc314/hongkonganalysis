@@ -393,7 +393,7 @@ export default function NearbyLocationDrawer({
               <button
                 key={`${overlayKey}-${idx}-${it.lat}-${it.lng}`}
                 className="child-row"
-                onClick={() => onFocusPoi(it.lat, it.lng, overlayKey)}
+                onClick={() => onFocusPoi(it.lat, it.lng, overlayKey, it)}
               >
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="child-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -925,10 +925,10 @@ export default function NearbyLocationDrawer({
                               </div>
                               <button
                                 className="btn btn-sm"
-                                onClick={() => onFocusPoi(stop.lat, stop.lng, 'bus_stops')}
+                                onClick={() => onFocusPoi(stop.lat, stop.lng, 'bus_stops', stop)}
                                 style={{ padding: '2px 7px', fontSize: 10.5, flexShrink: 0 }}
                               >
-                                {isZh ? '地圖 ›' : 'Map ›'}
+                                {isZh ? '詳情 ›' : 'Info ›'}
                               </button>
                             </div>
 
@@ -1147,10 +1147,10 @@ export default function NearbyLocationDrawer({
                               </div>
                               <button
                                 className="btn btn-sm"
-                                onClick={() => onFocusPoi(st.lat, st.lng, 'light_rail')}
+                                onClick={() => onFocusPoi(st.lat, st.lng, 'light_rail', st)}
                                 style={{ padding: '2px 7px', fontSize: 10.5, flexShrink: 0 }}
                               >
-                                {isZh ? '地圖 ›' : 'Map ›'}
+                                {isZh ? '詳情 ›' : 'Info ›'}
                               </button>
                             </div>
 
@@ -1248,7 +1248,7 @@ export default function NearbyLocationDrawer({
                           <button
                             key={cp.id}
                             className="child-row"
-                            onClick={() => onFocusPoi(cp.lat, cp.lng, 'carparks')}
+                            onClick={() => onFocusPoi(cp.lat, cp.lng, 'carparks', cp)}
                           >
                             <div style={{ minWidth: 0, flex: 1 }}>
                               <div className="child-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -1346,7 +1346,7 @@ export default function NearbyLocationDrawer({
                           <button
                             key={h.apiName}
                             className="child-row"
-                            onClick={() => onFocusPoi(h.lat, h.lng, 'hospitals')}
+                            onClick={() => onFocusPoi(h.lat, h.lng, 'hospitals', h)}
                           >
                             <div>
                               <div className="child-name">{isZh ? h.name_zh : h.apiName}</div>
@@ -1379,7 +1379,7 @@ export default function NearbyLocationDrawer({
                           <button
                             key={h.id}
                             className="child-row"
-                            onClick={() => onFocusPoi(h.lat, h.lng, 'private_hospitals')}
+                            onClick={() => onFocusPoi(h.lat, h.lng, 'private_hospitals', h)}
                           >
                             <div style={{ minWidth: 0, flex: 1 }}>
                               <div className="child-name">{isZh ? h.zh : h.en}</div>

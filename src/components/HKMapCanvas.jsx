@@ -110,9 +110,12 @@ export default function HKMapCanvas({
   onSelectRunRoute,
   onSelectEntity,
   onSelectMtrStation,
+  onSelectPoi,
   flyTarget,
 }) {
   const isZh = lang === 'zh';
+  const onSelectPoiRef = useRef(onSelectPoi);
+  onSelectPoiRef.current = onSelectPoi;
   const mapElRef = useRef(null);
   const mapRef = useRef(null);
   const tileRef = useRef(null);
@@ -743,6 +746,7 @@ export default function HKMapCanvas({
           `${isZh ? '實時氣溫' : 'Live Temp'}: <strong>${st.temp}°C</strong><br/>` +
           `<span style="color:#64748b;font-size:11px">HKO Open Data</span>`
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...st, overlayKey: 'weather' }));
       m.addTo(group);
     });
     group.addTo(map);
@@ -775,6 +779,7 @@ export default function HKMapCanvas({
           `AQHI: <strong>${st.aqhi} (${isZh ? style.label_zh : style.label_en})</strong><br/>` +
           `<span style="color:#64748b;font-size:11px">EPD Real-Time</span>`
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...st, overlayKey: 'aqhi' }));
       m.addTo(group);
     });
     group.addTo(map);
@@ -806,6 +811,7 @@ export default function HKMapCanvas({
           `${isZh ? '緊急 (中位數)' : 'Urgent (T3 p50)'}: ${h.t3p50 || '—'}<br/>` +
           `<span style="color:#64748b;font-size:11px">Hospital Authority Live</span>`
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...h, overlayKey: 'hospitals' }));
       m.addTo(group);
     });
     group.addTo(map);
@@ -841,6 +847,7 @@ export default function HKMapCanvas({
           `<div style="font-size:11px;color:#475569;margin-top:4px">📍 ${isZh ? h.addrZh : h.addrEn}<br/>📞 <a href="tel:${h.phone.replace(/\s+/g, '')}" style="color:#0284c7;font-weight:600">${h.phone}</a> · <a href="${h.url}" target="_blank" rel="noopener noreferrer" style="color:#7e22ce;font-weight:600">${isZh ? '官方網站 ↗' : 'Website ↗'}</a></div>` +
         `</div>`
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...h, overlayKey: 'private_hospitals' }));
       m.addTo(group);
     });
     group.addTo(map);
@@ -880,6 +887,7 @@ export default function HKMapCanvas({
           `${isZh ? '實時私家車空位' : 'Live Vacant Spaces'}: <strong style="color:${color}">${cp.vacancy}</strong><br/>` +
           `<span style="color:#64748b;font-size:11px">${cp.district || ''} · TD Live (${cp.lastupdate?.slice(11, 16) || ''})</span>`
       );
+      marker.on('click', () => onSelectPoiRef.current?.({ ...cp, overlayKey: 'carparks' }));
       marker.addTo(group);
     });
     group.addTo(map);
@@ -949,6 +957,7 @@ export default function HKMapCanvas({
           `${formatStatusPopupHtml(openSt)}` +
           `<span style="color:#64748b;font-size:10.5px">${isZh ? st.name_en : st.name_zh} · TD Official</span>`
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...st, overlayKey: isTram ? 'tram' : 'ferry' }));
       m.addTo(group);
     });
 
@@ -1000,6 +1009,7 @@ export default function HKMapCanvas({
               ? `<span style="color:#64748b;font-size:10.5px">${isZh ? pt.name_en : pt.name_zh}</span>`
               : '')
         );
+        m.on('click', () => onSelectPoiRef.current?.({ ...pt, overlayKey: cfg.key }));
         m.addTo(group);
       });
     });
@@ -1092,6 +1102,7 @@ export default function HKMapCanvas({
 
       m.on('click', async (e) => {
         L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...st, overlayKey: 'light_rail' });
         m.openPopup();
         try {
           const res = await fetch(
@@ -1166,6 +1177,7 @@ export default function HKMapCanvas({
           `<div style="font-size:11px;color:#475569;margin-top:2px">${b.addr}</div>` +
           `<div style="font-size:10px;color:#94a3b8;margin-top:2px">HKMA Official Bank Locator</div>`
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...b, overlayKey: 'banks' }));
       m.addTo(group);
     });
 
@@ -1290,6 +1302,7 @@ export default function HKMapCanvas({
             }</span><br/>` +
             stHtml
         );
+        m.on('click', () => onSelectPoiRef.current?.({ ...w, overlayKey: w.paid ? 'water_paid' : 'water_free' }));
         m.addTo(group);
       });
     }
@@ -1317,6 +1330,7 @@ export default function HKMapCanvas({
               isZh ? '設有免費飲水機、更衣室、淋浴及儲物櫃' : 'Free water fountain, changing room, showers & lockers'
             }</span>`
         );
+        m.on('click', () => onSelectPoiRef.current?.({ ...sg, overlayKey: 'sports_grounds' }));
         m.addTo(group);
       });
     }
@@ -1341,6 +1355,7 @@ export default function HKMapCanvas({
             }</span><br/>` +
             stHtml
         );
+        m.on('click', () => onSelectPoiRef.current?.({ ...g, overlayKey: 'fitness_247' }));
         m.addTo(group);
       });
     }
@@ -1365,6 +1380,7 @@ export default function HKMapCanvas({
             } · ${lk.fee}</span><br/>` +
             stHtml
         );
+        m.on('click', () => onSelectPoiRef.current?.({ ...lk, overlayKey: 'sports_lockers' }));
         m.addTo(group);
       });
     }
@@ -1419,6 +1435,7 @@ export default function HKMapCanvas({
             }${t.access ? ` · ${t.access}` : ''}</span><br/>` +
             stHtml
         );
+        m.on('click', () => onSelectPoiRef.current?.({ ...t, overlayKey: 'toilets' }));
         m.addTo(group);
       });
     }
@@ -1442,6 +1459,7 @@ export default function HKMapCanvas({
             }${s.brand ? ` · ${s.brand}` : ''}</span><br/>` +
             stHtml
         );
+        m.on('click', () => onSelectPoiRef.current?.({ ...s, overlayKey: 'supply_stations' }));
         m.addTo(group);
       });
     }
@@ -1467,6 +1485,7 @@ export default function HKMapCanvas({
             `<div style="font-size:11px;color:#64748b;margin-top:2px">${st.hours}</div>` +
             `<div style="font-size:10.5px;color:#94a3b8;margin-top:2px">${isZh ? c.type || '社區診所' : 'Medical Clinic / Out-Patient'}</div>`
         );
+        m.on('click', () => onSelectPoiRef.current?.({ ...c, overlayKey: 'clinics' }));
         m.addTo(group);
       });
     }
@@ -1522,6 +1541,7 @@ export default function HKMapCanvas({
           `<br/>` + stHtml +
           (s.addr ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px">${s.addr}</div>` : '')
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...s, overlayKey: 'schools' }));
       m.addTo(group);
     });
 
@@ -1711,6 +1731,7 @@ export default function HKMapCanvas({
       );
 
       m.on('click', async () => {
+        onSelectPoiRef.current?.({ ...st, name_zh: st.zh, name_en: st.en, overlayKey: 'bus_stops' });
         try {
           const now = Date.now();
           const targets = st.subStops?.length
@@ -1947,6 +1968,7 @@ export default function HKMapCanvas({
       });
 
       m.on('click', () => {
+        onSelectPoiRef.current?.({ ...cam, name_zh: cam.zh, name_en: cam.en, overlayKey: 'traffic_cctv' });
         const ts = Date.now();
         m.bindPopup(
           `<div style="min-width:220px">` +
@@ -2074,6 +2096,7 @@ export default function HKMapCanvas({
           `<span style="color:#0369a1;font-weight:700;font-size:11.5px">${f.cat}</span><br/>` +
           `<div style="display:inline-block;margin:4px 0 2px;padding:2px 7px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:10.5px">🟢 ${f.hours}</div>`
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...f, overlayKey: 'airport' }));
       m.addTo(group);
     });
 
@@ -2141,6 +2164,7 @@ export default function HKMapCanvas({
         `</div>`,
         { maxWidth: 330 }
       );
+      m.on('click', () => onSelectPoiRef.current?.({ ...cp, overlayKey: 'border_ports' }));
       m.addTo(group);
     });
 
@@ -2175,6 +2199,7 @@ export default function HKMapCanvas({
           fillOpacity: 0.94,
         })
           .bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><br/><span style="color:#059669;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
+          .on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'ev_chargers' }))
           .addTo(group);
       });
     }
@@ -2192,6 +2217,7 @@ export default function HKMapCanvas({
           fillOpacity: 0.95,
         })
           .bindPopup(`<strong>🫀 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#dc2626;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
+          .on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'aed' }))
           .addTo(group);
       });
     }
@@ -2209,6 +2235,7 @@ export default function HKMapCanvas({
           fillOpacity: 0.92,
         })
           .bindPopup(`<strong>💊 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#047857;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
+          .on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'pharmacies' }))
           .addTo(group);
       });
     }
