@@ -276,7 +276,7 @@ export default function HKMapCanvas({
   }, [geoLevel, regions, districts, subdistricts, activeMetric]);
 
   useEffect(() => {
-    fetch('./data/hk-18-districts.geojson?v=3')
+    fetch('./data/hk-18-districts.geojson?v=4')
       .then((r) => r.json())
       .then((data) => setGeoJson(data))
       .catch((err) => console.error('Failed to load HK GeoJSON:', err));
