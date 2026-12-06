@@ -28,8 +28,8 @@ export default class ErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div
-          className="detail-drawer"
+        <aside
+          className="inspector"
           style={{
             padding: 16,
             display: 'flex',
@@ -63,7 +63,7 @@ export default class ErrorBoundary extends Component {
               重試
             </button>
           </div>
-        </div>
+        </aside>
       );
     }
     return this.props.children;

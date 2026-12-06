@@ -133,57 +133,71 @@ export default function SopcWaitingDrawer({
   };
 
   return (
-    <aside className={`detail-drawer ${isPeek ? 'sheet-peek' : ''}`}>
+    <aside className={`inspector ${isPeek ? 'sheet-peek' : ''}`} aria-label="HA Specialist Outpatient Waiting Times">
+      <div
+        className="sheet-handle"
+        onClick={() => setIsPeek((v) => !v)}
+        title={isZh ? '點擊縮細／展開面板' : 'Tap to collapse / expand'}
+      />
       {/* Header */}
-      <div className="drawer-header" style={{ background: 'linear-gradient(135deg, #0f766e, #0369a1)', color: '#fff' }}>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 15, fontWeight: 900 }}>
-              🩺 {isZh ? '醫院專科 · 專職醫療 · 預約手術輪候' : 'HA Specialist, Allied Health & Surgery'}
-            </span>
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 800,
-                padding: '1px 7px',
-                borderRadius: 999,
-                background: 'rgba(255,255,255,0.2)',
-              }}
-            >
-              {isZh ? '8專科 · 12專職醫療 · 2手術' : '8 Specs · 12 Allied · 2 Surgeries'}
-            </span>
-          </div>
-          {sopcData?.period && (
-            <div style={{ fontSize: 10.5, opacity: 0.9, marginTop: 2 }}>
-              {isZh
-                ? `統計期：${sopcData.period.from} 至 ${sopcData.period.to} · 下次更新：${sopcData.period.nextUpdateZh}`
-                : `Period: ${sopcData.period.from} – ${sopcData.period.to} · Next: ${sopcData.period.nextUpdateEn}`}
+      <div
+        className="inspector-header"
+        style={{
+          background: 'linear-gradient(135deg, #0f766e, #0369a1)',
+          color: '#fff',
+          ...(isPeek ? { padding: '8px 12px 10px' } : {}),
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 14.5, fontWeight: 900 }}>
+                🩺 {isZh ? '醫院專科 · 專職醫療 · 預約手術' : 'HA Specialist, Allied & Surgery'}
+              </span>
+              <span
+                style={{
+                  fontSize: 9.8,
+                  fontWeight: 800,
+                  padding: '1px 6px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.22)',
+                }}
+              >
+                {isZh ? '8專科 · 12專職醫療 · 2手術' : '8 Specs · 12 Allied · 2 Surgeries'}
+              </span>
             </div>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setIsPeek((v) => !v)}
-            style={{ background: 'rgba(255,255,255,0.18)', border: 'none', color: '#fff', padding: '4px 7px' }}
-            title={isPeek ? (isZh ? '展開' : 'Expand') : (isZh ? '縮細睇地圖' : 'Peek Map')}
-          >
-            {isPeek ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={onClose}
-            style={{ background: 'rgba(255,255,255,0.18)', border: 'none', color: '#fff', padding: '4px 7px' }}
-          >
-            <X size={14} />
-          </button>
+            {!isPeek && sopcData?.period && (
+              <div style={{ fontSize: 10.2, opacity: 0.9, marginTop: 3 }}>
+                {isZh
+                  ? `統計期：${sopcData.period.from} 至 ${sopcData.period.to} · 下次更新：${sopcData.period.nextUpdateZh}`
+                  : `Period: ${sopcData.period.from} – ${sopcData.period.to} · Next: ${sopcData.period.nextUpdateEn}`}
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setIsPeek((v) => !v)}
+              style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', padding: '4px 7px' }}
+              title={isPeek ? (isZh ? '展開' : 'Expand') : (isZh ? '縮細睇地圖' : 'Peek Map')}
+            >
+              {isPeek ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={onClose}
+              style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', padding: '4px 7px' }}
+            >
+              <X size={14} />
+            </button>
+          </div>
         </div>
       </div>
 
       {!isPeek && (
-        <div className="drawer-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="inspector-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {!sopcData ? (
             <div style={{ padding: 20, textAlign: 'center', fontSize: 12, color: '#64748b' }}>
               🔄 {isZh ? '正在載入醫管局專科門診官方輪候數據…' : 'Loading official HA SOPC data…'}
