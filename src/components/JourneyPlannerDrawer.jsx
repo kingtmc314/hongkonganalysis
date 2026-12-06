@@ -42,7 +42,7 @@ export default function JourneyPlannerDrawer({
         .catch(() => {});
     }
     if (!lightRailData) {
-      fetch('./data/hk-light-rail.json?v=2')
+      fetch('./data/hk-light-rail.json?v=3')
         .then((r) => (r.ok ? r.json() : null))
         .then((lr) => {
           if (!cancelled && lr) setLightRailData(lr);
@@ -134,8 +134,8 @@ export default function JourneyPlannerDrawer({
   }, [places, placeQuery]);
 
   const plans = useMemo(
-    () => planHongKongJourney({ origin, dest, busStops, gmbStops, lightRailData, tramFerryData, lang }),
-    [origin, dest, busStops, gmbStops, lightRailData, tramFerryData, lang]
+    () => planHongKongJourney({ origin, dest, busStops, gmbStops, lightRailData, tramFerryData, mtrGeoJson, lang }),
+    [origin, dest, busStops, gmbStops, lightRailData, tramFerryData, mtrGeoJson, lang]
   );
 
   const filteredPlans = useMemo(() => {

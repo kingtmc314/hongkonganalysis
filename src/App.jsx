@@ -100,6 +100,8 @@ export default function App() {
   const [routeIndex, setRouteIndex] = useState(null);
   const [energyStations, setEnergyStations] = useState(null);
   const [busStopsAll, setBusStopsAll] = useState(null);
+  const [lightRailData, setLightRailData] = useState(null);
+  const [mtrGeoJson, setMtrGeoJson] = useState(null);
   const [weatherSuite, setWeatherSuite] = useState(null);
   const [trafficData, setTrafficData] = useState(null);
   const [cityLive, setCityLive] = useState(null);
@@ -121,6 +123,8 @@ export default function App() {
   const [showWeatherDrawer, setShowWeatherDrawer] = useState(false);
   const [showAlertsDrawer, setShowAlertsDrawer] = useState(false);
   const [activeRouteOverlay, setActiveRouteOverlay] = useState(null);
+  const [requestedRoute, setRequestedRoute] = useState(null);
+  const [routeReturnContext, setRouteReturnContext] = useState(null);
   const [activeJourneyOverlay, setActiveJourneyOverlay] = useState(null);
   const [journeyDest, setJourneyDest] = useState(null);
   const [selectedPoi, setSelectedPoi] = useState(null);
@@ -269,12 +273,16 @@ export default function App() {
       fetch('./data/hk-gmb-stops.json?v=1').then((r) => r.json()),
       fetch('./data/hk-route-index.json?v=1').then((r) => r.json()),
       fetch('./data/hk-energy-stations.json?v=1').then((r) => r.json()),
-      fetch('./data/hk-bus-stops.json?v=8').then((r) => r.json()),
-    ]).then(([gmbRes, idxRes, engRes, busRes]) => {
+      fetch('./data/hk-bus-stops.json?v=9').then((r) => r.json()),
+      fetch('./data/hk-light-rail.json?v=3').then((r) => r.json()),
+      fetch('./data/hk-mtr-routes.geojson?v=6').then((r) => r.json()),
+    ]).then(([gmbRes, idxRes, engRes, busRes, lrtRes, mtrRes]) => {
       if (gmbRes.status === 'fulfilled') setGmbStops(gmbRes.value);
       if (idxRes.status === 'fulfilled') setRouteIndex(idxRes.value);
       if (engRes.status === 'fulfilled') setEnergyStations(engRes.value);
       if (busRes.status === 'fulfilled') setBusStopsAll(busRes.value);
+      if (lrtRes.status === 'fulfilled') setLightRailData(lrtRes.value);
+      if (mtrRes.status === 'fulfilled') setMtrGeoJson(mtrRes.value);
     });
 
     refreshBorderData();
@@ -452,6 +460,8 @@ export default function App() {
   const handleOpenRouteSearch = useCallback(() => {
     const next = !showRouteSearchDrawer;
     closeAllDrawers();
+    setRouteReturnContext(null);
+    setRequestedRoute(null);
     if (next) {
       setShowRouteSearchDrawer(true);
     } else {
@@ -459,6 +469,60 @@ export default function App() {
     }
     setActiveView('map');
   }, [showRouteSearchDrawer, closeAllDrawers]);
+
+  const handleInspectRoute = useCallback(
+    (req) => {
+      if (!req?.route) return;
+      const returnCtx =
+        req.returnContext ||
+        (selectedPoi
+          ? {
+              type: 'poi',
+              poi: selectedPoi,
+              label:
+                lang === 'zh'
+                  ? selectedPoi.name_zh || selectedPoi.zh || selectedPoi.name || ''
+                  : selectedPoi.name_en || selectedPoi.en || selectedPoi.name || '',
+            }
+          : selectedMtrStation
+          ? {
+              type: 'mtr',
+              stationCode: selectedMtrStation,
+              label: MTR_STATIONS[selectedMtrStation]
+                ? lang === 'zh'
+                  ? `${MTR_STATIONS[selectedMtrStation].name_zh}站`
+                  : `${MTR_STATIONS[selectedMtrStation].name_en} Stn`
+                : selectedMtrStation,
+            }
+          : null);
+      closeAllDrawers();
+      setRouteReturnContext(returnCtx);
+      setRequestedRoute({ ...req, ts: Date.now() });
+      setShowRouteSearchDrawer(true);
+      setActiveView('map');
+    },
+    [closeAllDrawers, selectedPoi, selectedMtrStation, lang]
+  );
+
+  const handleReturnFromRoute = useCallback(() => {
+    const ctx = routeReturnContext;
+    setActiveRouteOverlay(null);
+    setRequestedRoute(null);
+    setShowRouteSearchDrawer(false);
+    setRouteReturnContext(null);
+    if (ctx?.type === 'poi' && ctx.poi) {
+      setSelectedPoi(ctx.poi);
+      const lat = Number(ctx.poi.lat);
+      const lng = Number(ctx.poi.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
+      }
+    } else if (ctx?.type === 'mtr' && ctx.stationCode) {
+      setSelectedMtrStation(ctx.stationCode);
+      const st = MTR_STATIONS[ctx.stationCode];
+      if (st) setFlyTarget({ center: [st.lat, st.lng], zoom: 14, ts: Date.now() });
+    }
+  }, [routeReturnContext]);
 
   const handleOpenJourneyPlanner = useCallback(() => {
     const next = !showJourneyDrawer;
@@ -1087,6 +1151,7 @@ export default function App() {
                   selectedEntity
               )}
               onSelectMtrStation={handleSelectMtrStation}
+              onInspectRoute={handleInspectRoute}
               onFocusPoi={handleFocusPoi}
               onEnableNearbyOverlays={(keys) =>
                 setOverlays((p) => {
@@ -1109,6 +1174,12 @@ export default function App() {
               lang={lang}
               routeIndex={routeIndex}
               gmbStops={gmbStops}
+              busStops={busStopsAll}
+              lightRailData={lightRailData}
+              mtrGeoJson={mtrGeoJson}
+              requestedRoute={requestedRoute}
+              returnContext={routeReturnContext}
+              onReturnBack={handleReturnFromRoute}
               activeRouteOverlay={activeRouteOverlay}
               onSetRouteOverlay={setActiveRouteOverlay}
               onFocusPoi={handleFocusPoi}
@@ -1116,6 +1187,8 @@ export default function App() {
               onClose={() => {
                 setShowRouteSearchDrawer(false);
                 setActiveRouteOverlay(null);
+                setRouteReturnContext(null);
+                setRequestedRoute(null);
               }}
             />
           )}
@@ -1256,6 +1329,7 @@ export default function App() {
               supportData={supportData}
               carparks={liveData?.carparks}
               onSelectStation={handleSelectMtrStation}
+              onInspectRoute={handleInspectRoute}
               onFocusPoi={handleFocusPoi}
               onEnableNearbyOverlays={(keys) =>
                 setOverlays((p) => {

@@ -1,11 +1,63 @@
-export const APP_VERSION = 'v3.3.0';
+export const APP_VERSION = 'v3.4.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.3.0',
+    version: 'v3.4.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '站內點擊路線繼續瀏覽 · 官方新鮮巴士座標重建 · 非圓點特色圖層標示 · 10 線港鐵精確走線',
+    titleEn: 'Clickable Station Route Drill-Down, Fresh Official Bus Stops, Themed Layer Pins & Exact 10-Line Rail Tracks',
+    highlightsZh: '全面升級地圖與互動體驗：全部 10 條港鐵（含港島線複線迴圈）與 11 條輕鐵完全貼合彎曲路軌並升級跨站交匯膠囊圖示；點擊任何巴士/小巴/輕鐵/港鐵站內的路線即開啟完整沿線分站與地圖走線；由四大官方 API/CSV 新鮮重建 5,041 個方向準確巴士站；地圖各圖層換上非圓點特色幾何與主題圖標。',
+    highlightsEn: 'Complete UX & precision upgrade: exact curved track alignment for all 10 MTR & 11 LRT lines with cross-station capsule interchanges; click any route inside Bus, GMB, LRT, or MTR drawers to inspect full route stops; 5,041 freshly rebuilt directional bus stops from official KMB/CTB/MTRB/NLB feeds; distinctive themed badges & 60fps directional canvas shapes.',
+    items: [
+      {
+        type: 'feat',
+        zh: '巴士站／小巴站／輕鐵站／港鐵站路線無縫接續瀏覽：點擊任何站點內的巴士（九巴/城巴/港鐵巴士/嶼巴）、專線小巴、輕鐵或港鐵路線，即直接開啟完整路線沿線分站、地圖彎曲走線、高亮「📍 目前車站」、來回切換與「← 返回」原站；點擊沿途分站可即時續看該站詳情。',
+        en: 'Seamless station-to-route drill-down across all 7 operators (KMB/CTB/MTRB/NLB/GMB/MTR/LRT) with curved track overlays, current-stop auto-scroll & highlight, return button, and stop-by-stop browsing.',
+      },
+      {
+        type: 'fix',
+        zh: '全港 5,041 個巴士站由四大官方 API/CSV 新鮮重建與方向合併：直接從九巴、城巴、港鐵巴士 CSV 及新大嶼山巴士重新擷取 11,438 個原始站位座標（0 舊座標回退），並以並查集（Union-Find）精準合併同方向鄰近站牌及同名總站／交匯處，嚴守異側不誤併。',
+        en: 'Freshly rebuilt hk-bus-stops.json from live KMB, CTB (2,567 stops, 0 fallback), MTR Bus CSV (675 stops), and NLB (66 routes) feeds with strict Union-Find same-direction & PTI merging into 5,041 accurate stops.',
+      },
+      {
+        type: 'feat',
+        zh: '特色非圓點地圖圖層標示：新增 60fps Canvas 矢量圖形（巴士帶方向箭嘴站牌、小巴菱形、學校六角形、便利店屋形、銀行／公廁圓角方塊、回收點三角形），並為停車場（P 字方牌）、電車直立牌、渡輪、輕鐵、油站、充電站（六角閃電）、運動場跑道（橢圓）、24/7 健身（24 徽章）、診所／藥房（醫療十字）、道路工程（黃黑警告三角）及飲水／停水（水滴形）換上專屬主題標示。',
+        en: 'Distinctive non-dot map markers: 60fps directional bus signplates, diamonds, hexagons, triangles & storefront Canvas markers alongside themed P-signs, warning triangles, water droplets, stadium ovals, 24 badges, and medical crosses.',
+      },
+      {
+        type: 'fix',
+        zh: '10 條港鐵路軌完全貼合走線 ＋ 跨站交匯膠囊圖示：克服港島線複線同段並行（新增跨軌橋接）及跨分段間隔，110/110 相鄰站區間 100% 沿真實彎曲路軌繪製，並於轉車站顯示港鐵圖式雙色／多色跨站膠囊。',
+        en: 'Verified 110/110 adjacent hops across all 10 MTR lines (including 16/16 ISL double-track loop hops) follow curved GeoJSON geometry with MTR-style interlocking transfer capsules.',
+      },
+    ],
+  },
+  {
+    version: 'v3.3.1',
+    date: '2026-12-06',
+    latest: false,
+    titleZh: '10 條港鐵完全貼合路軌走線 · 港鐵式跨站交匯轉乘膠囊圖示',
+    titleEn: 'Exact 10-Line MTR Track Layout Alignment & Cross-Station Capsule Interchange Icons',
+    highlightsZh: '重構多分段路軌圖形配對引擎（克服 MultiLineString 分段與長直段間隔），確保全部 10 條港鐵路線與 11 條輕鐵路線 100% 貼合實際彎曲路軌走線；並在主地圖及車程規劃將所有轉乘站升級為「跨站交匯式雙色／多色膠囊圖示」。',
+    highlightsEn: 'Upgraded multi-chain MTR & LRT track graph routing so all 10 MTR lines and 11 Light Rail routes adhere 100% to curved real track layouts, and replaced single dots at all interchange hubs with MTR-style interlocking capsule icons.',
+    items: [
+      {
+        type: 'fix',
+        zh: '全部 10 條港鐵真實走線修復：於 clipMtrTrackSegment 內建立每 100m 加密＋跨分段橋接的路軌最短路徑圖（解決東鐵綫 40 段、東涌／機鐵／荃灣線跨分段導致的直線跳線問題），載入路線後即時沿真實鐵路彎軌繪製。',
+        en: 'Fixed multi-chain rail clipping via densified track graphs with automatic cross-chain bridging (fixing EAL/TCL/AEL/TWL/SIL straight-line cuts) and synchronous rail geometry attachment.',
+      },
+      {
+        type: 'feat',
+        zh: '港鐵圖式跨站交匯轉乘膠囊圖示：全港港鐵多線轉車站及屯門／兆康／天水圍／元朗輕鐵轉乘站，以及車程規劃內的「港鐵轉線 / 輕鐵／巴士／小巴／電車轉乘站」全面改用雙色／多色聯鎖膠囊圖示。',
+        en: 'Added MTR-style interlocking multi-color capsule icons at all heavy rail & Light Rail interchange hubs on the main map and labeled transfer capsules on journey overlays.',
+      },
+    ],
+  },
+  {
+    version: 'v3.3.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '混合交通智能規劃 · 輕鐵/港鐵免費轉乘 · 巴士/小巴/電車接駁',
     titleEn: 'Multimodal Mixed-Transport Planner & Official Light Rail ↔ MTR Free Interchange',
     highlightsZh: '車程／步行時間／車資計算全面升級混合交通規劃：支援輕鐵＋港鐵（屯門／兆康／天水圍／元朗八達通免費轉乘優惠 $5.8）、港鐵巴士 K 線免費轉乘、巴士＋港鐵、小巴＋港鐵、電車＋港鐵及直達輕鐵／電車真實彎曲軌跡繪製。',

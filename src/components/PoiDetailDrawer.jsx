@@ -97,6 +97,7 @@ export default function PoiDetailDrawer({
   carparks,
   hasReturnDrawer,
   onSelectMtrStation,
+  onInspectRoute,
   onFocusPoi,
   onEnableNearbyOverlays,
   onSimulateLocation,
@@ -123,6 +124,30 @@ export default function PoiDetailDrawer({
   const titleEn = poi?.name_en || poi?.en || poi?.name || poi?.title_en || poi?.apiName || poi?.place || poi?.station || titleZh;
   const primaryTitle = isZh ? titleZh || titleEn : titleEn || titleZh;
   const secondaryTitle = isZh ? (titleEn !== titleZh ? titleEn : '') : (titleZh !== titleEn ? titleZh : '');
+
+  const inspectRouteFromStop = (payload) => {
+    if (!onInspectRoute || !payload?.route) return;
+    const stopIds = new Set();
+    if (poi?.id != null) stopIds.add(String(poi.id));
+    if (poi?.code != null) stopIds.add(String(poi.code));
+    (poi?.subStops || []).forEach((s) => {
+      if (s?.id != null) stopIds.add(String(s.id));
+      (s?.mtrStops || []).forEach((ms) => {
+        if (ms?.id != null) stopIds.add(String(ms.id));
+      });
+    });
+    onInspectRoute({
+      ...payload,
+      stopId: payload.stopId ?? (poi?.id != null ? String(poi.id) : undefined),
+      stopIds: Array.from(stopIds),
+      stopName: primaryTitle,
+      returnContext: {
+        type: 'poi',
+        poi,
+        label: primaryTitle,
+      },
+    });
+  };
 
   // Distance from user location
   const userDistKm = useMemo(() => {
@@ -508,9 +533,30 @@ export default function PoiDetailDrawer({
                 const fare = getBusRouteFare(c.route, c.op.toUpperCase(), lang);
                 const rmkText = c.arrivals[0]?.rmk;
                 const area = classifyDestinationArea(c.dest);
+                const subNlb = c.op === 'nlb' ? (poi.subStops || []).find((sub) => sub.op === 'nlb' && sub.rno === c.route) : null;
+                const subOpStop = (poi.subStops || []).find((sub) => sub.op === c.op);
+                const handleOpenBusRoute = () =>
+                  inspectRouteFromStop({
+                    op: c.op,
+                    route: c.route,
+                    rid: subNlb?.rid || poi.rid,
+                    stopId: subOpStop?.id || (poi.id != null ? String(poi.id) : undefined),
+                    preferredDest: c.dest,
+                  });
                 return (
                   <div
                     key={`${c.op}-${c.route}-${c.dest}-${idx}`}
+                    role="button"
+                    tabIndex={0}
+                    className="clickable-route-card"
+                    onClick={handleOpenBusRoute}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleOpenBusRoute();
+                      }
+                    }}
+                    title={isZh ? '點擊查看此路線完整停靠站及地圖走線' : 'View full route stops & map'}
                     style={{
                       padding: '7px 9px',
                       borderRadius: 8,
@@ -536,30 +582,35 @@ export default function PoiDetailDrawer({
                         </span>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 5 }}>
-                      {c.arrivals.map((a, aIdx) => (
-                        <span
-                          key={aIdx}
-                          className="num"
-                          style={{
-                            padding: '2px 7px',
-                            borderRadius: 6,
-                            fontSize: 11,
-                            fontWeight: 700,
-                            background: aIdx === 0 ? '#dcfce7' : 'var(--bg-surface)',
-                            color: aIdx === 0 ? '#15803d' : 'var(--text-secondary)',
-                            border: aIdx === 0 ? '1px solid #86efac' : '1px solid var(--border-subtle)',
-                          }}
-                        >
-                          {a.mins === 0 ? (isZh ? '即將到站' : 'Now') : `${a.mins}${isZh ? '分' : 'm'}`}
-                          {a.clock && <span style={{ opacity: 0.72, fontWeight: 500, marginLeft: 3 }}>({a.clock})</span>}
-                        </span>
-                      ))}
-                      {rmkText && (
-                        <span style={{ fontSize: 10, color: '#b45309', background: '#fef3c7', padding: '1px 6px', borderRadius: 4 }}>
-                          {rmkText}
-                        </span>
-                      )}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, marginTop: 5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                        {c.arrivals.map((a, aIdx) => (
+                          <span
+                            key={aIdx}
+                            className="num"
+                            style={{
+                              padding: '2px 7px',
+                              borderRadius: 6,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              background: aIdx === 0 ? '#dcfce7' : 'var(--bg-surface)',
+                              color: aIdx === 0 ? '#15803d' : 'var(--text-secondary)',
+                              border: aIdx === 0 ? '1px solid #86efac' : '1px solid var(--border-subtle)',
+                            }}
+                          >
+                            {a.mins === 0 ? (isZh ? '即將到站' : 'Now') : `${a.mins}${isZh ? '分' : 'm'}`}
+                            {a.clock && <span style={{ opacity: 0.72, fontWeight: 500, marginLeft: 3 }}>({a.clock})</span>}
+                          </span>
+                        ))}
+                        {rmkText && (
+                          <span style={{ fontSize: 10, color: '#b45309', background: '#fef3c7', padding: '1px 6px', borderRadius: 4 }}>
+                            {rmkText}
+                          </span>
+                        )}
+                      </div>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent-primary)', flexShrink: 0 }}>
+                        {isZh ? '路線詳情 ›' : 'Stops ›'}
+                      </span>
                     </div>
                   </div>
                 );
@@ -653,22 +704,42 @@ export default function PoiDetailDrawer({
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                         {filteredInactive.map((ir, idx) => {
                           const m = BUS_OP_META[ir.op] || BUS_OP_META.kmb;
+                          const subNlb = ir.op === 'nlb' ? (poi.subStops || []).find((sub) => sub.op === 'nlb' && sub.rno === ir.route) : null;
+                          const subOpStop = (poi.subStops || []).find((sub) => sub.op === ir.op);
                           return (
-                            <span
+                            <button
                               key={`${ir.op}-${ir.route}-${idx}`}
+                              type="button"
+                              className="clickable-route-card"
+                              onClick={() =>
+                                inspectRouteFromStop({
+                                  op: ir.op,
+                                  route: ir.route,
+                                  rid: subNlb?.rid || poi.rid,
+                                  stopId: subOpStop?.id || (poi.id != null ? String(poi.id) : undefined),
+                                  preferredDest: ir.dest || '',
+                                })
+                              }
+                              title={isZh ? '點擊查看此路線完整車站與走線' : 'View route stops'}
                               style={{
                                 fontSize: 10.5,
                                 fontWeight: 700,
-                                padding: '1px 6px',
+                                padding: '2px 7px',
                                 borderRadius: 5,
                                 border: `1px solid ${m.bg}`,
                                 color: m.bg,
                                 background: 'var(--bg-surface)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
                               }}
                             >
-                              {ir.route}
-                              {ir.dest ? ` → ${ir.dest}` : ''}
-                            </span>
+                              <span>
+                                {ir.route}
+                                {ir.dest ? ` → ${ir.dest}` : ''}
+                              </span>
+                              <span style={{ opacity: 0.75 }}>›</span>
+                            </button>
                           );
                         })}
                       </div>
@@ -692,9 +763,28 @@ export default function PoiDetailDrawer({
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
               {(poi.routes || []).map((r) => (
-                <span key={r} style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d', fontSize: 11, fontWeight: 700, padding: '1px 7px', borderRadius: 5 }}>
-                  {r}
-                </span>
+                <button
+                  key={r}
+                  type="button"
+                  className="clickable-route-card"
+                  onClick={() => inspectRouteFromStop({ op: 'lrt', route: r })}
+                  title={isZh ? `查看輕鐵 ${r} 線完整沿線車站與地圖走線` : `View Light Rail ${r} full route`}
+                  style={{
+                    background: '#fef3c7',
+                    color: '#92400e',
+                    border: '1px solid #fcd34d',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: 5,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                  }}
+                >
+                  <span>{r}</span>
+                  <span style={{ fontSize: 10, opacity: 0.85 }}>›</span>
+                </button>
               ))}
               <span style={{ fontSize: 11, fontWeight: 700, color: '#0f766e', background: '#f0fdfa', border: '1px solid #99f6e4', padding: '1px 7px', borderRadius: 999 }}>
                 💰 {isZh ? LIGHT_RAIL_FARE.zh : LIGHT_RAIL_FARE.en}
@@ -703,12 +793,24 @@ export default function PoiDetailDrawer({
             {lrtLive.trains.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 {lrtLive.trains.map((t, idx) => (
-                  <div
+                  <button
                     key={`${t.platform}-${t.routeNo}-${idx}`}
+                    type="button"
+                    className="clickable-route-card"
+                    onClick={() =>
+                      inspectRouteFromStop({
+                        op: 'lrt',
+                        route: t.routeNo,
+                        preferredDest: isZh ? t.destZh : t.destEn,
+                      })
+                    }
+                    title={isZh ? `查看輕鐵 ${t.routeNo} 線完整沿線車站` : `View Light Rail ${t.routeNo} full route`}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      width: '100%',
+                      textAlign: 'left',
                       padding: '6px 8px',
                       borderRadius: 7,
                       background: 'var(--bg-subtle)',
@@ -725,8 +827,9 @@ export default function PoiDetailDrawer({
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <strong className="num" style={{ color: '#15803d' }}>{isZh ? t.timeZh : t.timeEn}</strong>
                       <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>P{t.platform} ({t.cars}{isZh ? '卡' : 'c'})</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: '#d97706' }}>›</span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
@@ -1088,9 +1191,30 @@ export default function PoiDetailDrawer({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {gmbLive.cards.map((c, idx) => {
                   const area = classifyDestinationArea(c.dest);
+                  const fallbackMeta = (poi.routes || []).find((r) => r.rno === c.route && (!c.rid || r.rid === c.rid));
+                  const handleOpenGmbRoute = () =>
+                    inspectRouteFromStop({
+                      op: 'gmb',
+                      route: c.route,
+                      rid: c.rid || fallbackMeta?.rid,
+                      seq: c.seq || fallbackMeta?.seq,
+                      reg: c.reg || fallbackMeta?.reg,
+                      preferredDest: c.dest,
+                    });
                   return (
                   <div
                     key={`${c.route}-${c.dest}-${idx}`}
+                    role="button"
+                    tabIndex={0}
+                    className="clickable-route-card"
+                    onClick={handleOpenGmbRoute}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleOpenGmbRoute();
+                      }
+                    }}
+                    title={isZh ? '點擊查看小巴路線全部車站與地圖走線' : 'View full minibus route & stops'}
                     style={{
                       padding: '7px 9px',
                       borderRadius: 8,
@@ -1120,25 +1244,30 @@ export default function PoiDetailDrawer({
                         )}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                      {c.arrivals.map((a, aIdx) => (
-                        <div
-                          key={aIdx}
-                          className="num"
-                          style={{
-                            padding: '3px 7px',
-                            borderRadius: 6,
-                            background: aIdx === 0 ? '#059669' : '#fff',
-                            color: aIdx === 0 ? '#fff' : '#064e3b',
-                            border: '1px solid #6ee7b7',
-                            fontSize: 11,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {a.mins === 0 ? (isZh ? '即將到站' : 'Arriving') : `${a.mins} ${isZh ? '分' : 'm'}`}
-                          {a.clock && <span style={{ opacity: 0.85, fontSize: 9.5, marginLeft: 4 }}>({a.clock})</span>}
-                        </div>
-                      ))}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {c.arrivals.map((a, aIdx) => (
+                          <div
+                            key={aIdx}
+                            className="num"
+                            style={{
+                              padding: '3px 7px',
+                              borderRadius: 6,
+                              background: aIdx === 0 ? '#059669' : '#fff',
+                              color: aIdx === 0 ? '#fff' : '#064e3b',
+                              border: '1px solid #6ee7b7',
+                              fontSize: 11,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {a.mins === 0 ? (isZh ? '即將到站' : 'Arriving') : `${a.mins} ${isZh ? '分' : 'm'}`}
+                            {a.clock && <span style={{ opacity: 0.85, fontSize: 9.5, marginLeft: 4 }}>({a.clock})</span>}
+                          </div>
+                        ))}
+                      </div>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: '#047857', flexShrink: 0 }}>
+                        {isZh ? '路線詳情 ›' : 'Stops ›'}
+                      </span>
                     </div>
                     {c.arrivals[0]?.rmk && (
                       <div style={{ fontSize: 10, color: '#047857', marginTop: 4 }}>{c.arrivals[0].rmk}</div>
@@ -1155,9 +1284,37 @@ export default function PoiDetailDrawer({
             {poi.routes?.length > 0 && (
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
                 {poi.routes.map((r, i) => (
-                  <span key={`${r.rid}-${r.seq}-${i}`} style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0' }}>
-                    {r.rno} → {isZh ? r.destZh : r.destEn}
-                  </span>
+                  <button
+                    key={`${r.rid}-${r.seq}-${i}`}
+                    type="button"
+                    className="clickable-route-card"
+                    onClick={() =>
+                      inspectRouteFromStop({
+                        op: 'gmb',
+                        route: r.rno,
+                        rid: r.rid,
+                        seq: r.seq,
+                        reg: r.reg,
+                        preferredDest: isZh ? r.destZh : r.destEn,
+                      })
+                    }
+                    title={isZh ? `點擊查看小巴 ${r.rno} 號線車站列表` : `View GMB ${r.rno} route stops`}
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      padding: '2px 7px',
+                      borderRadius: 6,
+                      background: '#f0fdf4',
+                      color: '#15803d',
+                      border: '1px solid #bbf7d0',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                    }}
+                  >
+                    <span>{r.rno} → {isZh ? r.destZh : r.destEn}</span>
+                    <span style={{ opacity: 0.75 }}>›</span>
+                  </button>
                 ))}
               </div>
             )}

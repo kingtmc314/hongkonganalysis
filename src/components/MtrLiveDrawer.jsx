@@ -19,6 +19,7 @@ export default function MtrLiveDrawer({
   supportData,
   carparks,
   onSelectStation,
+  onInspectRoute,
   onFocusPoi,
   onEnableNearbyOverlays,
   onClose,
@@ -32,6 +33,23 @@ export default function MtrLiveDrawer({
     MTR_STATION_LIST.find((s) => s.code === stationCode) || MTR_STATION_LIST[4];
   const fareText = getMtrStationFare({ code: station.code, lines: station.lines.map((l) => l.code) }, lang);
   const serviceStatus = getFacilityOpenStatus('mtr', station, lang);
+
+  const openMtrLine = (lineCode, preferredDest = '') => {
+    if (!onInspectRoute || !lineCode) return;
+    onInspectRoute({
+      op: 'mtr',
+      route: lineCode,
+      preferredDest,
+      stopId: station.code,
+      stopIds: [station.code],
+      stopName: isZh ? `${station.name_zh}站` : `${station.name_en} Stn`,
+      returnContext: {
+        type: 'mtr',
+        stationCode: station.code,
+        label: isZh ? `${station.name_zh}站` : `${station.name_en} Stn`,
+      },
+    });
+  };
 
   useEffect(() => {
     if (
@@ -121,19 +139,29 @@ export default function MtrLiveDrawer({
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 10 }}>
           {station.lines.map((l) => (
-            <span
+            <button
               key={l.code}
+              type="button"
+              onClick={() => openMtrLine(l.code)}
+              title={isZh ? `瀏覽${l.name_zh}全部車站與地圖走線` : `View all ${l.name_en} stations`}
               style={{
                 background: l.color,
                 color: '#ffffff',
                 fontSize: 11,
-                fontWeight: 600,
-                padding: '2px 8px',
+                fontWeight: 700,
+                padding: '2px 9px',
                 borderRadius: 999,
+                border: 'none',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                boxShadow: '0 1px 3px rgba(15,23,42,0.18)',
               }}
             >
-              {isZh ? l.name_zh : l.name_en}
-            </span>
+              <span>{isZh ? l.name_zh : l.name_en}</span>
+              <span style={{ opacity: 0.9, fontSize: 11 }}>›</span>
+            </button>
           ))}
         </div>
 
@@ -226,23 +254,44 @@ export default function MtrLiveDrawer({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    gap: 6,
                     marginBottom: 8,
                   }}
                 >
                   <strong style={{ fontSize: 13.5, color: sch.color }}>
                     {isZh ? sch.lineZh : sch.lineEn}
                   </strong>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }} className="num">
-                    {sch.isDelay
-                      ? isZh
-                        ? '⚠ 列車延誤'
-                        : '⚠ Delayed'
-                      : sch.currTime && sch.currTime !== '-'
-                      ? sch.currTime.slice(11, 19)
-                      : isZh
-                      ? '實時連線'
-                      : 'Live'}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {onInspectRoute && (
+                      <button
+                        type="button"
+                        onClick={() => openMtrLine(sch.lineCode)}
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          border: `1px solid ${sch.color}55`,
+                          background: `${sch.color}12`,
+                          color: sch.color,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        🗺️ {isZh ? '全線車站 ›' : 'Line Stops ›'}
+                      </button>
+                    )}
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }} className="num">
+                      {sch.isDelay
+                        ? isZh
+                          ? '⚠ 列車延誤'
+                          : '⚠ Delayed'
+                        : sch.currTime && sch.currTime !== '-'
+                        ? sch.currTime.slice(11, 19)
+                        : isZh
+                        ? '實時連線'
+                        : 'Live'}
+                    </span>
+                  </div>
                 </div>
 
                 {!hasTrains ? (
@@ -260,17 +309,28 @@ export default function MtrLiveDrawer({
                       .filter((g) => g.trains.length > 0)
                       .map((grp) => (
                         <div key={grp.dir}>
-                          <div
+                          <button
+                            type="button"
+                            onClick={() => openMtrLine(sch.lineCode, formatDest(grp.trains[0].dest))}
                             style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
                               fontSize: 11,
-                              fontWeight: 600,
-                              color: 'var(--text-muted)',
-                              marginBottom: 4,
+                              fontWeight: 700,
+                              color: sch.color,
+                              background: 'transparent',
+                              border: 'none',
+                              padding: '0 0 4px',
+                              cursor: onInspectRoute ? 'pointer' : 'default',
                             }}
                           >
-                            {isZh ? '往 ' : 'To '}
-                            {formatDest(grp.trains[0].dest)}
-                          </div>
+                            <span>
+                              {isZh ? '往 ' : 'To '}
+                              {formatDest(grp.trains[0].dest)}
+                            </span>
+                            {onInspectRoute && <span style={{ opacity: 0.85 }}>›</span>}
+                          </button>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                             {grp.trains.map((t, i) => (
                               <div

@@ -4,6 +4,7 @@ Fix misplaced and duplicated border control point bus stops in public/data/hk-bu
 (and update exact WGS84 coordinates in public/data/hk-border-live.json).
 """
 import json
+from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -153,17 +154,31 @@ def collect_sub_stops(stops_list):
 
 def fix_bus_stops():
     stops = json.loads(BUS_FILE.read_text(encoding="utf-8"))
-    by_id = {st["id"]: st for st in stops}
-    consumed_ids = set()
+    idx_by_id = defaultdict(list)
+    for idx, st in enumerate(stops):
+        if st.get("id"):
+            idx_by_id[str(st["id"])].append(idx)
+        for sub in st.get("subStops") or []:
+            if sub.get("id"):
+                idx_by_id[str(sub["id"])].append(idx)
+
+    consumed_indices = set()
     merged_records = []
 
     for grp in MERGE_GROUPS:
-        found = [by_id[sid] for sid in grp["ids"] if sid in by_id]
+        matched_indices = []
+        seen_idx = set()
+        for sid in grp["ids"]:
+            for idx in idx_by_id.get(str(sid), ()):
+                if idx not in seen_idx and idx not in consumed_indices:
+                    seen_idx.add(idx)
+                    matched_indices.append(idx)
+        found = [stops[idx] for idx in matched_indices]
         if not found:
             print(f"WARNING: No matching stops for group {grp['name']}")
             continue
-        for st in found:
-            consumed_ids.add(st["id"])
+        for idx in matched_indices:
+            consumed_indices.add(idx)
 
         ops, routes, subs = collect_sub_stops(found)
         for r in grp["extra_routes"]:
@@ -193,7 +208,7 @@ def fix_bus_stops():
             f"({merged['lat']}, {merged['lng']}) ops={ops} subs={len(subs)} routes={routes}"
         )
 
-    out_stops = [st for st in stops if st["id"] not in consumed_ids] + merged_records
+    out_stops = [st for idx, st in enumerate(stops) if idx not in consumed_indices] + merged_records
     BUS_FILE.write_text(json.dumps(out_stops, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Saved hk-bus-stops.json: {len(stops)} -> {len(out_stops)} stops")
 

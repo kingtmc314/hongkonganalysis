@@ -266,6 +266,59 @@ export function estimateTaxiFare(km, crossesHarbour, lang = 'zh', alreadyRoadKm 
 // ---------- CURVED OSM TRACK CLIPPERS FOR LIGHT RAIL & TRAM ----------
 const LRT_GRAPH_CACHE = new WeakMap();
 
+const MTR_LINE_BY_CODE = Object.fromEntries(ALL_MTR_LINES.map((l) => [l.code, l]));
+
+export function extractMtrInterchangeStations(mtrHops) {
+  if (!Array.isArray(mtrHops) || mtrHops.length < 3) return [];
+  const xfers = [];
+  for (let i = 1; i < mtrHops.length; i++) {
+    const prev = mtrHops[i - 1];
+    const cur = mtrHops[i];
+    if (prev.line && cur.line && prev.line !== cur.line) {
+      const st = MTR_STATIONS[prev.code];
+      const lFrom = MTR_LINE_BY_CODE[prev.line];
+      const lTo = MTR_LINE_BY_CODE[cur.line];
+      if (!st || !lFrom || !lTo) continue;
+      xfers.push({
+        code: st.code,
+        lat: st.lat,
+        lng: st.lng,
+        zh: st.name_zh,
+        en: st.name_en,
+        fromLine: prev.line,
+        toLine: cur.line,
+        fromColor: lFrom.color,
+        toColor: lTo.color,
+        fromNameZh: lFrom.name_zh,
+        toNameZh: lTo.name_zh,
+        fromNameEn: lFrom.name_en,
+        toNameEn: lTo.name_en,
+      });
+    }
+  }
+  return xfers;
+}
+
+export function enrichMtrStopsWithLineColor(mtrHops) {
+  if (!Array.isArray(mtrHops) || !mtrHops.length) return [];
+  const xfers = extractMtrInterchangeStations(mtrHops);
+  const xferCodes = new Set(xfers.map((x) => x.code));
+  return mtrHops
+    .map((hop, idx) => {
+      const st = MTR_STATIONS[hop.code];
+      if (!st) return null;
+      const lc = hop.line || mtrHops[idx + 1]?.line || null;
+      const lineObj = lc ? MTR_LINE_BY_CODE[lc] : null;
+      return {
+        ...st,
+        lineCode: lc,
+        lineColor: lineObj?.color || st.lines?.[0]?.color || '#0075c2',
+        isInterchangeOnRoute: xferCodes.has(st.code),
+      };
+    })
+    .filter(Boolean);
+}
+
 function getLrtTrackGraph(lightRailData) {
   if (!lightRailData) return null;
   if (LRT_GRAPH_CACHE.has(lightRailData)) return LRT_GRAPH_CACHE.get(lightRailData);
@@ -287,7 +340,7 @@ function getLrtTrackGraph(lightRailData) {
   const nodes = []; // [lat, lng]
   const adj = [];
   const grid = new Map();
-  const cellKey = (lat, lng) => `${Math.floor(lat / 0.0004)}|${Math.floor(lng / 0.0004)}`;
+  const cellKey = (lat, lng) => `${Math.floor(lat / 0.0007)}|${Math.floor(lng / 0.0007)}`;
 
   const linkNodes = (u, v) => {
     const w = haversineKm(nodes[u], nodes[v]) * 1000;
@@ -297,24 +350,45 @@ function getLrtTrackGraph(lightRailData) {
 
   chains.forEach((ch) => {
     let prevIdx = -1;
+    let prevPt = null;
     ch.forEach(([lng, lat]) => {
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      const curPt = [lat, lng];
+      if (prevPt) {
+        const dM = haversineKm(prevPt, curPt) * 1000;
+        if (dM > 90) {
+          const steps = Math.ceil(dM / 90);
+          for (let k = 1; k < steps; k++) {
+            const t = k / steps;
+            const midPt = [prevPt[0] + (lat - prevPt[0]) * t, prevPt[1] + (lng - prevPt[1]) * t];
+            const midIdx = nodes.length;
+            nodes.push(midPt);
+            adj.push([]);
+            const mck = cellKey(midPt[0], midPt[1]);
+            if (!grid.has(mck)) grid.set(mck, []);
+            grid.get(mck).push(midIdx);
+            if (prevIdx !== -1) linkNodes(prevIdx, midIdx);
+            prevIdx = midIdx;
+          }
+        }
+      }
       const idx = nodes.length;
-      nodes.push([lat, lng]);
+      nodes.push(curPt);
       adj.push([]);
       const ck = cellKey(lat, lng);
       if (!grid.has(ck)) grid.set(ck, []);
       grid.get(ck).push(idx);
       if (prevIdx !== -1) linkNodes(prevIdx, idx);
       prevIdx = idx;
+      prevPt = curPt;
     });
   });
 
-  // Connect nearby vertices across the 96 OSM track chains (junctions & switches <= 35m)
+  // Connect nearby vertices across the 96 OSM track chains (junctions & switches <= 65m)
   for (let i = 0; i < nodes.length; i++) {
     const [lat, lng] = nodes[i];
-    const cy = Math.floor(lat / 0.0004);
-    const cx = Math.floor(lng / 0.0004);
+    const cy = Math.floor(lat / 0.0007);
+    const cx = Math.floor(lng / 0.0007);
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const bucket = grid.get(`${cy + dy}|${cx + dx}`);
@@ -322,7 +396,7 @@ function getLrtTrackGraph(lightRailData) {
         for (const j of bucket) {
           if (j <= i || Math.abs(j - i) === 1) continue;
           const dM = haversineKm(nodes[i], nodes[j]) * 1000;
-          if (dM <= 35) linkNodes(i, j);
+          if (dM <= 65) linkNodes(i, j);
         }
       }
     }
@@ -357,7 +431,7 @@ export function clipLrtSegmentToTracks(startPt, endPt, lightRailData) {
     }
   }
 
-  if (startIdx === -1 || endIdx === -1 || startIdx === endIdx || startMin > 250 || endMin > 250) {
+  if (startIdx === -1 || endIdx === -1 || startIdx === endIdx || startMin > 280 || endMin > 280) {
     return fallback;
   }
 
@@ -458,6 +532,40 @@ export function clipTramSegmentToTracks(startPt, endPt, tramFerryData) {
   return out;
 }
 
+function attachSynchronousTrackGeometry(opt, { mtrGeoJson, lightRailData, tramFerryData }) {
+  if (!opt?.legs?.length) return opt;
+  const nextLegs = [];
+  opt.legs.forEach((leg) => {
+    if (leg.routeProfile === 'rail' && mtrGeoJson && (leg.mtrHops?.length >= 2 || opt.mtrHops?.length >= 2)) {
+      const railLegs = clipMtrHopsToTracks(leg.mtrHops || opt.mtrHops, mtrGeoJson);
+      if (railLegs.length) {
+        railLegs.forEach((rl) => nextLegs.push({ ...rl, clippedReal: (rl.coords?.length || 0) > 2 }));
+        return;
+      }
+    }
+    if (leg.routeProfile === 'lrt' && lightRailData) {
+      const fromPt = leg.lrtFrom || leg.coords?.[0];
+      const toPt = leg.lrtTo || leg.coords?.[leg.coords.length - 1];
+      const lrtCoords = clipLrtSegmentToTracks(fromPt, toPt, lightRailData);
+      if (lrtCoords.length >= 2) {
+        nextLegs.push({ ...leg, coords: lrtCoords, clippedReal: lrtCoords.length > 2 });
+        return;
+      }
+    }
+    if (leg.routeProfile === 'tram' && tramFerryData) {
+      const fromPt = leg.tramFrom || leg.coords?.[0];
+      const toPt = leg.tramTo || leg.coords?.[leg.coords.length - 1];
+      const tramCoords = clipTramSegmentToTracks(fromPt, toPt, tramFerryData);
+      if (tramCoords.length >= 2) {
+        nextLegs.push({ ...leg, coords: tramCoords, clippedReal: tramCoords.length > 2 });
+        return;
+      }
+    }
+    nextLegs.push(leg);
+  });
+  return { ...opt, legs: nextLegs };
+}
+
 // ---------- MAIN MULTIMODAL & MIXED-TRANSPORT JOURNEY PLANNER ----------
 export function planHongKongJourney({
   origin,
@@ -466,6 +574,7 @@ export function planHongKongJourney({
   gmbStops,
   lightRailData,
   tramFerryData,
+  mtrGeoJson,
   lang = 'zh',
 }) {
   const isZh = lang === 'zh';
@@ -1796,8 +1905,38 @@ export function planHongKongJourney({
     });
   }
 
-  options.sort((a, b) => a.totalMins - b.totalMins);
-  return options;
+  const enrichedOptions = options.map((rawOpt) => {
+    let opt = rawOpt;
+    if (opt.mtrHops?.length >= 2) {
+      const railTransfers = extractMtrInterchangeStations(opt.mtrHops);
+      const mtrStops = enrichMtrStopsWithLineColor(opt.mtrHops);
+      const activeLines = [];
+      opt.mtrHops.forEach((h) => {
+        if (h.line && activeLines[activeLines.length - 1] !== h.line) activeLines.push(h.line);
+      });
+      const firstLineColor = MTR_LINE_BY_CODE[activeLines[0]]?.color || '#0075c2';
+      const lastLineColor = MTR_LINE_BY_CODE[activeLines[activeLines.length - 1]]?.color || firstLineColor;
+      const transferPoints = (opt.transferPoints || []).map((tp, tIdx) => ({
+        ...tp,
+        mtrColor: tIdx === 0 && !String(tp.type || '').startsWith('mtr-') ? firstLineColor : lastLineColor,
+      }));
+      let nextSteps = opt.steps;
+      if (opt.mode === 'mtr' && railTransfers.length > 0 && Array.isArray(opt.steps) && opt.steps.length >= 2) {
+        nextSteps = [...opt.steps];
+        const xferNote = isZh
+          ? `（於${railTransfers.map((t) => `${t.zh}站`).join('、')}轉線）`
+          : ` (transfer at ${railTransfers.map((t) => t.en).join(', ')})`;
+        if (!nextSteps[1].includes('轉線') && !nextSteps[1].includes('transfer at')) {
+          nextSteps[1] = `${nextSteps[1]}${xferNote}`;
+        }
+      }
+      opt = { ...opt, railTransfers, mtrStops, transferPoints, steps: nextSteps };
+    }
+    return attachSynchronousTrackGeometry(opt, { mtrGeoJson, lightRailData, tramFerryData });
+  });
+
+  enrichedOptions.sort((a, b) => a.totalMins - b.totalMins);
+  return enrichedOptions;
 }
 
 const OSRM_CACHE = new Map();
@@ -1907,11 +2046,16 @@ export async function resolveJourneyRealGeometry(
   let usedReal = false;
   const nextLegs = [];
   legResults.forEach(({ leg, osrm }) => {
+    if (leg.clippedReal && leg.coords?.length > 2) {
+      usedReal = true;
+      nextLegs.push(leg);
+      return;
+    }
     if (leg.routeProfile === 'rail' && (leg.mtrHops?.length >= 2 || plan.mtrHops?.length >= 2)) {
       const railLegs = clipMtrHopsToTracks(leg.mtrHops || plan.mtrHops, mtrGeoJson);
       if (railLegs.length) {
         usedReal = true;
-        railLegs.forEach((rl) => nextLegs.push(rl));
+        railLegs.forEach((rl) => nextLegs.push({ ...rl, clippedReal: rl.coords.length > 2 }));
         return;
       }
     }
@@ -1921,7 +2065,7 @@ export async function resolveJourneyRealGeometry(
       const lrtCoords = clipLrtSegmentToTracks(fromPt, toPt, lightRailData);
       if (lrtCoords.length >= 2) {
         if (lrtCoords.length > 2) usedReal = true;
-        nextLegs.push({ ...leg, coords: lrtCoords });
+        nextLegs.push({ ...leg, coords: lrtCoords, clippedReal: lrtCoords.length > 2 });
         return;
       }
     }
@@ -1931,7 +2075,7 @@ export async function resolveJourneyRealGeometry(
       const tramCoords = clipTramSegmentToTracks(fromPt, toPt, tramFerryData);
       if (tramCoords.length >= 2) {
         if (tramCoords.length > 2) usedReal = true;
-        nextLegs.push({ ...leg, coords: tramCoords });
+        nextLegs.push({ ...leg, coords: tramCoords, clippedReal: tramCoords.length > 2 });
         return;
       }
     }
@@ -1980,13 +2124,19 @@ export async function resolveJourneyRealGeometry(
   const m = plan._meta || {};
 
   if (plan.mode === 'mtr' && m.so && m.sd) {
+    const xferNote =
+      plan.railTransfers?.length > 0
+        ? isZh
+          ? `（於${plan.railTransfers.map((t) => `${t.zh}站`).join('、')}轉線）`
+          : ` (transfer at ${plan.railTransfers.map((t) => t.en).join(', ')})`
+        : '';
     steps = [
       isZh
         ? `🚶 沿行人路步行約 ${w1Mins} 分鐘 (${w1Meters}m) 至港鐵${m.so.name_zh}站`
         : `🚶 Walk ${w1Mins} min (${w1Meters}m) to MTR ${m.so.name_en}`,
       isZh
-        ? `🚇 乘搭 ${m.lineZhNames} 約 ${plan.rideMins} 分鐘（共 ${m.stopCount} 站）至${m.sd.name_zh}站`
-        : `🚇 Ride ${m.lineZhNames} (~${plan.rideMins} min, ${m.stopCount} stops) to ${m.sd.name_en}`,
+        ? `🚇 乘搭 ${m.lineZhNames} 約 ${plan.rideMins} 分鐘（共 ${m.stopCount} 站）至${m.sd.name_zh}站${xferNote}`
+        : `🚇 Ride ${m.lineZhNames} (~${plan.rideMins} min, ${m.stopCount} stops) to ${m.sd.name_en}${xferNote}`,
       isZh
         ? `🚶 出閘步行約 ${w2Mins} 分鐘 (${w2Meters}m) 抵達目的地`
         : `🚶 Walk ${w2Mins} min (${w2Meters}m) to destination`,

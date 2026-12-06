@@ -1,4 +1,7 @@
 // Shared live public transport ETA fetchers (KMB/LWB, Citybus, NLB, MTR Bus, Light Rail, Tram/Ferry info)
+import { ALL_MTR_LINES, MTR_STATION_LIST, fetchMtrStationSchedule } from '../data/mtrData';
+import { clipLrtSegmentToTracks } from './journeyPlanner';
+import { clipMtrTrackSegment } from './vehicleEstimator';
 
 export const MTR_BUS_DESTS = {
   '506': { U: ['兆麟', 'Siu Lun'], D: ['屯門碼頭', 'Tuen Mun Ferry Pier'] },
@@ -363,6 +366,8 @@ export async function fetchGmbStopLiveEtas(stop, lang = 'zh') {
         cards.push({
           op: 'gmb',
           route: rno,
+          rid: item.route_id,
+          seq: item.route_seq,
           dest,
           reg: meta?.reg || '',
           arrivals,
@@ -407,54 +412,136 @@ export function classifyDestinationArea(destStr = '') {
   return { id: 'other', zh: '其他地區', en: 'Other Areas', color: '#64748b' };
 }
 
+const MTR_STATION_META_BY_CODE = Object.fromEntries(
+  MTR_STATION_LIST.map((s) => [s.code, s])
+);
+let NLB_ROUTES_CACHE = null;
+
+async function getNlbRoutesCached() {
+  if (NLB_ROUTES_CACHE) return NLB_ROUTES_CACHE;
+  try {
+    const res = await fetch('https://rt.data.gov.hk/v2/transport/nlb/route.php?action=list').then((r) => r.json());
+    if (Array.isArray(res?.routes) && res.routes.length) {
+      NLB_ROUTES_CACHE = res.routes;
+      return NLB_ROUTES_CACHE;
+    }
+  } catch {
+    // ignore fetch error
+  }
+  return [];
+}
+
 /**
- * Fetch complete stops list, coordinates, polyline, and live ETAs for any searched transit route (Req #4).
+ * Fetch complete stops list, coordinates, curved/ordered polyline, and live ETAs for ANY searched or tapped route
+ * across KMB, Citybus, GMB, MTR (all 10 lines + curved GeoJSON), MTR Bus (all 26 routes), NLB, and Light Rail (all 11 routes).
  */
 export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang = 'zh', helpers = {}) {
   const isZh = lang === 'zh';
   const op = routeItem.op;
-  const rt = routeItem.route;
+  const rt = String(routeItem.route || '').trim();
+  const wantAuto = directionIndex === 'auto';
+  const baseDirIdx = wantAuto ? 0 : Number(directionIndex) || 0;
+
+  const highlightSet = new Set(
+    [routeItem.highlightStopId, ...(routeItem.highlightStopIds || [])]
+      .filter((v) => v != null && v !== '')
+      .map((v) => String(v))
+  );
+  const prefDest = String(routeItem.preferredDest || '').trim().toLowerCase();
+  const prefNorm = prefDest.replace(/站|總站|巴士總站|station|terminus|pti/gi, '').trim();
+  const matchesDest = (str) => {
+    if (!prefNorm || !str) return false;
+    const clean = String(str).toLowerCase().replace(/站|總站|巴士總站|station|terminus|pti/gi, '').trim();
+    return clean.includes(prefNorm) || prefNorm.includes(clean);
+  };
+  const dedupConsecutivePts = (pts) => {
+    const out = [];
+    for (const p of pts) {
+      if (!p || p.length < 2) continue;
+      const last = out[out.length - 1];
+      if (!last || Math.abs(last[0] - p[0]) > 1e-6 || Math.abs(last[1] - p[1]) > 1e-6) {
+        out.push(p);
+      }
+    }
+    return out;
+  };
 
   if (op === 'kmb') {
-    const dir = directionIndex === 0 ? 'outbound' : 'inbound';
-    const [infoRes, rsRes, stopRes, etaRes] = await Promise.all([
-      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/${rt}/${dir}/1`).then((r) => r.json()).catch(() => null),
-      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${rt}/${dir}/1`).then((r) => r.json()).catch(() => null),
+    const [outInfo, outRs, inInfo, inRs, stopRes, etaRes] = await Promise.all([
+      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/${rt}/outbound/1`).then((r) => r.json()).catch(() => null),
+      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${rt}/outbound/1`).then((r) => r.json()).catch(() => null),
+      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/${rt}/inbound/1`).then((r) => r.json()).catch(() => null),
+      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${rt}/inbound/1`).then((r) => r.json()).catch(() => null),
       fetch('https://data.etabus.gov.hk/v1/transport/kmb/stop').then((r) => r.json()).catch(() => null),
       fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-eta/${rt}/1`).then((r) => r.json()).catch(() => null),
     ]);
+
+    const outList = outRs?.data || [];
+    const inList = inRs?.data || [];
+    const hasOut = outList.length > 0;
+    const hasIn = inList.length > 0;
+
+    let resolvedDirIdx = baseDirIdx;
+    if (wantAuto) {
+      const outHasStop = outList.some((row) => highlightSet.has(String(row.stop)));
+      const inHasStop = inList.some((row) => highlightSet.has(String(row.stop)));
+      const outDestStr = `${outInfo?.data?.dest_tc || ''} ${outInfo?.data?.dest_en || ''}`;
+      const inDestStr = `${inInfo?.data?.dest_tc || ''} ${inInfo?.data?.dest_en || ''}`;
+      const outDestHit = matchesDest(outDestStr);
+      const inDestHit = matchesDest(inDestStr);
+
+      if (inHasStop && !outHasStop) resolvedDirIdx = 1;
+      else if (outHasStop && !inHasStop) resolvedDirIdx = 0;
+      else if (inDestHit && !outDestHit) resolvedDirIdx = 1;
+      else if (outDestHit && !inDestHit) resolvedDirIdx = 0;
+      else resolvedDirIdx = hasOut ? 0 : hasIn ? 1 : 0;
+    } else if (resolvedDirIdx === 1 && !hasIn && hasOut) {
+      resolvedDirIdx = 0;
+    } else if (resolvedDirIdx === 0 && !hasOut && hasIn) {
+      resolvedDirIdx = 1;
+    }
+
+    const rsList = resolvedDirIdx === 0 ? outList : inList;
+    const dInfo = (resolvedDirIdx === 0 ? outInfo?.data : inInfo?.data) || {};
+
     const stopMap = new Map();
     (stopRes?.data || []).forEach((s) => stopMap.set(s.stop, s));
-    const stops = (rsRes?.data || []).map((row, idx) => {
-      const m = stopMap.get(row.stop) || {};
-      return {
-        seq: Number(row.seq || idx + 1),
-        id: row.stop,
-        zh: m.name_tc || row.stop,
-        en: m.name_en || row.stop,
-        lat: Number(m.lat),
-        lng: Number(m.long),
-      };
-    }).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+    const stops = rsList
+      .map((row, idx) => {
+        const m = stopMap.get(row.stop) || {};
+        return {
+          seq: Number(row.seq || idx + 1),
+          id: row.stop,
+          zh: m.name_tc || row.stop,
+          en: m.name_en || row.stop,
+          lat: Number(m.lat),
+          lng: Number(m.long),
+        };
+      })
+      .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
 
     const now = Date.now();
-    const boundChar = directionIndex === 0 ? 'O' : 'I';
+    const boundChar = resolvedDirIdx === 0 ? 'O' : 'I';
     const etasBySeq = {};
     (etaRes?.data || []).forEach((e) => {
-      if (e.dir !== boundChar || !e.eta || e.eta_seq > 2) return;
+      if (e.dir !== boundChar || !e.eta || e.eta_seq > 3) return;
       const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
       if (mins > 100) return;
       if (!etasBySeq[e.seq]) etasBySeq[e.seq] = [];
       etasBySeq[e.seq].push({ mins, clock: fmtHktClock(e.eta) });
     });
-    const dInfo = infoRes?.data || {};
+
+    const matchedStop = stops.find((s) => highlightSet.has(String(s.id)));
     return {
       op,
       route: rt,
-      origZh: dInfo.orig_tc || (directionIndex === 0 ? routeItem.origZh : routeItem.destZh),
-      origEn: dInfo.orig_en || (directionIndex === 0 ? routeItem.origEn : routeItem.destEn),
-      destZh: dInfo.dest_tc || (directionIndex === 0 ? routeItem.destZh : routeItem.origZh),
-      destEn: dInfo.dest_en || (directionIndex === 0 ? routeItem.destEn : routeItem.origEn),
+      directionIndex: resolvedDirIdx,
+      hasReverse: hasOut && hasIn,
+      highlightStopId: matchedStop?.id || routeItem.highlightStopId || null,
+      origZh: dInfo.orig_tc || (resolvedDirIdx === 0 ? routeItem.origZh : routeItem.destZh),
+      origEn: dInfo.orig_en || (resolvedDirIdx === 0 ? routeItem.origEn : routeItem.destEn),
+      destZh: dInfo.dest_tc || (resolvedDirIdx === 0 ? routeItem.destZh : routeItem.origZh),
+      destEn: dInfo.dest_en || (resolvedDirIdx === 0 ? routeItem.destEn : routeItem.origEn),
       stops,
       etasBySeq,
       polyline: stops.map((s) => [s.lat, s.lng]),
@@ -463,12 +550,42 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
   }
 
   if (op === 'ctb') {
-    const dir = directionIndex === 0 ? 'outbound' : 'inbound';
-    const [infoRes, rsRes] = await Promise.all([
+    const [infoRes, outRs, inRs] = await Promise.all([
       fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${rt}`).then((r) => r.json()).catch(() => null),
-      fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${rt}/${dir}`).then((r) => r.json()).catch(() => null),
+      fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${rt}/outbound`).then((r) => r.json()).catch(() => null),
+      fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${rt}/inbound`).then((r) => r.json()).catch(() => null),
     ]);
-    const stopIds = (rsRes?.data || []).map((r) => r.stop).slice(0, 60);
+
+    const outList = outRs?.data || [];
+    const inList = inRs?.data || [];
+    const hasOut = outList.length > 0;
+    const hasIn = inList.length > 0;
+    const dInfo = infoRes?.data || {};
+    const outOrigZh = dInfo.orig_tc || routeItem.origZh || '';
+    const outDestZh = dInfo.dest_tc || routeItem.destZh || '';
+    const outOrigEn = dInfo.orig_en || routeItem.origEn || '';
+    const outDestEn = dInfo.dest_en || routeItem.destEn || '';
+
+    let resolvedDirIdx = baseDirIdx;
+    if (wantAuto) {
+      const outHasStop = outList.some((row) => highlightSet.has(String(row.stop)));
+      const inHasStop = inList.some((row) => highlightSet.has(String(row.stop)));
+      const outDestHit = matchesDest(`${outDestZh} ${outDestEn}`);
+      const inDestHit = matchesDest(`${outOrigZh} ${outOrigEn}`);
+
+      if (inHasStop && !outHasStop) resolvedDirIdx = 1;
+      else if (outHasStop && !inHasStop) resolvedDirIdx = 0;
+      else if (inDestHit && !outDestHit) resolvedDirIdx = 1;
+      else if (outDestHit && !inDestHit) resolvedDirIdx = 0;
+      else resolvedDirIdx = hasOut ? 0 : hasIn ? 1 : 0;
+    } else if (resolvedDirIdx === 1 && !hasIn && hasOut) {
+      resolvedDirIdx = 0;
+    } else if (resolvedDirIdx === 0 && !hasOut && hasIn) {
+      resolvedDirIdx = 1;
+    }
+
+    const chosenRows = resolvedDirIdx === 0 ? outList : inList;
+    const stopIds = chosenRows.map((r) => r.stop).slice(0, 75);
     const metaResults = await Promise.allSettled(
       stopIds.map((sid) => fetch(`https://rt.data.gov.hk/v2/transport/citybus/stop/${sid}`).then((r) => r.json()))
     );
@@ -481,31 +598,95 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
       stops.push({ seq: idx + 1, id: stopIds[idx], zh: m.name_tc || m.name_en, en: m.name_en || m.name_tc, lat, lng });
     });
-    const dInfo = infoRes?.data || {};
-    const oZh = directionIndex === 0 ? (dInfo.orig_tc || routeItem.origZh) : (dInfo.dest_tc || routeItem.destZh);
-    const dZh = directionIndex === 0 ? (dInfo.dest_tc || routeItem.destZh) : (dInfo.orig_tc || routeItem.origZh);
-    const oEn = directionIndex === 0 ? (dInfo.orig_en || routeItem.origEn) : (dInfo.dest_en || routeItem.destEn);
-    const dEn = directionIndex === 0 ? (dInfo.dest_en || routeItem.destEn) : (dInfo.orig_en || routeItem.origEn);
+
+    const matchedIdx = stops.findIndex((s) => highlightSet.has(String(s.id)));
+    const etaProbeStops = [];
+    if (matchedIdx >= 0) {
+      etaProbeStops.push(stops[matchedIdx]);
+      if (stops[matchedIdx + 1]) etaProbeStops.push(stops[matchedIdx + 1]);
+      if (stops[matchedIdx - 1]) etaProbeStops.push(stops[matchedIdx - 1]);
+    } else if (stops.length > 0) {
+      etaProbeStops.push(stops[0]);
+      if (stops[1]) etaProbeStops.push(stops[1]);
+    }
+
+    const etasBySeq = {};
+    const now = Date.now();
+    const dirChar = resolvedDirIdx === 0 ? 'O' : 'I';
+    if (etaProbeStops.length > 0) {
+      const etaResults = await Promise.allSettled(
+        etaProbeStops.map((st) =>
+          fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${st.id}/${rt}`).then((r) => r.json())
+        )
+      );
+      etaResults.forEach((er, idx) => {
+        if (er.status !== 'fulfilled') return;
+        const probeStop = etaProbeStops[idx];
+        const rows = (er.value?.data || []).filter((e) => e.eta && (!e.dir || e.dir === dirChar));
+        const list = [];
+        rows.slice(0, 3).forEach((e) => {
+          const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
+          if (mins <= 100 && !list.some((x) => x.mins === mins)) {
+            list.push({ mins, clock: fmtHktClock(e.eta) });
+          }
+        });
+        if (list.length) etasBySeq[probeStop.seq] = list;
+      });
+    }
+
+    const oZh = resolvedDirIdx === 0 ? (outOrigZh || stops[0]?.zh) : (outDestZh || stops[0]?.zh);
+    const dZh = resolvedDirIdx === 0 ? (outDestZh || stops[stops.length - 1]?.zh) : (outOrigZh || stops[stops.length - 1]?.zh);
+    const oEn = resolvedDirIdx === 0 ? (outOrigEn || stops[0]?.en) : (outDestEn || stops[0]?.en);
+    const dEn = resolvedDirIdx === 0 ? (outDestEn || stops[stops.length - 1]?.en) : (outOrigEn || stops[stops.length - 1]?.en);
+
     return {
       op,
       route: rt,
+      directionIndex: resolvedDirIdx,
+      hasReverse: hasOut && hasIn,
+      highlightStopId: matchedIdx >= 0 ? stops[matchedIdx].id : routeItem.highlightStopId || null,
       origZh: oZh,
       origEn: oEn,
       destZh: dZh,
       destEn: dEn,
       stops,
-      etasBySeq: {},
+      etasBySeq,
       polyline: stops.map((s) => [s.lat, s.lng]),
       color: '#d97706',
     };
   }
 
   if (op === 'gmb' && routeItem.rid) {
-    const seq = directionIndex === 0 ? 1 : 2;
-    const rsRes = await fetch(`https://data.etagmb.gov.hk/route-stop/${routeItem.rid}/${seq}`).then((r) => r.json()).catch(() => null);
-    const rsList = rsRes?.data?.route_stops || [];
+    const [rs1Res, rs2Res] = await Promise.all([
+      fetch(`https://data.etagmb.gov.hk/route-stop/${routeItem.rid}/1`).then((r) => r.json()).catch(() => null),
+      fetch(`https://data.etagmb.gov.hk/route-stop/${routeItem.rid}/2`).then((r) => r.json()).catch(() => null),
+    ]);
+    const list1 = rs1Res?.data?.route_stops || [];
+    const list2 = rs2Res?.data?.route_stops || [];
+
+    let resolvedDirIdx = baseDirIdx;
+    if (wantAuto) {
+      if (Number(routeItem.seq) === 2 && list2.length > 0) {
+        resolvedDirIdx = 1;
+      } else if (Number(routeItem.seq) === 1 && list1.length > 0) {
+        resolvedDirIdx = 0;
+      } else {
+        const hit1 = list1.some((s) => highlightSet.has(String(s.stop_id)));
+        const hit2 = list2.some((s) => highlightSet.has(String(s.stop_id)));
+        if (hit2 && !hit1) resolvedDirIdx = 1;
+        else if (hit1 && !hit2) resolvedDirIdx = 0;
+        else resolvedDirIdx = list1.length > 0 ? 0 : list2.length > 0 ? 1 : 0;
+      }
+    } else if (resolvedDirIdx === 1 && list2.length === 0 && list1.length > 0) {
+      resolvedDirIdx = 0;
+    } else if (resolvedDirIdx === 0 && list1.length === 0 && list2.length > 0) {
+      resolvedDirIdx = 1;
+    }
+
+    const seq = resolvedDirIdx === 0 ? 1 : 2;
+    const rsList = resolvedDirIdx === 0 ? list1 : list2;
     const coordMap = helpers.gmbCoordMap || new Map();
-    const missing = rsList.filter((s) => !coordMap.has(s.stop_id)).slice(0, 35);
+    const missing = rsList.filter((s) => !coordMap.has(s.stop_id)).slice(0, 40);
     if (missing.length) {
       const fetched = await Promise.allSettled(
         missing.map((s) => fetch(`https://data.etagmb.gov.hk/stop/${s.stop_id}`).then((r) => r.json()))
@@ -544,48 +725,483 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
       stops = candidates.map((s, i) => ({ ...s, seq: i + 1 }));
     }
 
+    const matchedStop = stops.find((s) => highlightSet.has(String(s.id))) || stops[0];
+    const etasBySeq = {};
+    if (matchedStop?.id) {
+      try {
+        const etaRes = await fetch(`https://data.etagmb.gov.hk/eta/stop/${matchedStop.id}`).then((r) => r.json());
+        const item = (etaRes?.data || []).find(
+          (e) => e.enabled && Number(e.route_id) === Number(routeItem.rid) && Number(e.route_seq) === Number(seq)
+        ) || (etaRes?.data || []).find((e) => e.enabled && Number(e.route_id) === Number(routeItem.rid));
+        if (item?.eta?.length) {
+          etasBySeq[matchedStop.seq] = item.eta.slice(0, 3).map((e) => ({
+            mins: Math.max(0, Number(e.diff || 0)),
+            clock: fmtHktClock(e.timestamp),
+          }));
+        }
+      } catch {
+        // ignore ETA fetch errors
+      }
+    }
+
+    const baseOrigZh = routeItem.origZh || stops[0]?.zh || '';
+    const baseOrigEn = routeItem.origEn || stops[0]?.en || '';
+    const baseDestZh = routeItem.destZh || stops[stops.length - 1]?.zh || '';
+    const baseDestEn = routeItem.destEn || stops[stops.length - 1]?.en || '';
+    const sameBase = Number(routeItem.seq) === 2;
+    const fwdOrigZh = sameBase ? baseDestZh : baseOrigZh;
+    const fwdDestZh = sameBase ? baseOrigZh : baseDestZh;
+    const fwdOrigEn = sameBase ? baseDestEn : baseOrigEn;
+    const fwdDestEn = sameBase ? baseOrigEn : baseDestEn;
+
     return {
       op,
       route: rt,
       reg: routeItem.reg,
       rid: routeItem.rid,
-      origZh: directionIndex === 0 ? routeItem.origZh : routeItem.destZh,
-      origEn: directionIndex === 0 ? routeItem.origEn : routeItem.destEn,
-      destZh: directionIndex === 0 ? routeItem.destZh : routeItem.origZh,
-      destEn: directionIndex === 0 ? routeItem.destEn : routeItem.origEn,
+      directionIndex: resolvedDirIdx,
+      hasReverse: list1.length > 0 && list2.length > 0,
+      highlightStopId: matchedStop?.id || routeItem.highlightStopId || null,
+      origZh: resolvedDirIdx === 0 ? fwdOrigZh : fwdDestZh,
+      origEn: resolvedDirIdx === 0 ? fwdOrigEn : fwdDestEn,
+      destZh: resolvedDirIdx === 0 ? fwdDestZh : fwdOrigZh,
+      destEn: resolvedDirIdx === 0 ? fwdDestEn : fwdOrigEn,
       stops,
-      etasBySeq: {},
+      etasBySeq,
       polyline: stops.map((s) => [s.lat, s.lng]),
       color: '#16a34a',
     };
   }
 
-  if (op === 'mtr' && helpers.mtrLineMap?.[rt]) {
-    const line = helpers.mtrLineMap[rt];
-    const codes = directionIndex === 0 ? line.stations : [...line.stations].reverse();
-    const stops = codes
-      .map((c, idx) => {
-        const st = helpers.mtrStations?.[c];
-        return st ? { seq: idx + 1, id: c, zh: st.name_zh, en: st.name_en, lat: st.lat, lng: st.lng } : null;
-      })
-      .filter(Boolean);
+  if (op === 'mtr') {
+    const line = helpers.mtrLineMap?.[rt] || ALL_MTR_LINES.find((l) => l.code === rt);
+    if (line) {
+      let baseCodes = [...line.stations];
+      // Support branch termini seamlessly (EAL -> LMC, TKL -> LHP)
+      if (rt === 'EAL' && (/落馬洲|lok ma chau/i.test(prefDest) || highlightSet.has('LMC'))) {
+        baseCodes = baseCodes.map((c) => (c === 'LOW' ? 'LMC' : c));
+      } else if (rt === 'TKL' && (/康城|lohas/i.test(prefDest) || highlightSet.has('LHP'))) {
+        baseCodes = baseCodes.map((c) => (c === 'POA' ? 'LHP' : c));
+      }
+
+      let resolvedDirIdx = baseDirIdx;
+      if (wantAuto && prefNorm) {
+        const firstSt = helpers.mtrStations?.[baseCodes[0]] || MTR_STATION_META_BY_CODE[baseCodes[0]];
+        const lastSt = helpers.mtrStations?.[baseCodes[baseCodes.length - 1]] || MTR_STATION_META_BY_CODE[baseCodes[baseCodes.length - 1]];
+        const nearStart = baseCodes.slice(0, Math.max(2, Math.floor(baseCodes.length / 3))).some((c) => {
+          const st = helpers.mtrStations?.[c] || MTR_STATION_META_BY_CODE[c];
+          return st && matchesDest(`${st.name_zh} ${st.name_en}`);
+        });
+        const hitLast = lastSt && matchesDest(`${lastSt.name_zh} ${lastSt.name_en}`);
+        const hitFirst = firstSt && matchesDest(`${firstSt.name_zh} ${firstSt.name_en}`);
+        if (hitFirst || (nearStart && !hitLast)) resolvedDirIdx = 1;
+        else resolvedDirIdx = 0;
+      }
+
+      const codes = resolvedDirIdx === 0 ? baseCodes : [...baseCodes].reverse();
+      const stops = codes
+        .map((c, idx) => {
+          const st = helpers.mtrStations?.[c] || MTR_STATION_META_BY_CODE[c];
+          const metaSt = MTR_STATION_META_BY_CODE[c];
+          return st
+            ? {
+                seq: idx + 1,
+                id: c,
+                zh: st.name_zh,
+                en: st.name_en,
+                lat: st.lat,
+                lng: st.lng,
+                lines: metaSt?.lines || [],
+              }
+            : null;
+        })
+        .filter(Boolean);
+
+      // Concatenate exact curved GeoJSON track hops across all adjacent stations
+      let polyline = [];
+      for (let i = 0; i < stops.length - 1; i++) {
+        const seg = helpers.mtrGeoJson
+          ? clipMtrTrackSegment(helpers.mtrGeoJson, rt, stops[i], stops[i + 1])
+          : [
+              [stops[i].lat, stops[i].lng],
+              [stops[i + 1].lat, stops[i + 1].lng],
+            ];
+        seg.forEach((pt, j) => {
+          if (i > 0 && j === 0 && polyline.length > 0) return;
+          polyline.push(pt);
+        });
+      }
+      polyline = dedupConsecutivePts(polyline);
+
+      // Fetch live MTR ETA for highlighted station if available
+      const matchedStop = stops.find((s) => highlightSet.has(String(s.id)));
+      const etasBySeq = {};
+      if (matchedStop) {
+        try {
+          const schList = await fetchMtrStationSchedule(matchedStop.id, [
+            { code: line.code, name_zh: line.name_zh, name_en: line.name_en, color: line.color },
+          ]);
+          const sch = schList?.[0];
+          if (sch) {
+            const targetEnd = stops[stops.length - 1]?.id;
+            const targetPrev = stops[Math.max(0, matchedStop.seq - 2)]?.id;
+            const candidates = [...(sch.up || []), ...(sch.down || [])];
+            const preferred = candidates.filter(
+              (t) => t.dest === targetEnd || codes.slice(matchedStop.seq).includes(t.dest)
+            );
+            const picked = (preferred.length ? preferred : candidates).slice(0, 3);
+            if (picked.length) {
+              etasBySeq[matchedStop.seq] = picked.map((t) => {
+                const dSt = MTR_STATION_META_BY_CODE[t.dest];
+                const dLabel = dSt ? (isZh ? dSt.name_zh : dSt.name_en) : t.dest;
+                return {
+                  mins: Math.max(0, Number(t.ttnt || 0)),
+                  clock: t.time?.slice(11, 16) || '',
+                  rmk: `${isZh ? '往' : '→'} ${dLabel}${t.plat ? ` P${t.plat}` : ''}`,
+                };
+              });
+            }
+          }
+        } catch {
+          // ignore MTR ETA error
+        }
+      }
+
+      return {
+        op,
+        route: rt,
+        directionIndex: resolvedDirIdx,
+        hasReverse: true,
+        highlightStopId: matchedStop?.id || routeItem.highlightStopId || null,
+        origZh: stops[0]?.zh || routeItem.origZh,
+        origEn: stops[0]?.en || routeItem.origEn,
+        destZh: stops[stops.length - 1]?.zh || routeItem.destZh,
+        destEn: stops[stops.length - 1]?.en || routeItem.destEn,
+        stops,
+        branches: line.branches || [],
+        etasBySeq,
+        polyline,
+        color: line.color || '#0075c2',
+      };
+    }
+  }
+
+  if (op === 'mtrb') {
+    const byDir = { U: new Map(), D: new Map() };
+    (helpers.busStops || []).forEach((st) => {
+      const subs = st.subStops?.length
+        ? st.subStops
+        : [{ op: st.op, id: st.id, mtrStops: st.mtrStops }];
+      subs.forEach((sub) => {
+        if (sub.op !== 'mtrb') return;
+        (sub.mtrStops || []).forEach((ms) => {
+          if (ms.r !== rt) return;
+          const m = /^[^-]+-[a-z]*?([UD])(\d+)$/i.exec(ms.id || '');
+          const dirLetter = m ? m[1].toUpperCase() : ms.d === 'I' ? 'D' : 'U';
+          const seqNo = m ? Number(m[2]) : 999;
+          if (!byDir[dirLetter].has(ms.id)) {
+            byDir[dirLetter].set(ms.id, {
+              id: ms.id,
+              parentStopId: st.id,
+              seqNo,
+              zh: st.zh,
+              en: st.en,
+              lat: st.lat,
+              lng: st.lng,
+            });
+          }
+        });
+      });
+    });
+
+    const uList = Array.from(byDir.U.values()).sort((a, b) => a.seqNo - b.seqNo || a.id.localeCompare(b.id));
+    const dList = Array.from(byDir.D.values()).sort((a, b) => a.seqNo - b.seqNo || a.id.localeCompare(b.id));
+    const hasU = uList.length > 0;
+    const hasD = dList.length > 0;
+
+    let resolvedDirIdx = baseDirIdx;
+    if (wantAuto) {
+      const hitU = uList.some((s) => highlightSet.has(String(s.id)) || highlightSet.has(String(s.parentStopId)));
+      const hitD = dList.some((s) => highlightSet.has(String(s.id)) || highlightSet.has(String(s.parentStopId)));
+      const destMeta = MTR_BUS_DESTS[rt];
+      const uDestHit = destMeta?.U && matchesDest(`${destMeta.U[0]} ${destMeta.U[1]}`);
+      const dDestHit = destMeta?.D && matchesDest(`${destMeta.D[0]} ${destMeta.D[1]}`);
+
+      if (hitD && !hitU) resolvedDirIdx = 1;
+      else if (hitU && !hitD) resolvedDirIdx = 0;
+      else if (dDestHit && !uDestHit) resolvedDirIdx = 1;
+      else if (uDestHit && !dDestHit) resolvedDirIdx = 0;
+      else resolvedDirIdx = hasU ? 0 : hasD ? 1 : 0;
+    } else if (resolvedDirIdx === 1 && !hasD && hasU) {
+      resolvedDirIdx = 0;
+    } else if (resolvedDirIdx === 0 && !hasU && hasD) {
+      resolvedDirIdx = 1;
+    }
+
+    const chosen = resolvedDirIdx === 0 ? uList : dList;
+    const stops = chosen.map((s, idx) => ({
+      seq: idx + 1,
+      id: s.id,
+      parentStopId: s.parentStopId,
+      zh: s.zh,
+      en: s.en,
+      lat: s.lat,
+      lng: s.lng,
+    }));
+
+    const etasBySeq = {};
+    const now = Date.now();
+    try {
+      const schedRes = await fetch('https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: isZh ? 'zh' : 'en', routeName: rt }),
+      }).then((r) => r.json());
+      const stopSeqMap = new Map(stops.map((s) => [s.id, s.seq]));
+      (schedRes?.busStop || []).forEach((bs) => {
+        const seq = stopSeqMap.get(bs.busStopId);
+        if (!seq) return;
+        const arr = [];
+        (bs.bus || []).slice(0, 3).forEach((b) => {
+          const arrSec = Number(b.arrivalTimeInSecond);
+          const depSec = Number(b.departureTimeInSecond);
+          const sec = arrSec > 0 && arrSec < 7200 ? arrSec : depSec > 0 && depSec < 7200 ? depSec : null;
+          if (sec == null) return;
+          const mins = Math.max(0, Math.round(sec / 60));
+          const clock = fmtHktClock(new Date(now + sec * 1000).toISOString());
+          if (!arr.some((x) => x.mins === mins)) arr.push({ mins, clock });
+        });
+        if (arr.length) etasBySeq[seq] = arr;
+      });
+    } catch {
+      // ignore MTR Bus schedule error
+    }
+
+    const destPair = MTR_BUS_DESTS[rt]?.[resolvedDirIdx === 0 ? 'U' : 'D'];
+    const matchedStop = stops.find((s) => highlightSet.has(String(s.id)) || highlightSet.has(String(s.parentStopId)));
+
     return {
       op,
       route: rt,
-      origZh: stops[0]?.zh || routeItem.origZh,
-      origEn: stops[0]?.en || routeItem.origEn,
-      destZh: stops[stops.length - 1]?.zh || routeItem.destZh,
-      destEn: stops[stops.length - 1]?.en || routeItem.destEn,
+      directionIndex: resolvedDirIdx,
+      hasReverse: hasU && hasD,
+      highlightStopId: matchedStop?.id || routeItem.highlightStopId || null,
+      origZh: stops[0]?.zh || routeItem.origZh || '',
+      origEn: stops[0]?.en || routeItem.origEn || '',
+      destZh: destPair?.[0] || stops[stops.length - 1]?.zh || routeItem.destZh || '',
+      destEn: destPair?.[1] || stops[stops.length - 1]?.en || routeItem.destEn || '',
       stops,
-      etasBySeq: {},
+      etasBySeq,
       polyline: stops.map((s) => [s.lat, s.lng]),
-      color: line.color || '#0075c2',
+      color: '#0284c7',
+    };
+  }
+
+  if (op === 'nlb') {
+    const allNlb = await getNlbRoutesCached();
+    const variants = allNlb.filter((r) => String(r.routeNo).toUpperCase() === rt.toUpperCase());
+
+    let resolvedDirIdx = baseDirIdx;
+    if (wantAuto && variants.length > 0) {
+      if (routeItem.rid != null) {
+        const idx = variants.findIndex((v) => String(v.routeId) === String(routeItem.rid));
+        if (idx >= 0) resolvedDirIdx = idx;
+      } else if (prefNorm) {
+        const idx = variants.findIndex((v) => {
+          const parts = `${v.routeName_c || ''} > ${v.routeName_e || ''}`.split('>');
+          return matchesDest(parts[1] || parts[0] || v.routeName_c || '');
+        });
+        if (idx >= 0) resolvedDirIdx = idx;
+      }
+    }
+    if (resolvedDirIdx >= variants.length) resolvedDirIdx = 0;
+
+    const target = variants[resolvedDirIdx];
+    const targetRid = target ? String(target.routeId) : routeItem.rid ? String(routeItem.rid) : '';
+    let stops = [];
+    if (targetRid) {
+      try {
+        const rsRes = await fetch(`https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=list&routeId=${targetRid}`).then((r) => r.json());
+        stops = (rsRes?.stops || [])
+          .map((s, idx) => ({
+            seq: idx + 1,
+            id: String(s.stopId),
+            zh: s.stopName_c || s.stopName_e || '',
+            en: s.stopName_e || s.stopName_c || '',
+            lat: Number(s.latitude),
+            lng: Number(s.longitude),
+            fare: s.fare,
+            fareHoliday: s.fareHoliday,
+          }))
+          .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+      } catch {
+        // ignore NLB fetch error
+      }
+    }
+
+    const matchedStop = stops.find((s) => highlightSet.has(String(s.id))) || stops[0];
+    const etasBySeq = {};
+    if (targetRid && matchedStop?.id) {
+      try {
+        const etaRes = await fetch(
+          `https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${targetRid}&stopId=${matchedStop.id}&language=${isZh ? 'zh' : 'en'}`
+        ).then((r) => r.json());
+        const now = Date.now();
+        const list = [];
+        (etaRes?.estimatedArrivals || []).slice(0, 3).forEach((e) => {
+          if (!e.estimatedArrivalTime) return;
+          const iso = e.estimatedArrivalTime.replace(' ', 'T') + '+08:00';
+          const mins = Math.max(0, Math.round((new Date(iso).getTime() - now) / 60000));
+          if (mins <= 100 && !list.some((x) => x.mins === mins)) {
+            list.push({ mins, clock: fmtHktClock(iso) });
+          }
+        });
+        if (list.length) etasBySeq[matchedStop.seq] = list;
+      } catch {
+        // ignore NLB ETA error
+      }
+    }
+
+    const partsZh = (target?.routeName_c || '').split('>').map((s) => s.trim());
+    const partsEn = (target?.routeName_e || '').split('>').map((s) => s.trim());
+
+    return {
+      op,
+      route: rt,
+      rid: targetRid,
+      directionIndex: resolvedDirIdx,
+      hasReverse: variants.length > 1,
+      highlightStopId: matchedStop?.id || routeItem.highlightStopId || null,
+      fareLabel: stops[0]?.fare ? `HK$${stops[0].fare}` : '',
+      origZh: partsZh[0] || stops[0]?.zh || routeItem.origZh || '',
+      origEn: partsEn[0] || stops[0]?.en || routeItem.origEn || '',
+      destZh: partsZh[1] || stops[stops.length - 1]?.zh || routeItem.destZh || '',
+      destEn: partsEn[1] || stops[stops.length - 1]?.en || routeItem.destEn || '',
+      stops,
+      etasBySeq,
+      polyline: stops.map((s) => [s.lat, s.lng]),
+      color: '#059669',
+    };
+  }
+
+  if (op === 'lrt') {
+    const lrData = helpers.lightRailData;
+    const seqMap = lrData?.routeSequences?.[rt] || {};
+    const rawD1 = seqMap['1'] || [];
+    const rawD2 = seqMap['2'] || [];
+    const dedupSeq = (arr) => arr.filter((id, idx) => idx === 0 || id !== arr[idx - 1]);
+
+    const isLoop = rt === '705' || rt === '706';
+    let dir1Ids = [];
+    let dir2Ids = [];
+
+    if (isLoop && rawD1.length && rawD2.length) {
+      dir1Ids = dedupSeq([...rawD1, ...rawD2.slice(1)]);
+    } else if (rawD1.length || rawD2.length) {
+      dir1Ids = dedupSeq(rawD1);
+      dir2Ids = dedupSeq(rawD2);
+    } else {
+      dir1Ids = (lrData?.stations || []).filter((s) => (s.routes || []).includes(rt)).map((s) => s.id);
+    }
+
+    const stById = new Map((lrData?.stations || []).map((s) => [String(s.id), s]));
+    const hasDir1 = dir1Ids.length > 0;
+    const hasDir2 = !isLoop && dir2Ids.length > 0;
+
+    let resolvedDirIdx = baseDirIdx;
+    if (wantAuto && hasDir2) {
+      const end1 = stById.get(String(dir1Ids[dir1Ids.length - 1]));
+      const end2 = stById.get(String(dir2Ids[dir2Ids.length - 1]));
+      const hit1 = end1 && matchesDest(`${end1.name_zh} ${end1.name_en}`);
+      const hit2 = end2 && matchesDest(`${end2.name_zh} ${end2.name_en}`);
+      if (hit2 && !hit1) resolvedDirIdx = 1;
+      else resolvedDirIdx = 0;
+    } else if (resolvedDirIdx === 1 && !hasDir2) {
+      resolvedDirIdx = 0;
+    }
+
+    const activeIds = resolvedDirIdx === 0 ? dir1Ids : dir2Ids;
+    const stops = activeIds
+      .map((id, idx) => {
+        const s = stById.get(String(id));
+        if (!s) return null;
+        return {
+          seq: idx + 1,
+          id: String(s.id),
+          code: s.code,
+          zh: s.name_zh,
+          en: s.name_en,
+          lat: s.lat,
+          lng: s.lng,
+          routes: s.routes || [],
+        };
+      })
+      .filter(Boolean);
+
+    const clipLrt = helpers.clipLrtSegmentToTracks || clipLrtSegmentToTracks;
+    let polyline = [];
+    for (let i = 0; i < stops.length - 1; i++) {
+      const a = stops[i];
+      const b = stops[i + 1];
+      const seg = lrData?.tracks
+        ? clipLrt([a.lat, a.lng], [b.lat, b.lng], lrData)
+        : [
+            [a.lat, a.lng],
+            [b.lat, b.lng],
+          ];
+      seg.forEach((pt, j) => {
+        if (i > 0 && j === 0 && polyline.length > 0) return;
+        polyline.push(pt);
+      });
+    }
+    polyline = dedupConsecutivePts(polyline);
+
+    const matchedStop = stops.find((s) => highlightSet.has(String(s.id)) || highlightSet.has(String(s.code)));
+    const etasBySeq = {};
+    if (matchedStop?.id) {
+      try {
+        const trains = await fetchLightRailLiveEtas(matchedStop.id);
+        const filtered = trains.filter((t) => String(t.routeNo).toUpperCase() === rt.toUpperCase()).slice(0, 3);
+        if (filtered.length) {
+          etasBySeq[matchedStop.seq] = filtered.map((t) => {
+            const minNum = parseInt(String(t.timeEn || t.timeZh || '0'), 10);
+            return {
+              mins: Number.isFinite(minNum) ? minNum : 0,
+              clock: `${isZh ? '往' : '→'} ${isZh ? t.destZh : t.destEn} · P${t.platform}`,
+            };
+          });
+        }
+      } catch {
+        // ignore LRT ETA errors
+      }
+    }
+
+    return {
+      op,
+      route: rt,
+      directionIndex: resolvedDirIdx,
+      hasReverse: !isLoop && hasDir1 && hasDir2,
+      highlightStopId: matchedStop?.id || routeItem.highlightStopId || null,
+      origZh: stops[0]?.zh || routeItem.origZh || '',
+      origEn: stops[0]?.en || routeItem.origEn || '',
+      destZh: isLoop
+        ? isZh ? `${stops[0]?.zh || ''} (循環線)` : `${stops[0]?.en || ''} (Circular)`
+        : stops[stops.length - 1]?.zh || routeItem.destZh || '',
+      destEn: isLoop
+        ? `${stops[0]?.en || ''} (Circular)`
+        : stops[stops.length - 1]?.en || routeItem.destEn || '',
+      stops,
+      etasBySeq,
+      polyline,
+      color: '#d97706',
     };
   }
 
   return {
     op,
     route: rt,
+    directionIndex: 0,
+    hasReverse: false,
     origZh: routeItem.origZh || '',
     origEn: routeItem.origEn || '',
     destZh: routeItem.destZh || '',

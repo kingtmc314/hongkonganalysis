@@ -65,9 +65,9 @@ export async function loadStationNearbyDatasets(existing = {}) {
 
   if (!pendingLoadPromise) {
     pendingLoadPromise = Promise.all([
-      CACHE.busStops ? Promise.resolve(CACHE.busStops) : fetchJsonSafe('./data/hk-bus-stops.json?v=8'),
+      CACHE.busStops ? Promise.resolve(CACHE.busStops) : fetchJsonSafe('./data/hk-bus-stops.json?v=9'),
       CACHE.gmbStops ? Promise.resolve(CACHE.gmbStops) : fetchJsonSafe('./data/hk-gmb-stops.json?v=1'),
-      CACHE.lightRail ? Promise.resolve(CACHE.lightRail) : fetchJsonSafe('./data/hk-light-rail.json?v=2'),
+      CACHE.lightRail ? Promise.resolve(CACHE.lightRail) : fetchJsonSafe('./data/hk-light-rail.json?v=3'),
       CACHE.tramFerry ? Promise.resolve(CACHE.tramFerry) : fetchJsonSafe('./data/hk-tram-ferry.json?v=4'),
       CACHE.banks ? Promise.resolve(CACHE.banks) : fetchJsonSafe('./data/hk-banks.json'),
       CACHE.support ? Promise.resolve(CACHE.support) : fetchJsonSafe('./data/hk-runner-support.json?v=4'),

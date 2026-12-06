@@ -1,33 +1,45 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   Bus,
   MapPin,
   Navigation,
+  RefreshCw,
   Search,
-  TrainFront,
   X,
 } from 'lucide-react';
-import { ALL_MTR_LINES, MTR_LINE_BY_CODE, MTR_STATIONS } from '../data/mtrData';
+import { MTR_LINE_BY_CODE, MTR_STATIONS, MTR_STATION_LIST } from '../data/mtrData';
+import { clipLrtSegmentToTracks } from '../utils/journeyPlanner';
 import {
   classifyDestinationArea,
   fetchRouteFullDetails,
 } from '../utils/liveTransportApi';
+import { haversineKm } from '../utils/metrics';
 import { getBusRouteFare, LIGHT_RAIL_FARE, MTR_LINE_FARES } from '../utils/transportFares';
 
 const OP_BADGE = {
   kmb: { zh: '九巴/龍運', en: 'KMB', bg: '#dc2626' },
   ctb: { zh: '城巴', en: 'CTB', bg: '#d97706' },
   gmb: { zh: '專線小巴', en: 'GMB', bg: '#16a34a' },
+  nlb: { zh: '嶼巴', en: 'NLB', bg: '#059669' },
   mtr: { zh: '港鐵', en: 'MTR', bg: '#0075c2' },
   mtrb: { zh: '港鐵巴士', en: 'MTR Bus', bg: '#0284c7' },
   lrt: { zh: '輕鐵', en: 'Light Rail', bg: '#b45309' },
 };
 
+const MTR_META_BY_CODE = Object.fromEntries(MTR_STATION_LIST.map((s) => [s.code, s]));
+
 export default function RouteSearchDrawer({
   lang,
   routeIndex,
   gmbStops,
+  busStops,
+  lightRailData,
+  mtrGeoJson,
+  requestedRoute,
+  returnContext,
+  onReturnBack,
   activeRouteOverlay,
   onSetRouteOverlay,
   onFocusPoi,
@@ -36,11 +48,15 @@ export default function RouteSearchDrawer({
 }) {
   const isZh = lang === 'zh';
   const [query, setQuery] = useState('');
-  const [opFilter, setOpFilter] = useState('all'); // 'all' | 'kmb' | 'ctb' | 'gmb' | 'mtr' | 'mtrb' | 'lrt'
+  const [opFilter, setOpFilter] = useState('all'); // 'all' | 'kmb' | 'ctb' | 'gmb' | 'nlb' | 'mtr' | 'mtrb' | 'lrt'
   const [selectedRoute, setSelectedRoute] = useState(null);
   const [dirIdx, setDirIdx] = useState(0);
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [activeReqMeta, setActiveReqMeta] = useState(null);
+
+  const reqSeqRef = useRef(0);
+  const highlightedStopRef = useRef(null);
 
   const gmbCoordMap = useMemo(() => {
     const m = new Map();
@@ -48,13 +64,51 @@ export default function RouteSearchDrawer({
     return m;
   }, [gmbStops]);
 
+  const gmbById = useMemo(() => {
+    const m = new Map();
+    (gmbStops || []).forEach((s) => m.set(String(s.id), s));
+    return m;
+  }, [gmbStops]);
+
+  const lrtById = useMemo(() => {
+    const m = new Map();
+    (lightRailData?.stations || []).forEach((s) => {
+      m.set(String(s.id), s);
+      if (s.code) m.set(String(s.code), s);
+    });
+    return m;
+  }, [lightRailData]);
+
+  // Also index NLB routes present inside unified busStops so the NLB pill & search always find them
+  const combinedRouteIndex = useMemo(() => {
+    const base = routeIndex || [];
+    const hasNlbInIndex = base.some((r) => r.op === 'nlb');
+    if (hasNlbInIndex || !busStops?.length) return base;
+    const nlbMap = new Map();
+    busStops.forEach((st) => {
+      const subs = st.subStops?.length ? st.subStops : [{ op: st.op, id: st.id, rid: st.rid, rno: st.rno }];
+      subs.forEach((sub) => {
+        if (sub.op === 'nlb' && sub.rno && !nlbMap.has(String(sub.rno))) {
+          nlbMap.set(String(sub.rno), {
+            op: 'nlb',
+            route: String(sub.rno),
+            rid: sub.rid ? String(sub.rid) : undefined,
+            origZh: st.zh || '',
+            origEn: st.en || '',
+            destZh: '大嶼山 / 口岸',
+            destEn: 'Lantau / Port',
+          });
+        }
+      });
+    });
+    return [...base, ...Array.from(nlbMap.values())];
+  }, [routeIndex, busStops]);
+
   const filtered = useMemo(() => {
-    const list = routeIndex || [];
     const q = query.trim().toLowerCase();
-    // Deduplicate KMB outbound/inbound pairs so each route shows once cleanly in search results
     const out = [];
     const seenKmb = new Set();
-    for (const r of list) {
+    for (const r of combinedRouteIndex) {
       if (opFilter !== 'all' && r.op !== opFilter) continue;
       if (r.op === 'kmb') {
         const key = `${r.route}`;
@@ -69,42 +123,208 @@ export default function RouteSearchDrawer({
       if (out.length >= 60) break;
     }
     return out;
-  }, [routeIndex, query, opFilter]);
+  }, [combinedRouteIndex, query, opFilter]);
 
-  const openRoute = async (item, dIdx = 0) => {
-    setSelectedRoute(item);
-    setDirIdx(dIdx);
-    if (item.op === 'lrt') {
-      setDetails({
-        op: 'lrt',
-        route: item.route,
-        origZh: item.origZh,
-        origEn: item.origEn,
-        destZh: item.destZh,
-        destEn: item.destEn,
-        stops: [],
-        etasBySeq: {},
-      });
+  const openRoute = useCallback(
+    async (item, dIdx = 0, reqMeta = null) => {
+      if (!item?.op || !item?.route) return;
+      const mySeq = ++reqSeqRef.current;
+      const mergedItem = reqMeta
+        ? {
+            ...item,
+            rid: item.rid ?? reqMeta.rid,
+            seq: item.seq ?? reqMeta.seq,
+            reg: item.reg ?? reqMeta.reg,
+            highlightStopId: reqMeta.stopId,
+            highlightStopIds: reqMeta.stopIds,
+            preferredDest: reqMeta.preferredDest,
+          }
+        : item;
+
+      setSelectedRoute(mergedItem);
+      setActiveReqMeta(reqMeta);
+      setLoading(true);
+      try {
+        const res = await fetchRouteFullDetails(mergedItem, dIdx, lang, {
+          gmbCoordMap,
+          gmbStops,
+          busStops,
+          lightRailData,
+          mtrLineMap: MTR_LINE_BY_CODE,
+          mtrStations: MTR_STATIONS,
+          mtrGeoJson,
+          clipLrtSegmentToTracks,
+        });
+        if (mySeq !== reqSeqRef.current) return;
+        const resolvedIdx = Number.isFinite(Number(res?.directionIndex))
+          ? Number(res.directionIndex)
+          : Number(dIdx) || 0;
+        setDirIdx(resolvedIdx);
+        setDetails(res);
+        setLoading(false);
+        if (res?.polyline?.length >= 2) {
+          onSetRouteOverlay?.({
+            ...res,
+            highlightStopId: res.highlightStopId || reqMeta?.stopId || null,
+            highlightStopIds: reqMeta?.stopIds || null,
+          });
+        } else {
+          onSetRouteOverlay?.(null);
+        }
+      } catch {
+        if (mySeq !== reqSeqRef.current) return;
+        setLoading(false);
+      }
+    },
+    [lang, gmbCoordMap, gmbStops, busStops, lightRailData, mtrGeoJson, onSetRouteOverlay]
+  );
+
+  // Drill-down entry point when triggered from PoiDetailDrawer or MtrLiveDrawer
+  useEffect(() => {
+    if (!requestedRoute?.ts || !requestedRoute?.route) return;
+    const matched =
+      combinedRouteIndex.find(
+        (r) =>
+          r.op === requestedRoute.op &&
+          String(r.route).toUpperCase() === String(requestedRoute.route).toUpperCase() &&
+          (!requestedRoute.rid || !r.rid || String(r.rid) === String(requestedRoute.rid))
+      ) ||
+      combinedRouteIndex.find(
+        (r) =>
+          r.op === requestedRoute.op &&
+          String(r.route).toUpperCase() === String(requestedRoute.route).toUpperCase()
+      ) || {
+        op: requestedRoute.op,
+        route: String(requestedRoute.route),
+        rid: requestedRoute.rid,
+        seq: requestedRoute.seq,
+        reg: requestedRoute.reg,
+        origZh: '',
+        origEn: '',
+        destZh: requestedRoute.preferredDest || '',
+        destEn: requestedRoute.preferredDest || '',
+      };
+
+    openRoute(matched, 'auto', requestedRoute);
+  }, [requestedRoute?.ts]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Smoothly scroll highlighted boarding stop into view when route finishes loading
+  useEffect(() => {
+    if (!loading && details?.stops?.length && highlightedStopRef.current) {
+      highlightedStopRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, [loading, details]);
+
+  const highlightSet = useMemo(() => {
+    const s = new Set();
+    if (details?.highlightStopId) s.add(String(details.highlightStopId));
+    if (activeReqMeta?.stopId) s.add(String(activeReqMeta.stopId));
+    (activeReqMeta?.stopIds || []).forEach((id) => {
+      if (id != null && id !== '') s.add(String(id));
+    });
+    return s;
+  }, [details?.highlightStopId, activeReqMeta]);
+
+  const handleStopClick = (st) => {
+    const op = selectedRoute?.op;
+    if (op === 'mtr') {
+      onSelectMtrStation(st.id);
       return;
     }
-    setLoading(true);
-    const res = await fetchRouteFullDetails(item, dIdx, lang, {
-      gmbCoordMap,
-      gmbStops,
-      mtrLineMap: MTR_LINE_BY_CODE,
-      mtrStations: MTR_STATIONS,
-    });
-    setDetails(res);
-    setLoading(false);
-    if (res?.polyline?.length >= 2) {
-      onSetRouteOverlay?.(res);
+    if (op === 'lrt') {
+      const full = lrtById.get(String(st.id)) || lrtById.get(String(st.code));
+      onFocusPoi(
+        st.lat,
+        st.lng,
+        'light_rail',
+        full || {
+          id: st.id,
+          code: st.code,
+          zh: st.zh,
+          en: st.en,
+          name_zh: st.zh,
+          name_en: st.en,
+          lat: st.lat,
+          lng: st.lng,
+          routes: st.routes || [selectedRoute.route],
+        }
+      );
+      return;
     }
+    if (op === 'gmb') {
+      const full = gmbById.get(String(st.id));
+      onFocusPoi(
+        full?.lat ?? st.lat,
+        full?.lng ?? st.lng,
+        'gmb_stops',
+        full
+          ? { ...full, name_zh: full.zh, name_en: full.en }
+          : {
+              ...st,
+              name_zh: st.zh,
+              name_en: st.en,
+              op: 'gmb',
+              routes: details?.rid ? [{ rid: details.rid, rno: selectedRoute.route, destZh: details.destZh, destEn: details.destEn }] : [],
+            }
+      );
+      return;
+    }
+
+    // KMB / CTB / MTRB / NLB: enrich against full unified busStops so merged shared stops & live ETAs appear cleanly
+    let fullBus = null;
+    if (busStops?.length) {
+      fullBus =
+        busStops.find(
+          (b) =>
+            String(b.id) === String(st.id) ||
+            (st.parentStopId && String(b.id) === String(st.parentStopId)) ||
+            (b.subStops || []).some(
+              (sub) =>
+                String(sub.id) === String(st.id) ||
+                (sub.mtrStops || []).some((ms) => String(ms.id) === String(st.id))
+            )
+        ) || null;
+
+      if (!fullBus) {
+        let bestD = 0.048; // ~48m fallback
+        busStops.forEach((b) => {
+          const ops = b.ops || [b.op];
+          if (!ops.includes(op)) return;
+          const d = haversineKm([st.lat, st.lng], [b.lat, b.lng]);
+          if (d < bestD) {
+            bestD = d;
+            fullBus = b;
+          }
+        });
+      }
+    }
+
+    const fallbackBus = {
+      ...st,
+      name_zh: st.zh,
+      name_en: st.en,
+      op,
+      ops: [op],
+      rid: details?.rid || selectedRoute?.rid,
+      rno: op === 'nlb' ? selectedRoute?.route : undefined,
+      mtrStops: op === 'mtrb' ? [{ r: selectedRoute?.route, id: st.id }] : undefined,
+      routes: op === 'ctb' ? [selectedRoute?.route] : undefined,
+    };
+
+    const payload = fullBus ? { ...fullBus, name_zh: fullBus.zh, name_en: fullBus.en } : fallbackBus;
+    onFocusPoi(payload.lat, payload.lng, 'bus_stops', payload);
   };
 
   const getFareLabel = (r) => {
     if (!r) return '';
+    if (details?.fareLabel && selectedRoute?.route === r.route && selectedRoute?.op === r.op) {
+      return details.fareLabel;
+    }
     if (r.op === 'kmb' || r.op === 'ctb' || r.op === 'mtrb') {
       return getBusRouteFare(r.route, r.op.toUpperCase(), lang);
+    }
+    if (r.op === 'nlb') {
+      return isZh ? 'HK$3.4 – $52.3 (按路段/假日)' : 'HK$3.4 – $52.3 (by section)';
     }
     if (r.op === 'mtr') {
       const m = MTR_LINE_FARES[r.route];
@@ -117,6 +337,8 @@ export default function RouteSearchDrawer({
     }
     return '—';
   };
+
+  let highlightedAssigned = false;
 
   return (
     <aside className="inspector" aria-label="Search All Hong Kong Transit Routes">
@@ -154,10 +376,11 @@ export default function RouteSearchDrawer({
               if (selectedRoute) {
                 setSelectedRoute(null);
                 setDetails(null);
+                setActiveReqMeta(null);
                 onSetRouteOverlay?.(null);
               }
             }}
-            placeholder={isZh ? '輸入路線號或地區，例如 968, A21, 44A, 元朗…' : 'Route # or area (e.g. 968, A21, 44A, Central)…'}
+            placeholder={isZh ? '輸入路線號或地區，例如 968, A21, K51, 507, 44A…' : 'Route # or area (e.g. 968, A21, K51, 507)…'}
             style={{
               width: '100%',
               padding: '7px 10px 7px 29px',
@@ -177,6 +400,7 @@ export default function RouteSearchDrawer({
             { id: 'kmb', zh: '九巴', en: 'KMB' },
             { id: 'ctb', zh: '城巴', en: 'CTB' },
             { id: 'gmb', zh: '小巴', en: 'GMB' },
+            { id: 'nlb', zh: '嶼巴', en: 'NLB' },
             { id: 'mtr', zh: '港鐵', en: 'MTR' },
             { id: 'mtrb', zh: '港鐵巴士', en: 'MTR Bus' },
             { id: 'lrt', zh: '輕鐵', en: 'LRT' },
@@ -188,6 +412,7 @@ export default function RouteSearchDrawer({
                 setOpFilter(o.id);
                 setSelectedRoute(null);
                 setDetails(null);
+                setActiveReqMeta(null);
                 onSetRouteOverlay?.(null);
               }}
               style={{ fontSize: 11, padding: '2px 7px' }}
@@ -201,24 +426,39 @@ export default function RouteSearchDrawer({
       <div className="inspector-body">
         {selectedRoute ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button
-              className="btn btn-sm"
-              onClick={() => {
-                setSelectedRoute(null);
-                setDetails(null);
-                onSetRouteOverlay?.(null);
-              }}
-              style={{ alignSelf: 'flex-start' }}
-            >
-              ← {isZh ? '返回路線搜尋列表' : 'Back to route list'}
-            </button>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              {returnContext && onReturnBack && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={onReturnBack}
+                  style={{ fontSize: 11 }}
+                >
+                  <ArrowLeft size={12} />
+                  <span>{isZh ? `返回「${returnContext.label}」` : `Back to ${returnContext.label}`}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setSelectedRoute(null);
+                  setDetails(null);
+                  setActiveReqMeta(null);
+                  onSetRouteOverlay?.(null);
+                }}
+                style={{ fontSize: 11 }}
+              >
+                ← {isZh ? '搜尋其他路線' : 'Back to route list'}
+              </button>
+            </div>
 
-            <div className="stat-card" style={{ borderColor: OP_BADGE[selectedRoute.op]?.bg || '#0b5cab' }}>
+            <div className="stat-card" style={{ borderColor: details?.color || OP_BADGE[selectedRoute.op]?.bg || '#0b5cab' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                   <span
                     style={{
-                      background: OP_BADGE[selectedRoute.op]?.bg || '#0b5cab',
+                      background: details?.color || OP_BADGE[selectedRoute.op]?.bg || '#0b5cab',
                       color: '#fff',
                       fontWeight: 800,
                       fontSize: 14,
@@ -244,21 +484,35 @@ export default function RouteSearchDrawer({
                   : `${details?.origEn || selectedRoute.origEn} → ${details?.destEn || selectedRoute.destEn}`}
               </div>
 
-              {['kmb', 'ctb', 'gmb', 'mtr'].includes(selectedRoute.op) && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                {details?.hasReverse !== false &&
+                  ['kmb', 'ctb', 'gmb', 'mtr', 'mtrb', 'nlb', 'lrt'].includes(selectedRoute.op) && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => openRoute(selectedRoute, dirIdx === 0 ? 1 : 0, activeReqMeta)}
+                      style={{ fontSize: 11 }}
+                    >
+                      <ArrowLeftRight size={12} />
+                      <span>{isZh ? '切換回程／反方向' : 'Switch Direction'}</span>
+                    </button>
+                  )}
                 <button
+                  type="button"
                   className="btn btn-sm"
-                  onClick={() => openRoute(selectedRoute, dirIdx === 0 ? 1 : 0)}
-                  style={{ marginTop: 8, fontSize: 11 }}
+                  onClick={() => openRoute(selectedRoute, dirIdx, activeReqMeta)}
+                  disabled={loading}
+                  style={{ fontSize: 11 }}
                 >
-                  <ArrowLeftRight size={12} />
-                  <span>{isZh ? '切換回程／反方向' : 'Switch Direction'}</span>
+                  <RefreshCw size={11} className={loading ? 'spin' : ''} />
+                  <span>{isZh ? '刷新班次' : 'Refresh'}</span>
                 </button>
-              )}
+              </div>
             </div>
 
             {loading ? (
               <div className="stat-card" style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-                🔄 {isZh ? '正在載入路線沿線所有車站及實時班次…' : 'Loading route stops & live ETAs…'}
+                🔄 {isZh ? '正在載入路線沿線所有車站、走線及實時班次…' : 'Loading route stops, geometry & live ETAs…'}
               </div>
             ) : details?.stops?.length > 0 ? (
               <div>
@@ -271,22 +525,34 @@ export default function RouteSearchDrawer({
                 <div className="child-list">
                   {details.stops.map((st) => {
                     const etas = details.etasBySeq?.[st.seq] || [];
+                    const isHighlighted =
+                      highlightSet.has(String(st.id)) ||
+                      (st.parentStopId && highlightSet.has(String(st.parentStopId))) ||
+                      (st.code && highlightSet.has(String(st.code))) ||
+                      Boolean(
+                        activeReqMeta?.stopName &&
+                          (st.zh === activeReqMeta.stopName || `${st.zh}站` === activeReqMeta.stopName)
+                      );
+                    const assignRef = isHighlighted && !highlightedAssigned;
+                    if (assignRef) highlightedAssigned = true;
+
+                    const mtrMeta = selectedRoute.op === 'mtr' ? MTR_META_BY_CODE[st.id] : null;
+                    const xferLines = (mtrMeta?.lines || st.lines || []).filter((l) => l.code !== selectedRoute.route);
+
                     return (
                       <button
                         key={`${st.seq}-${st.id}`}
+                        ref={assignRef ? highlightedStopRef : undefined}
                         className="child-row"
-                        onClick={() => {
-                          if (selectedRoute.op === 'mtr') {
-                            onSelectMtrStation(st.id);
-                          } else {
-                            onFocusPoi(st.lat, st.lng, selectedRoute.op === 'gmb' ? 'gmb_stops' : 'bus_stops', {
-                              ...st,
-                              name_zh: st.zh,
-                              name_en: st.en,
-                              op: selectedRoute.op,
-                            });
-                          }
-                        }}
+                        onClick={() => handleStopClick(st)}
+                        style={
+                          isHighlighted
+                            ? {
+                                border: '1.5px solid #0b5cab',
+                                background: '#eff6ff',
+                              }
+                            : undefined
+                        }
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
                           <span
@@ -295,7 +561,7 @@ export default function RouteSearchDrawer({
                               width: 22,
                               height: 22,
                               borderRadius: '50%',
-                              background: details.color || '#0b5cab',
+                              background: isHighlighted ? '#0b5cab' : details.color || '#0b5cab',
                               color: '#fff',
                               display: 'inline-flex',
                               alignItems: 'center',
@@ -307,15 +573,77 @@ export default function RouteSearchDrawer({
                           >
                             {st.seq}
                           </span>
-                          <div style={{ minWidth: 0 }}>
-                            <div className="child-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {isZh ? st.zh : st.en}
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                              <span className="child-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {isZh ? st.zh : st.en}
+                              </span>
+                              {isHighlighted && (
+                                <span
+                                  style={{
+                                    fontSize: 9.5,
+                                    fontWeight: 800,
+                                    padding: '0 5px',
+                                    borderRadius: 999,
+                                    background: '#0b5cab',
+                                    color: '#ffffff',
+                                  }}
+                                >
+                                  📍 {isZh ? '目前車站' : 'Here'}
+                                </span>
+                              )}
                             </div>
+
+                            {xferLines.length > 0 && (
+                              <div style={{ display: 'flex', gap: 3, marginTop: 3, flexWrap: 'wrap' }}>
+                                {xferLines.map((xl) => (
+                                  <span
+                                    key={xl.code}
+                                    style={{
+                                      fontSize: 9.5,
+                                      fontWeight: 700,
+                                      padding: '0 5px',
+                                      borderRadius: 999,
+                                      background: xl.color,
+                                      color: '#fff',
+                                    }}
+                                  >
+                                    {isZh ? `轉${xl.name_zh}` : xl.code}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {selectedRoute.op === 'lrt' && (st.routes || []).filter((rn) => rn !== selectedRoute.route).length > 0 && (
+                              <div style={{ display: 'flex', gap: 3, marginTop: 3, flexWrap: 'wrap' }}>
+                                {(st.routes || [])
+                                  .filter((rn) => rn !== selectedRoute.route)
+                                  .map((rn) => (
+                                    <span
+                                      key={rn}
+                                      style={{
+                                        fontSize: 9.5,
+                                        fontWeight: 700,
+                                        padding: '0 4px',
+                                        borderRadius: 4,
+                                        background: '#fef3c7',
+                                        color: '#92400e',
+                                        border: '1px solid #fcd34d',
+                                      }}
+                                    >
+                                      {rn}
+                                    </span>
+                                  ))}
+                              </div>
+                            )}
+
                             {etas.length > 0 && (
-                              <div style={{ display: 'flex', gap: 4, marginTop: 2, flexWrap: 'wrap' }}>
+                              <div style={{ display: 'flex', gap: 4, marginTop: 3, flexWrap: 'wrap' }}>
                                 {etas.map((e, i) => (
                                   <span key={i} className="num" style={{ fontSize: 10, fontWeight: 700, padding: '0 5px', borderRadius: 4, background: '#dcfce7', color: '#15803d' }}>
-                                    {e.mins === 0 ? (isZh ? '即將到站' : 'Now') : `${e.mins}${isZh ? '分' : 'm'}`} ({e.clock})
+                                    {e.mins === 0 ? (isZh ? '即將到站' : 'Now') : `${e.mins}${isZh ? '分' : 'm'}`}
+                                    {e.clock ? ` (${e.clock})` : ''}
+                                    {e.rmk ? ` ${e.rmk}` : ''}
                                   </span>
                                 ))}
                               </div>
@@ -332,7 +660,7 @@ export default function RouteSearchDrawer({
               </div>
             ) : (
               <div className="stat-card" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                {isZh ? '此路線暫時沒有額外分站詳情，可於地圖開啟相關交通圖層查看即時班次。' : 'Enable the corresponding map overlay to inspect live stop ETAs.'}
+                {isZh ? '此路線暫時沒有額外分站詳情，可於地圖開啟相關交通圖層查看即時班次。' : 'No extra stop details available right now.'}
               </div>
             )}
           </div>
@@ -340,8 +668,8 @@ export default function RouteSearchDrawer({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>
               {isZh
-                ? `顯示 ${filtered.length} 條路線（共收錄 ${(routeIndex || []).length.toLocaleString()} 條港九新界巴士/小巴/鐵路路線）`
-                : `Showing ${filtered.length} of ${(routeIndex || []).length.toLocaleString()} HK transit routes`}
+                ? `顯示 ${filtered.length} 條路線（共收錄 ${combinedRouteIndex.length.toLocaleString()} 條港九新界巴士/小巴/鐵路路線）`
+                : `Showing ${filtered.length} of ${combinedRouteIndex.length.toLocaleString()} HK transit routes`}
             </div>
             {filtered.map((r, idx) => {
               const badge = OP_BADGE[r.op] || OP_BADGE.kmb;

@@ -83,57 +83,212 @@ export function samplePointAlongPath(path, distM) {
   return { lat: last[0], lng: last[1], bearing: bearingBetween(path[path.length - 2], last) };
 }
 
-export function clipMtrTrackSegment(mtrGeoJson, lineCode, prevSt, curSt) {
-  const fallback = [
-    [prevSt.lat, prevSt.lng],
-    [curSt.lat, curSt.lng],
-  ];
-  const feats = mtrGeoJson?.features;
-  if (!feats?.length) return fallback;
+const MTR_LINE_GRAPH_CACHE = new WeakMap();
 
-  const feat = feats.find((f) => f.properties?.code === lineCode);
-  if (!feat?.geometry?.coordinates) return fallback;
+function densifyLatLngChain(rawChain, maxStepM = 100) {
+  const pts = [];
+  for (let i = 0; i < rawChain.length; i++) {
+    const [lng, lat] = rawChain[i];
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    if (pts.length > 0) {
+      const prev = pts[pts.length - 1];
+      const dM = haversineKm(prev, [lat, lng]) * 1000;
+      if (dM > maxStepM) {
+        const steps = Math.ceil(dM / maxStepM);
+        for (let k = 1; k < steps; k++) {
+          const t = k / steps;
+          pts.push([prev[0] + (lat - prev[0]) * t, prev[1] + (lng - prev[1]) * t]);
+        }
+      }
+    }
+    pts.push([lat, lng]);
+  }
+  return pts;
+}
+
+function getMtrLineTrackGraph(mtrGeoJson, lineCode) {
+  if (!mtrGeoJson?.features?.length || !lineCode) return null;
+  let lineMap = MTR_LINE_GRAPH_CACHE.get(mtrGeoJson);
+  if (!lineMap) {
+    lineMap = new Map();
+    MTR_LINE_GRAPH_CACHE.set(mtrGeoJson, lineMap);
+  }
+  if (lineMap.has(lineCode)) return lineMap.get(lineCode);
+
+  const feat = mtrGeoJson.features.find((f) => f.properties?.code === lineCode);
+  if (!feat?.geometry?.coordinates) {
+    lineMap.set(lineCode, null);
+    return null;
+  }
 
   const chains =
     feat.geometry.type === 'MultiLineString' ? feat.geometry.coordinates : [feat.geometry.coordinates];
-  const prevPt = [prevSt.lat, prevSt.lng];
-  const curPt = [curSt.lat, curSt.lng];
-  const straightM = haversineKm(prevPt, curPt) * 1000;
+  const nodes = [];
+  const adj = [];
+  const chainRanges = [];
+  const grid = new Map();
+  const cellKey = (lat, lng) => `${Math.floor(lat / 0.0008)}|${Math.floor(lng / 0.0008)}`;
 
-  let bestPath = null;
-  let bestScore = Infinity;
+  const linkNodes = (u, v, weight) => {
+    adj[u].push({ to: v, w: weight });
+    adj[v].push({ to: u, w: weight });
+  };
 
   chains.forEach((rawChain) => {
     if (!rawChain || rawChain.length < 2) return;
-    const pts = rawChain.map(([lng, lat]) => [lat, lng]);
-    let pIdx = -1;
-    let cIdx = -1;
-    let pMin = Infinity;
-    let cMin = Infinity;
-    pts.forEach((pt, idx) => {
-      const dp = haversineKm(pt, prevPt) * 1000;
-      const dc = haversineKm(pt, curPt) * 1000;
-      if (dp < pMin) {
-        pMin = dp;
-        pIdx = idx;
-      }
-      if (dc < cMin) {
-        cMin = dc;
-        cIdx = idx;
-      }
-    });
-    if (pMin <= 220 && cMin <= 220 && pIdx !== cIdx) {
-      const slice =
-        pIdx < cIdx ? pts.slice(pIdx, cIdx + 1) : pts.slice(cIdx, pIdx + 1).reverse();
-      const lenM = polylineLengthMeters(slice);
-      if (lenM > 20 && lenM <= Math.max(straightM * 2.2, straightM + 250) && pMin + cMin < bestScore) {
-        bestScore = pMin + cMin;
-        bestPath = slice;
+    const pts = densifyLatLngChain(rawChain, 100);
+    if (pts.length < 2) return;
+    const startIdx = nodes.length;
+    const chainId = chainRanges.length;
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i];
+      const ni = nodes.length;
+      nodes.push([pt[0], pt[1], chainId]);
+      adj.push([]);
+      const ck = cellKey(pt[0], pt[1]);
+      if (!grid.has(ck)) grid.set(ck, []);
+      grid.get(ck).push(ni);
+      if (i > 0) {
+        const w = haversineKm(nodes[ni - 1], pt) * 1000;
+        linkNodes(ni - 1, ni, w);
       }
     }
+    chainRanges.push([startIdx, nodes.length - 1]);
   });
 
-  return bestPath || fallback;
+  if (!nodes.length) {
+    lineMap.set(lineCode, null);
+    return null;
+  }
+
+  // Bridge cross-chain intersections & same-chain parallel opposing tracks via 0.0008° grid
+  for (let i = 0; i < nodes.length; i++) {
+    const [lat, lng, ci] = nodes[i];
+    const cy = Math.floor(lat / 0.0008);
+    const cx = Math.floor(lng / 0.0008);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const bucket = grid.get(`${cy + dy}|${cx + dx}`);
+        if (!bucket) continue;
+        for (const j of bucket) {
+          if (j <= i) continue;
+          const sameChain = nodes[j][2] === ci;
+          if (sameChain && Math.abs(j - i) < 8) continue;
+          const dM = haversineKm(nodes[i], nodes[j]) * 1000;
+          if (sameChain ? dM <= 85 : dM <= 65) {
+            linkNodes(i, j, sameChain ? dM + 6 : dM);
+          }
+        }
+      }
+    }
+  }
+
+  // Bridge chain endpoints to nearest vertex on another chain within 1,250m (e.g., TWL LAK–KWF & EAL/TCL/AEL splits)
+  for (let ci = 0; ci < chainRanges.length; ci++) {
+    const [s1, e1] = chainRanges[ci];
+    for (const ep of [s1, e1]) {
+      for (let cj = 0; cj < chainRanges.length; cj++) {
+        if (ci === cj) continue;
+        const [s2, e2] = chainRanges[cj];
+        let bestJ = -1;
+        let bestD = Infinity;
+        for (let j = s2; j <= e2; j++) {
+          const d = haversineKm(nodes[ep], nodes[j]) * 1000;
+          if (d < bestD) {
+            bestD = d;
+            bestJ = j;
+          }
+        }
+        if (bestJ !== -1 && bestD <= 1250) {
+          linkNodes(ep, bestJ, bestD * 1.4);
+        }
+      }
+    }
+  }
+
+  const graph = {
+    nodes: nodes.map(([lat, lng]) => [lat, lng]),
+    adj,
+  };
+  lineMap.set(lineCode, graph);
+  return graph;
+}
+
+export function clipMtrTrackSegment(mtrGeoJson, lineCode, prevSt, curSt) {
+  const prevPt = [prevSt.lat, prevSt.lng];
+  const curPt = [curSt.lat, curSt.lng];
+  const fallback = [prevPt, curPt];
+  const graph = getMtrLineTrackGraph(mtrGeoJson, lineCode);
+  if (!graph?.nodes?.length) return fallback;
+
+  const { nodes, adj } = graph;
+  const straightM = haversineKm(prevPt, curPt) * 1000;
+  let startIdx = -1;
+  let startMin = Infinity;
+  let endIdx = -1;
+  let endMin = Infinity;
+
+  for (let i = 0; i < nodes.length; i++) {
+    const dp = haversineKm(prevPt, nodes[i]) * 1000;
+    if (dp < startMin) {
+      startMin = dp;
+      startIdx = i;
+    }
+    const dc = haversineKm(curPt, nodes[i]) * 1000;
+    if (dc < endMin) {
+      endMin = dc;
+      endIdx = i;
+    }
+  }
+
+  if (startIdx === -1 || endIdx === -1 || startIdx === endIdx || startMin > 400 || endMin > 400) {
+    return fallback;
+  }
+
+  const dist = new Float64Array(nodes.length).fill(Infinity);
+  const prev = new Int32Array(nodes.length).fill(-1);
+  const visited = new Uint8Array(nodes.length);
+  const pq = [{ idx: startIdx, d: 0 }];
+  dist[startIdx] = 0;
+
+  while (pq.length) {
+    pq.sort((a, b) => a.d - b.d);
+    const cur = pq.shift();
+    if (visited[cur.idx]) continue;
+    visited[cur.idx] = 1;
+    if (cur.idx === endIdx) break;
+
+    for (const e of adj[cur.idx]) {
+      const nd = cur.d + e.w;
+      if (nd < dist[e.to]) {
+        dist[e.to] = nd;
+        prev[e.to] = cur.idx;
+        pq.push({ idx: e.to, d: nd });
+      }
+    }
+  }
+
+  if (!Number.isFinite(dist[endIdx])) return fallback;
+
+  const path = [];
+  let trace = endIdx;
+  while (trace !== -1) {
+    path.push(nodes[trace]);
+    if (trace === startIdx) break;
+    trace = prev[trace];
+  }
+  path.reverse();
+  if (path.length < 2) return fallback;
+
+  const pathLenM = polylineLengthMeters(path);
+  if (pathLenM <= 20 || pathLenM > Math.max(straightM * 2.5, straightM + 600)) {
+    return fallback;
+  }
+
+  const out = [...path];
+  if (haversineKm(prevPt, out[0]) * 1000 > 15) out.unshift(prevPt);
+  if (haversineKm(out[out.length - 1], curPt) * 1000 > 15) out.push(curPt);
+  return out;
 }
 
 function extractLrtTrackSubpath(lrtChains, stPt, maxLenM, reverseSide) {
