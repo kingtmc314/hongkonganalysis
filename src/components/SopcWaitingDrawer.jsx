@@ -490,35 +490,70 @@ export default function SopcWaitingDrawer({
                       {(curAhObj.clinics || []).map((row, idx) => {
                         const cl = clusterById[row.clusterId];
                         return (
-                          <button
+                          <div
                             key={`${row.clinicZh}-${idx}`}
-                            type="button"
-                            onClick={() => focusHospitalByName(row.clinicZh)}
                             style={{
-                              textAlign: 'left',
-                              padding: '7px 9px',
-                              borderRadius: 8,
+                              padding: '8px 9px',
+                              borderRadius: 9,
                               border: '1px solid var(--border-subtle)',
                               background: '#ffffff',
-                              cursor: 'pointer',
                               display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              gap: 8,
+                              flexDirection: 'column',
+                              gap: 4,
                             }}
                           >
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 11.8, fontWeight: 800, color: '#0f172a' }}>
-                                {idx + 1}. {row.clinicZh}
-                              </div>
-                              <div style={{ fontSize: 10, color: '#64748b' }}>
-                                {cl ? (isZh ? cl.zh : cl.en) : ''}
-                              </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                              <button
+                                type="button"
+                                onClick={() => focusHospitalByName(row.clinicZh)}
+                                style={{
+                                  border: 'none',
+                                  background: 'transparent',
+                                  padding: 0,
+                                  textAlign: 'left',
+                                  cursor: 'pointer',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  color: '#0f172a',
+                                }}
+                              >
+                                {idx + 1}. {row.clinicZh} 📍
+                              </button>
+                              <span className="num" style={{ fontSize: 10.2, fontWeight: 800, color: curAhObj.color, flexShrink: 0 }}>
+                                {row.attendances?.toLocaleString()} {isZh ? '人次/年' : '/yr'}
+                              </span>
                             </div>
-                            <span className="num" style={{ fontSize: 10.5, fontWeight: 800, color: curAhObj.color, flexShrink: 0 }}>
-                              {row.attendances?.toLocaleString()} {isZh ? '人次/年' : '/yr'}
-                            </span>
-                          </button>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', fontSize: 10 }}>
+                              <span style={{ color: '#64748b' }}>{cl ? (isZh ? cl.shortZh : cl.shortEn) : ''}</span>
+                              <span style={{ background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a', padding: '1px 6px', borderRadius: 999, fontWeight: 700 }}>
+                                ⏱ {isZh ? '醫管局無公開輪候週數（按轉介分流）' : 'Wait time not published by HA'}
+                              </span>
+                            </div>
+                            {row.phone && (
+                              <div style={{ fontSize: 10.5, color: '#0b5cab', fontWeight: 700 }}>
+                                📞{' '}
+                                <a
+                                  href={`tel:${String(row.phone).split('/')[0].replace(/[^0-9+]/g, '')}`}
+                                  style={{ color: '#0b5cab', textDecoration: 'none' }}
+                                >
+                                  {row.phone}
+                                </a>
+                                <span style={{ color: '#64748b', fontWeight: 500 }}>
+                                  {isZh ? '（致電部門查詢即時排期）' : ' (Call dept for queue)'}
+                                </span>
+                              </div>
+                            )}
+                            {row.loc && (
+                              <div style={{ fontSize: 10.2, color: '#475569' }}>
+                                📍 {row.loc}
+                              </div>
+                            )}
+                            {row.hours && (
+                              <div style={{ fontSize: 10, color: '#64748b', lineHeight: 1.4 }}>
+                                🕒 {row.hours}
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </div>

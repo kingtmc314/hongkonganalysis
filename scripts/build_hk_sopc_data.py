@@ -430,9 +430,95 @@ def main():
         ah_by_dept[did].append({'clinicZh': clinic_zh, 'clusterId': cid, 'attendances': att})
         ah_by_clinic.setdefault(clinic_zh, []).append(did)
 
-    # Sort each department's clinics by attendance desc
+    # Official HA Allied Health Clinic Directory (direct phone, fax, floor address & service hours)
+    AH_DIR_URL = 'https://www.ha.org.hk/visitor/ha_view_content.asp?Parent_ID=10071&Content_ID=277143&Dimension=100&Lang=CHIB5&Ver=HTML&Change_Page=1'
+    DIR_HDR_MAP = [
+        ('聽力學', 'aud'),
+        ('臨床心理服務', 'cp'),
+        ('營養治療', 'diet'),
+        ('醫務社會服務', 'msw'),
+        ('職業治療', 'ot'),
+        ('物理治療', 'pt'),
+        ('足病診療', 'pod'),
+        ('義肢及矯形服務', 'po'),
+        ('言語治療', 'st'),
+    ]
+    dir_lookup = {}  # (did, norm_clinic) -> {loc, phone, fax, hours}
+    try:
+        import html as html_mod
+        raw_dir = urllib.request.urlopen(
+            urllib.request.Request(AH_DIR_URL, headers={'User-Agent': 'Mozilla/5.0'}),
+            timeout=20,
+        ).read().decode('utf-8', errors='ignore')
+        txt_dir = html_mod.unescape(raw_dir)
+        cur_did = None
+        # Track heading positions so nested tables never truncate rows
+        hdr_positions = []
+        for kw, did in DIR_HDR_MAP:
+            for hm in re.finditer(re.escape(kw), txt_dir):
+                # Only count actual section headings (wrapped in tag or >kw<)
+                ctx = txt_dir[max(0, hm.start() - 30):hm.end() + 20]
+                if '>' in ctx and '<' in ctx:
+                    hdr_positions.append((hm.start(), did))
+        hdr_positions.sort(key=lambda x: x[0])
+
+        for rm in re.finditer(r'<tr[^>]*>(.*?)</tr>', txt_dir, re.S | re.I):
+            row_html = rm.group(1)
+            if '<table' in row_html.lower():
+                continue
+            cells = [re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', c)).strip() for c in re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', row_html, re.S | re.I)]
+            if len(cells) < 4:
+                continue
+            hosp, loc, contact, hrs = cells[0], cells[1], cells[2], cells[3]
+            if not hosp or '醫院/診所' in hosp or '地址' in loc or ('電話' not in contact and not re.search(r'\d{4}\s*\d{4}', contact)):
+                continue
+            # Find latest heading before this row
+            pos = rm.start()
+            cur_did = None
+            for hpos, hdid in hdr_positions:
+                if hpos < pos:
+                    cur_did = hdid
+                else:
+                    break
+            if not cur_did:
+                continue
+            ph_m = re.search(r'電話[:：\s]*([0-9\s/()\-]+)', contact)
+            fx_m = re.search(r'傳真[:：\s]*([0-9\s/()\-]+)', contact)
+            phone = re.sub(r'\s+', ' ', ph_m.group(1)).strip() if ph_m else ''
+            fax = re.sub(r'\s+', ' ', fx_m.group(1)).strip() if fx_m else ''
+            key_h = hosp.replace(' ', '').strip()
+            dir_lookup.setdefault((cur_did, key_h), {
+                'loc': loc,
+                'phone': phone,
+                'fax': fax,
+                'hours': hrs,
+            })
+    except Exception as ex:
+        print('Warning: AH directory fetch skipped:', ex)
+
+    def match_dir_info(did, clinic_zh):
+        norm = clinic_zh.replace(' ', '').strip()
+        if (did, norm) in dir_lookup:
+            return dir_lookup[(did, norm)]
+        for (k_did, k_h), info in dir_lookup.items():
+            if k_did == did and (k_h in norm or norm in k_h):
+                return info
+        return None
+
+    # Sort each department's clinics by attendance desc & attach official contact/hours
+    clinic_details = {}  # clinicZh -> { did: {loc, phone, fax, hours, attendances} }
+    matched_cnt = 0
     for did in ah_by_dept:
         ah_by_dept[did].sort(key=lambda r: -r['attendances'])
+        for r in ah_by_dept[did]:
+            info = match_dir_info(did, r['clinicZh'])
+            if info:
+                matched_cnt += 1
+                r.update(info)
+            clinic_details.setdefault(r['clinicZh'], {})[did] = {
+                'attendances': r['attendances'],
+                **(info or {}),
+            }
 
     allied_health = {
         'fy': ah_latest_fy,
@@ -446,6 +532,7 @@ def main():
             for d in AH_ORDER
         ],
         'byClinic': ah_by_clinic,
+        'clinicDetails': clinic_details,
     }
 
     hkt = timezone(timedelta(hours=8))
@@ -476,7 +563,7 @@ def main():
     print(f'Wrote {OUT_PATH} ({os.path.getsize(OUT_PATH)/1024:.1f} KB)')
     print(f'Period: {period_from} ~ {period_to} | Next update: {next_upd_zh}')
     print(f'Specialties: {len(out["specialties"])} | Clusters: {len(out["clusters"])} | SOPC Clinics: {len(clinics)}')
-    print(f'Elective Surgeries: {len(elective_surgeries)} | Allied Health ({ah_latest_fy}): {len(allied_health["departments"])} depts, {len(ah_by_clinic)} hospitals/clinics')
+    print(f'Elective Surgeries: {len(elective_surgeries)} | Allied Health ({ah_latest_fy}): {len(allied_health["departments"])} depts, {len(ah_by_clinic)} hospitals/clinics, dir matched: {matched_cnt}')
     for d in allied_health['departments'][:5]:
         print(f"  {d['emoji']} {d['zh']:8s}: {d['clinicCount']} 間醫院/診所 · 全年 {d['totalAttendances']:,} 人次")
 

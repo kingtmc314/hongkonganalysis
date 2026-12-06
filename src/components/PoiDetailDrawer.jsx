@@ -151,6 +151,7 @@ export default function PoiDetailDrawer({
   const [lrtLive, setLrtLive] = useState({ loading: false, trains: [], updatedAt: '' });
   const [cctvTick, setCctvTick] = useState(0);
   const [sopcSpecFilter, setSopcSpecFilter] = useState('all');
+  const [selectedAhId, setSelectedAhId] = useState(null);
 
   const key = poi?.overlayKey || 'poi';
   const isTransitStop = ['bus_stops', 'gmb_stops', 'light_rail', 'tram', 'ferry'].includes(key);
@@ -1443,6 +1444,7 @@ export default function PoiDetailDrawer({
               {(() => {
                 const ahDepts = sopcData.alliedHealth?.departments || [];
                 const byCln = sopcData.alliedHealth?.byClinic || {};
+                const clnDetails = sopcData.alliedHealth?.clinicDetails || {};
                 const matchedKey =
                   byCln[titleZh]
                     ? titleZh
@@ -1452,29 +1454,67 @@ export default function PoiDetailDrawer({
                 const deptObjs = deptIds
                   .map((id) => ahDepts.find((d) => d.id === id))
                   .filter(Boolean);
+                const activeAhId = deptIds.includes(selectedAhId) ? selectedAhId : deptObjs[0]?.id;
+                const selDeptObj = deptObjs.find((d) => d.id === activeAhId) || deptObjs[0];
+                const selInfo = matchedKey ? clnDetails[matchedKey]?.[selDeptObj?.id] : null;
                 return (
-                  <div style={{ background: '#ffffff', border: '1px solid #bae6fd', borderRadius: 8, padding: '6px 8px' }}>
-                    <div style={{ fontSize: 10.8, fontWeight: 800, color: '#0369a1', marginBottom: 4 }}>
-                      🏃 {isZh ? `本院提供之專職醫療服務（${deptObjs.length} 項 · 如物理治療等）` : `Allied Health Services Here (${deptObjs.length})`}
+                  <div style={{ background: '#ffffff', border: '1px solid #bae6fd', borderRadius: 8, padding: '7px 8px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ fontSize: 10.8, fontWeight: 800, color: '#0369a1' }}>
+                      🏃 {isZh ? `本院專職醫療服務（${deptObjs.length} 項 · 點擊看部門電話/時間/輪候）` : `Allied Health Services Here (${deptObjs.length})`}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                      {deptObjs.map((d) => (
-                        <span
-                          key={d.id}
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            padding: '2px 7px',
-                            borderRadius: 999,
-                            background: d.bg,
-                            color: d.color,
-                            border: `1px solid ${d.color}44`,
-                          }}
-                        >
-                          {d.emoji} {isZh ? d.zh : d.en}
-                        </span>
-                      ))}
+                      {deptObjs.map((d) => {
+                        const act = d.id === selDeptObj?.id;
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => setSelectedAhId(d.id)}
+                            style={{
+                              fontSize: 10,
+                              fontWeight: act ? 800 : 700,
+                              padding: '2px 7px',
+                              borderRadius: 999,
+                              background: act ? d.color : d.bg,
+                              color: act ? '#ffffff' : d.color,
+                              border: `1px solid ${d.color}66`,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {d.emoji} {isZh ? d.zh : d.en}
+                          </button>
+                        );
+                      })}
                     </div>
+                    {selDeptObj && (
+                      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 7, padding: '6px 8px', fontSize: 10.4, lineHeight: 1.5, color: '#334155' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong style={{ color: selDeptObj.color }}>{selDeptObj.emoji} {isZh ? selDeptObj.zh : selDeptObj.en}</strong>
+                          {selDeptObj.haGo && (
+                            <span style={{ fontSize: 9.5, fontWeight: 800, padding: '1px 6px', borderRadius: 999, background: '#dcfce7', color: '#15803d' }}>
+                              ✅ HA Go 預約通
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ color: '#92400e', fontWeight: 700, marginTop: 2 }}>
+                          ⏱ {isZh ? '輪候時間：醫管局並無公開（需持轉介信按分流排期）' : 'Wait time: Not published by HA (triaged by referral)'}
+                        </div>
+                        {selInfo?.attendances > 0 && (
+                          <div>📊 {isZh ? `本院年服務量：${selInfo.attendances.toLocaleString()} 人次` : `Annual attendances: ${selInfo.attendances.toLocaleString()}`}</div>
+                        )}
+                        {selInfo?.phone && (
+                          <div>
+                            📞{' '}
+                            <a href={`tel:${String(selInfo.phone).split('/')[0].replace(/[^0-9+]/g, '')}`} style={{ color: '#0b5cab', fontWeight: 800, textDecoration: 'none' }}>
+                              {selInfo.phone}
+                            </a>
+                            <span style={{ color: '#64748b' }}>{isZh ? '（致電查詢即時排期）' : ' (Call for schedule)'}</span>
+                          </div>
+                        )}
+                        {selInfo?.loc && <div>📍 {selInfo.loc}</div>}
+                        {selInfo?.hours && <div style={{ color: '#64748b' }}>🕒 {selInfo.hours}</div>}
+                      </div>
+                    )}
                   </div>
                 );
               })()}
