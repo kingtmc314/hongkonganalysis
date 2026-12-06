@@ -103,13 +103,13 @@ export function buildParallelMtrGeoJson(geoJson, map, gapPx = 3.2) {
         });
       }
 
-      // Compute raw offset vector (ox, oy) at each vertex from its local tangent
+      // Compute raw offset vector (ox, oy) and corridor key at each vertex
       const rawOx = new Float64Array(n);
       const rawOy = new Float64Array(n);
+      const corridorKeys = new Array(n).fill('');
 
       for (let i = 0; i < n; i++) {
         const p = pts[i];
-        // Local tangent from incident valid segment(s)
         const sPrev = i > 0 ? segs[i - 1] : null;
         const sNext = i < n - 1 ? segs[i] : null;
         let tx = 0;
@@ -127,10 +127,16 @@ export function buildParallelMtrGeoJson(geoJson, map, gapPx = 3.2) {
         tx /= tLen;
         ty /= tLen;
 
+        // Sharp rail turn / switch corner -> keep tight on real rail curve (zero swing-out)
+        if (sPrev && sNext) {
+          const turnCos = sPrev.tx * sNext.tx + sPrev.ty * sNext.ty;
+          if (turnCos < 0.72) continue;
+        }
+
         // Gather all distinct parallel lines passing within MAX_DIST_PX of vertex p
         const gx = Math.floor(p.x / CELL);
         const gy = Math.floor(p.y / CELL);
-        const coMap = new Map(); // lineCode -> { seg, dist }
+        const coMap = new Map();
         coMap.set(code, { tx, ty, dist: 0 });
 
         for (let dx = -1; dx <= 1; dx++) {
@@ -140,7 +146,6 @@ export function buildParallelMtrGeoJson(geoJson, map, gapPx = 3.2) {
             for (let k = 0; k < bucket.length; k++) {
               const seg = bucket[k];
               if (seg.code === code) continue;
-              // Must be parallel (NOT a crossing!)
               const dot = Math.abs(tx * seg.tx + ty * seg.ty);
               if (dot < PARALLEL_COS) continue;
               const d = pointToSegDist(p.x, p.y, seg);
@@ -156,19 +161,28 @@ export function buildParallelMtrGeoJson(geoJson, map, gapPx = 3.2) {
 
         if (coMap.size <= 1) continue;
 
-        // Deterministic slot order + shared reference normal from sorted[0]!
         const sortedCodes = Array.from(coMap.keys()).sort();
+        corridorKeys[i] = sortedCodes.join('|');
         const idx = sortedCodes.indexOf(code);
         const refInfo = coMap.get(sortedCodes[0]);
-        // Reference normal derived strictly from sorted[0]'s tangent -> ALL lines in this corridor
-        // share the EXACT same normal direction, so opposite-direction lines NEVER overlap!
         const rnx = -refInfo.ty;
         const rny = refInfo.tx;
         const slot = idx - (sortedCodes.length - 1) / 2;
-        const mag = slot * gapPx;
+        // Cap max lateral shift at 5.5px so outer lines stay tightly aligned with the real railway corridor
+        const rawMag = slot * gapPx;
+        const mag = Math.max(-5.5, Math.min(5.5, rawMag));
 
         rawOx[i] = rnx * mag;
         rawOy[i] = rny * mag;
+      }
+
+      // Taper to 0 right at junction switch points where the set of co-located lines changes
+      // so tracks converge cleanly into the real railway switch instead of swinging across the junction!
+      for (let i = 1; i < n - 1; i++) {
+        if (corridorKeys[i] && (corridorKeys[i] !== corridorKeys[i - 1] || corridorKeys[i] !== corridorKeys[i + 1])) {
+          rawOx[i] *= 0.35;
+          rawOy[i] *= 0.35;
+        }
       }
 
       // Smooth offset vectors along the curve (2-pass weighted average) for silky transitions

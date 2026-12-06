@@ -82,33 +82,44 @@ def main():
         elif geom["type"] == "MultiLineString":
             raw_lines.extend(geom["coordinates"])
 
+    # Densify every OSM rail segment every 15m so T-junctions touching mid-segment fuse 100% seamlessly!
     for line in raw_lines:
         prev_id = None
-        for lon, lat in line:
-            nid = get_node(lon, lat)
-            if prev_id is not None and prev_id != nid:
-                plon, plat = node_coords[prev_id]
-                w = dist_m(plon, plat, node_coords[nid][0], node_coords[nid][1])
-                add_edge(prev_id, nid, w)
-            prev_id = nid
+        for idx in range(len(line)):
+            lon2, lat2 = line[idx]
+            if idx == 0:
+                prev_id = get_node(lon2, lat2)
+                continue
+            lon1, lat1 = line[idx - 1]
+            seg_d = dist_m(lon1, lat1, lon2, lat2)
+            steps = max(1, int(math.ceil(seg_d / 15.0)))
+            for s in range(1, steps + 1):
+                u = s / steps
+                mlon = lon1 + (lon2 - lon1) * u
+                mlat = lat1 + (lat2 - lat1) * u
+                nid = get_node(mlon, mlat)
+                if prev_id is not None and prev_id != nid:
+                    plon, plat = node_coords[prev_id]
+                    w = dist_m(plon, plat, node_coords[nid][0], node_coords[nid][1])
+                    add_edge(prev_id, nid, w)
+                prev_id = nid
 
-    # Stitch any remaining track gaps/switches up to 55m (e.g. road crossings or dual-track crossovers)
+    # Stitch only tiny rail-switch gaps up to 22m with a high penalty so real curved rail edges are always followed
     n_nodes = len(node_coords)
     for i in range(n_nodes):
         lon1, lat1 = node_coords[i]
         gx, gy = int(lon1 / GRID), int(lat1 / GRID)
-        for dx in range(-4, 5):
-            for dy in range(-4, 5):
+        for dx in range(-2, 3):
+            for dy in range(-2, 3):
                 for j in grid_buckets.get((gx + dx, gy + dy), ()):
                     if j <= i or j in adj[i]:
                         continue
                     lon2, lat2 = node_coords[j]
                     d = dist_m(lon1, lat1, lon2, lat2)
-                    if d <= 55.0:
-                        # Small penalty so real rail edges are preferred over crossover jumps
-                        add_edge(i, j, d * 1.15)
+                    if d <= 22.0:
+                        add_edge(i, j, d * 4.0)
 
-    print(f"Built curved Light Rail graph: {n_nodes} nodes, {sum(len(a) for a in adj)//2} edges")
+    print(f"Built densified curved Light Rail graph: {n_nodes} nodes, {sum(len(a) for a in adj)//2} edges")
 
     def nearest_node(lon, lat):
         best_id = None

@@ -351,7 +351,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if ((overlays.light_rail || overlays.live_vehicles) && !lightRailData) {
-      fetch('./data/hk-light-rail.json?v=5')
+      fetch('./data/hk-light-rail.json?v=6')
         .then((r) => r.json())
         .then((d) => setLightRailData(d))
         .catch(() => {});
@@ -1408,25 +1408,54 @@ export default function HKMapCanvas({
         },
       }).addTo(trackSubGroup);
 
-      // Draw crisp directional chevron arrows along the curved track when a single direction or circular line is active
-      if (singleCode && effectiveDir !== 'both' && routeFeatures[0]?.geometry?.coordinates?.length >= 4) {
-        const coords = routeFeatures[0].geometry.coordinates;
-        const col = singleLineMeta?.color || '#d97706';
-        const step = Math.max(5, Math.floor(coords.length / 12));
-        for (let i = Math.floor(step / 2); i < coords.length - 1; i += step) {
-          const [lng1, lat1] = coords[i];
-          const [lng2, lat2] = coords[Math.min(coords.length - 1, i + 1)];
-          const p1 = map.latLngToLayerPoint([lat1, lng1]);
-          const p2 = map.latLngToLayerPoint([lat2, lng2]);
-          const deg = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
-          const arrowIcon = L.divIcon({
-            className: '',
-            html: `<div style="transform:rotate(${deg.toFixed(1)}deg);color:${col};font-size:13px;font-weight:900;line-height:1;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none">➤</div>`,
-            iconSize: [14, 14],
-            iconAnchor: [7, 7],
-          });
-          L.marker([lat1, lng1], { icon: arrowIcon, pane: 'mtrTrackPane', interactive: false }).addTo(trackSubGroup);
-        }
+      // Automatically render crisp white-halo SVG direction chevrons on mtrStationPane (always above tracks!)
+      const zoomNow = map.getZoom();
+      const arrowSpacingPx = activeLrtSet.size === 1 ? 68 : 88;
+      const shouldShowArrows = activeLrtSet.size <= 3 || zoomNow >= 13;
+      if (shouldShowArrows && parallelGeo?.features?.length) {
+        parallelGeo.features.forEach((feat) => {
+          const fCode = feat.properties?.code;
+          const fMeta = LIGHT_RAIL_LINE_BY_CODE[fCode];
+          // When all 11 routes are shown, automatically show direction arrows on circular (705/706) & one-way loop (505)
+          // When <= 3 routes are selected, automatically show direction arrows on ALL selected routes!
+          const showForFeat =
+            activeLrtSet.size <= 3 || fMeta?.circular || fCode === '505';
+          if (!showForFeat) return;
+
+          const coords = feat.geometry?.coordinates || [];
+          if (coords.length < 3) return;
+          const col = feat.properties?.color || '#d97706';
+
+          // Place chevrons at consistent screen-pixel intervals along the curved offset path
+          let accumPx = arrowSpacingPx * 0.45;
+          for (let i = 0; i < coords.length - 1; i++) {
+            const [lng1, lat1] = coords[i];
+            const [lng2, lat2] = coords[i + 1];
+            const p1 = map.latLngToLayerPoint([lat1, lng1]);
+            const p2 = map.latLngToLayerPoint([lat2, lng2]);
+            const segPx = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            if (segPx < 1) continue;
+            accumPx += segPx;
+            if (accumPx >= arrowSpacingPx) {
+              accumPx = 0;
+              const midLat = (lat1 + lat2) * 0.5;
+              const midLng = (lng1 + lng2) * 0.5;
+              const deg = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
+              const arrowIcon = L.divIcon({
+                className: '',
+                html: `<div style="width:16px;height:16px;display:flex;align-items:center;justify-content:center;transform:rotate(${deg.toFixed(1)}deg);pointer-events:none"><svg width="15" height="15" viewBox="0 0 16 16" style="overflow:visible"><path d="M2 2.5 L14 8 L2 13.5 L5.2 8 Z" fill="${col}" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/></svg></div>`,
+                iconSize: [16, 16],
+                iconAnchor: [8, 8],
+              });
+              L.marker([midLat, midLng], {
+                icon: arrowIcon,
+                pane: 'mtrStationPane',
+                interactive: false,
+                zIndexOffset: -50,
+              }).addTo(trackSubGroup);
+            }
+          }
+        });
       }
 
       return lineLayer;
@@ -1434,7 +1463,7 @@ export default function HKMapCanvas({
 
     const initialLrtLayer = renderLrtTracks();
     const onZoomForLrt = () => {
-      if (activeLrtSet.size > 1 || (singleCode && effectiveDir !== 'both')) renderLrtTracks();
+      renderLrtTracks();
     };
     map.on('zoomend', onZoomForLrt);
 
