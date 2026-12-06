@@ -1,38 +1,146 @@
-# HK InfoMap Pro — 香港實時地理數據與分區分析平台
+# HK InfoMap Pro — 香港全能實時地理、交通與城市情報平台
 
-An interactive Hong Kong GIS & Real-Time Data Analytics Dashboard inspired by Hong Kong's InfoMap / GeoInfo Map, expanded with **3-level geographic granularity (3 Regions · 18 Districts · 54 Sub-Districts / 分區)**, **live official Hong Kong Government Open Data feeds**, and a **multi-area comparison & correlation engine**.
+> 一個結合 **香港官方地圖底圖（3 大區域 · 18 區 · 54 分區）**、**全港公共交通實時到站**、**車程車資規劃**、**天氣/突發交通/停水停電監察**、**油價充電** 及 **醫療/學校/運動數據** 的一站式香港互動平台。
 
-**Live Demo:** https://kingtmc314.github.io/hongkonganalysis/
+- **Vercel 正式站（推薦 · 含 Serverless 實時代理）**：https://hongkonganalysis.kingaihome.org
+- **GitHub Pages 鏡像站**：https://kingtmc314.github.io/hongkonganalysis/
+- **最新版本**：`v3.1.0`（網站右上角及左側面板均可隨時打開 **版本歷程 & 使用說明書**）
 
-## Key Features
+---
 
-- **3-Level Interactive Map (區域 + 十八區 + 分區)**:
-  - **Regional (三大區域)**: Hong Kong Island (香港島), Kowloon (九龍), New Territories (新界) with aggregated metrics.
-  - **18 Districts (十八區)**: Official WGS84 GeoJSON choropleth polygons with hover HUD, dynamic color scales, and click-to-inspect drill-down.
-  - **54 Sub-Districts (分區 / 社區)**: Fine-grained local nodes (Central, Mid-Levels, Causeway Bay, Kai Tak, Tseung Kwan O, Sha Tin, Yuen Long, Tung Chung, etc.) with property price, income, density, and transit metrics.
-- **Official Real-Time Hong Kong Open Data APIs**:
-  - **Hong Kong Observatory (HKO)**: Live temperature across 25 stations, 18-district rainfall, humidity, active weather warnings, and 7-day forecast.
-  - **Environmental Protection Department (EPD)**: Real-time Air Quality Health Index (AQHI) across 18 general & roadside stations.
-  - **Hospital Authority (HA)**: Live Accident & Emergency (A&E) waiting times across all 18 public hospitals.
-- **InfoMap+ GIS Overlays & Tools**:
-  - Toggleable Weather Stations, AQHI Stations, Public Hospital A&E Pins, 8-line MTR Rail Network, and Sub-District nodes.
-  - 4 Basemap styles (Carto Light, Street Map, Dark Slate, Satellite Imagery).
-  - Interactive **Spatial Distance Measurement Ruler** (click points on map to calculate distance in m / km).
-- **Multi-Area Comparison Engine**:
-  - Compare up to 4 Regions, Districts, or Sub-Districts side-by-side with presets, Normalized Radar Chart, Grouped Bar Chart, % Delta Matrix Table, and 1-click **CSV / JSON export**.
-- **Territory Analytics & Rankings**:
-  - Interactive 18-district Correlation Scatter Plot (any X vs Y metric, click dot to locate on map), Regional executive cards, live HKO forecast & HA A&E boards, and sortable tables across all 3 levels.
-- **Bilingual (繁體中文 / English)**: Instant UI and data label switching.
+## 目錄
+1. [有咩功能？（全功能總覽）](#1-有咩功能全功能總覽)
+2. [點用？（詳細操作說明書）](#2-點用詳細操作說明書)
+3. [版本歷程（Changelog）](#3-版本歷程changelog)
+4. [官方實時數據來源](#4-官方實時數據來源)
+5. [本地開發與更新數據腳本](#5-本地開發與更新數據腳本)
 
-## Development
+---
 
+## 1. 有咩功能？（全功能總覽）
+
+### 🚇 全港公共交通實時到站與路線系統
+| 功能模組 | 實時 / 數據內容 |
+| :--- | :--- |
+| **港鐵 MTR** | 全港 **10 條路線**（真實 OSM 彎曲路軌）＋ **96 個實時到站車站** ＋ 車費查閱 |
+| **專營巴士** | 九巴 / 龍運 / 城巴 / 港鐵巴士 / 嶼巴 **5,586 個同方向合併站**（嚴格按行車方位與馬路同側合併，絕不誤併對面線）、實時到站、站內分段車費 |
+| **綠色專線小巴 (GMB)** | 全港 **4,776 個專線小巴站**（港島 / 九龍 / 新界），接駁 `data.etagmb.gov.hk` 顯示實時到站分鐘及班次備註 |
+| **輕鐵 & 電車** | 輕鐵全部 **11 條路線**（**96 條彎曲 OSM 路軌、1,771 頂點**）＋ **68 個實時站**；電車 **6 線 + 115 站**（HK$3.3） |
+| **海上渡輪** | 全港 **49 條海上渡輪航線**（**432 個海面航點**，嚴格繞開陸地）＋ 碼頭班次與平日/假日船費 |
+| **全港路線搜尋** | 搜尋 **2,296 條路線**（九巴 1,283、小巴 557、城巴 409、港鐵巴士 26、輕鐵 11、港鐵 10），一鍵切換來回方向、查看沿途車站及在地圖繪製路線 |
+| **多模式車程/車資計算** | 自動計算由起點到終點的 **港鐵、直達巴士/小巴、的士與步行** 建議，列出步行距離與分鐘、總時間及車資 |
+| **推算全部交通工具實時位置** | 根據官方實時到站班次推算港鐵、輕鐵、巴士、小巴及渡輪在地圖上動態行駛位置（每 2 秒平滑推進） |
+| **1–10 號策略性幹線 & 快拍** | 3,884 段 OSM 真實高速幹線（支援單選/組合幹線及運輸署實時行車速度切換）＋ **1,013 部運輸署實時交通快拍 CCTV** |
+| **機場 & 出入境口岸** | 香港國際機場實時離港/抵港航班＋67 條機場巴士路線；入境處 **12 個管制站** 實時輪候狀態與出入境人流 |
+
+### 🚨 天氣預報、城市突發與生活監察
+- **天文台 9 天天氣與實景鏡頭**：9 天預報 (`fnd`)、本港天氣預測 (`flw`)、生效天氣警告 (`warnsum`)、特別天氣提示 (`swt`)、鰂魚涌今日潮汐 (`HLT`)、25 個氣溫站及 **13 個實時天氣鏡頭**。
+- **突發交通消息與道路工程**：運輸署實時特別交通消息（交通意外、爆水管、封路改道、隧道行車時間）＋ **道路工程精確座標與施工期**。
+- **停水與停電監察**：水務署官方暫停供水通知（目前 **136 項**，含食水/鹹水、緊急/計劃性質、停水/恢復時間及地址）＋ 電力供應事故監察及緊急熱線（中電 `2728 8333` / 港燈 `2555 4999` / 水務署 `2824 5000`）。
+- **環保署空氣質素**：18 個一般及路邊監測站實時 **AQHI** 健康風險級別。
+
+### ⛽ 油站、充電站與實時泊車
+- **全港油站與消委會官方牌價**：收錄 **211 個油站 / LPG 加氣站**，點擊任何油站直接查看 **消委會五大油公司**（Shell、Esso、Caltex、中石化 Sinopec、中石油 PetroChina）今日無鉛汽油、特級無鉛汽油及柴油最新 HK$/L 牌價。
+- **電動車充電站**：**60 個 EV 快充 / 中充站**（含輸出功率如 250kW、插頭制式 CCS2 / Type 2 及收費電價參考）。
+- **實時空位停車場**：運輸署 **576+** 個停車場實時私家車剩餘空位。
+
+### 🏥 醫療、學校、運動與社區設施（含 HKT 實時開放狀態）
+- **醫療網絡**：醫管局 **18 間公立醫院急症室全部第 1–5 類分流輪候時間**（危殆、危急、緊急、次緊急、非緊急）、**13 間私家醫院**（24H 急症/門診及收費參考）、**198 間診所**（支援一鍵過濾「現正開診」）、**210 部 AED**、**98 間藥房**。
+- **教育與校網**：**2,495 間教育局學校**（大學/HD、中學、小學、幼稚園），支援按學級、資助類別及小學校網（如 11、34、41 校網）搜尋。
+- **運動與補給**：**74 條跑步及行山路線**（含難度與標高圖）、**1,621 個公廁**、**938 個補給/24h 便利店**、**353 部免費飲水機 + 16 智能加水站**、**160 間 24/7 Fitness 分店**、**200 體育館**、**71 儲物櫃**。
+- **銀行與民生**：**1,051 間金管局銀行分行**、綠在區區 (95)、社區回收點 (174)、公共圖書館 (101)、街市 (160)、郵政局 (120)、郊野公園與泳灘 (107)。
+
+### 📊 四大數據分析主視圖
+1. **互動地圖（Map）**：地政總署地圖 / 航拍 / Carto 淺色 / 深色 / OSM 五種底圖，3 大區域 / 18 區 / 54 分區熱力色階、22 項統計指標及空間測距尺。
+2. **多區對比（Compare）**：並排比較最多 4 個地區的雷達圖、分組柱狀圖、差距表，一鍵匯出 `CSV` / `JSON`。
+3. **智能選區（Smart Finder）**：輸入買樓/租樓預算、重視交通或小學校網條件，自動評分推薦最合適的香港分區。
+4. **排名與實時（Analytics）**：18 區散點相關性分析圖、分區排行表及實時天氣 / 急症總覽。
+
+---
+
+## 2. 點用？（詳細操作說明書）
+
+### 🧭 第一步：認識介面 5 大區塊
+1. **頂部導航與版本列（Top Bar）**：切換 **互動地圖 / 多區對比 / 智能選區 / 排名與實時**；右側可點 **`v3.1.0` 版本歷程**、**說明書**、手動 **更新實時數據** 或切換 **繁中 / EN**。
+2. **實時 KPI 捷徑帶 & 城市跑馬燈**：顯示全港氣溫、AQHI、急症輪候、航班、口岸人流、車位、9 天預報、意外/停水電數及最低無鉛油價；**點擊任何一格或跑馬燈項目都會直接打開對應面板**。
+3. **左側控制面板（Left Panel）**：上方可快速搜尋地區/港鐵站/校網，緊接 **7 個一鍵情境預設**，以及 **交通 / 運動 / 學校 / 醫療 / 民生** 5 大圖層中樞與地圖底圖/測距工具。
+4. **地圖頂部快捷 HUD**：一鍵點擊「**我的位置 ● / 搜尋路線 / 車程車資 / 天氣預報 / 意外/停水電 / 推算車輛位置 / 機場 / 口岸 / 公路幹線**」等常用功能。
+5. **右側資訊抽屜（Right Drawer）**：點擊任何地圖標記或工具後在右側開啟詳情卡；按左上角「**← 返回**」可回到上一個清單抽屜。
+
+### 📍 實時自動 GPS 與附近巴士地區分類
+1. 點擊地圖左上角「**我的位置**」並允許瀏覽器定位後，系統會以 `watchPosition` **自動持續追蹤裝置移動**（之後重開網頁亦會自動背景啟動，無需每次再按）。
+2. 地圖藍點會隨您移動即時更新並顯示速度與方向箭嘴；若您手動拖曳地圖查看其他區，系統會自動暫停置中，需要恢復跟隨時點抽屜頂部的「**跟隨地圖**」。
+3. 在「我的位置」抽屜內可同時查看最近的港鐵、巴士、專線小巴、輕鐵、電車與渡輪實時到站；在巴士站上方點選 **「元朗/天水圍」、「油尖旺」、「中環/西環」** 等地區按鈕，即可即時過濾前往該方向的路線。
+
+### 🔍 搜尋路線 ＆ 計算車程 / 車資
+- **搜尋路線**：點擊「**🔍 搜尋路線**」，輸入路線號碼（例如 `968`、`A21`、`1`、`761P`、`EAL`）或起終點地名，可切換來回方向、查看完整站名及在地圖畫出走線。
+- **計算車程與車資**：
+  - 方法 A：點擊「**🧭 車程車資**」，選擇起點（可按右側定位圖示一鍵代入「我的實時位置」）及終點（支援全港分區、港鐵站、機場及各大口岸）。
+  - 方法 B：**點擊地圖上任何一個景點、學校、醫院、餐廳或設施，再點擊卡片頂部的「🧭 計算車程/車資」按鈕**，系統會直接設該地點為終點並立即算出各方案時間、步程距離與估算車資。
+
+### 🚨 查看突發交通意外、道路維修、停水停電、天氣與油價
+1. **快捷一鍵切換**：在左側「快捷情境模式」點「**🚨 意外/停水電**」或「**🌦️ 天氣預報**」即可同時打開相關地圖圖層與詳情清單。
+2. **地圖閃動標記**：紅色/黃色閃動圓點代表交通意外、封路或電力警告；藍點代表水務署停水位置；橘色點代表油站，點擊即可看完整地址、生效時段、熱線或消委會五大油公司今日最新牌價。
+
+---
+
+## 3. 版本歷程（Changelog）
+
+> 網站內亦已內建互動式版本日誌！隨時點擊右上角 **`v3.1.0`** 或左側面板底部的 **`版本歷程`** 按鈕即可過濾查看所有新功能、優化與修復紀錄。
+
+- **`v3.1.0` (2026-12-06)**：加入城市實時跑馬燈、7 大情境預設、綠色專線小巴 4,776 站實時到站、2,296 條全港路線搜尋、多模式車程/步行/車資計算器、9 天預報與 13 個天文台鏡頭、211 油站消委會油價 + 60 EV 收費卡、停水(136)/停電/交通意外/道路維修監察、推算全港交通工具位置、附近巴士分區過濾、輕鐵 96 條彎曲 OSM 路軌修復、49 條渡輪純海上航道重建、`watchPosition` 自動持續 GPS 追蹤，以及站內版本歷程與使用說明書。
+- **`v2.8.0` (2026-12-06)**：完成同方向貼近巴士站智慧合併（7,012 → 5,586 精準方向站），並部署 Vercel 自訂域名 `hongkonganalysis.kingaihome.org`。
+- **`v2.6.0` (2026-12-06)**：公立急症室顯示全部第 1–5 類分流輪候時間、加入統一地點詳情卡 `PoiDetailDrawer`、「我的位置」直接內嵌全部附近交通工具實時 ETA。
+- **`v2.4.0` (2026-12-05)**：以 3,884 段 OSM 路網重建 1–10 號幹線並加入實時車速模式、接駁 12 個入境處口岸人流與香港機場實時航班、港鐵全部 10 線彎曲軌跡及 26 條港鐵巴士線。
+- **`v2.0.0` (2026-12-05)**：升級 5 大功能中樞介面、全設施香港時間即時開關狀態、2,495 間學校、74 條跑步/行山路線、160 間 24/7 Fitness 及 1,013 部 TD CCTV。
+- **`v1.0.0` (2026-12-05)**：HK InfoMap Pro 創始版本上線（3 區/18 區/54 分區地圖、多區對比雷達圖、智能選區、數據排名與測距尺）。
+
+---
+
+## 4. 官方實時數據來源
+
+| 機構 / 來源 | 實時 / 開放數據內容 |
+| :--- | :--- |
+| **香港天文台 (HKO)** | 分區氣溫 (`rhrread`)、9 天預報 (`fnd`)、本港預測 (`flw`)、警告 (`warnsum`)、特別提示 (`swt`)、潮汐 (`HLT`)、實時天氣鏡頭 |
+| **運輸署 (TD)** | 路面交通快拍 CCTV、停車場空位、特別交通消息 XML、道路工程位置 JSON、隧道行車時間 `Journeytimev2.xml`、平均車速 |
+| **水務署 (WSD)** | 暫停供水通知 `WSMS_OPEN_DATA(all).csv`（經 Vercel Serverless [`api/city-live.js`](api/city-live.js) 即時解碼，並附靜態快照後備） |
+| **消費者委員會** | 五大油公司汽車燃油每日官方牌價 `oilprice.json` |
+| **醫院管理局 (HA)** | 公立醫院急症室第 1–5 類分流輪候時間 |
+| **環境保護署 (EPD)** | 全港一般及路邊監測站實時空氣質素健康指數 (AQHI) |
+| **公共交通開放 API** | 港鐵 (`rt.data.gov.hk`)、輕鐵 (`NextTrain`)、九巴/龍運 (`data.etabus.gov.hk`)、城巴 (`rt.data.gov.hk`)、嶼巴 (`nlb.com.hk`)、專線小巴 (`data.etagmb.gov.hk`)、路線與車費索引 (`data.hkbus.app`) |
+| **地理空間資料** | 地政總署 (LandsD) 底圖及中英雙語標籤圖磚、OpenStreetMap Overpass 路軌與設施 |
+
+---
+
+## 5. 本地開發與更新數據腳本
+
+### 環境安裝與啟動
 ```bash
 npm install
-npm run dev
+npm run dev      # 啟動本地 Vite 開發伺服器
+npm run build    # 建置 dist/ 生產環境檔案
 ```
 
-## Production Build
-
+### 數據重建與實時抓取腳本（`scripts/`）
 ```bash
-npm run build
+# 1. 更新實時水務署停水、消委會油價、電力監察與天文台鏡頭 (public/data/hk-city-live.json)
+python3 scripts/fetch_city_feeds.py
+
+# 2. 更新機場實時航班及入境處口岸數據 (hk-flights-live.json / hk-border-live.json)
+python3 scripts/fetch_border_and_flights.py
+
+# 3. 重建全港 4,776 個專線小巴站點與 2,296 條路線搜尋索引
+python3 scripts/build_gmb_and_route_index.py
+
+# 4. 重建全港 211 油站與 60 EV 充電站 (hk-energy-stations.json)
+python3 scripts/build_energy_stations.py
+
+# 5. 重建高精度彎曲輕鐵路軌 (hk-light-rail.json) 與海上渡輪航道 (hk-tram-ferry.json)
+python3 scripts/rebuild_light_rail_tracks.py
+python3 scripts/rebuild_ferry_routes.py
 ```
+
+---
+
+## 授權與免責聲明
+本平台僅作香港地理數據可視化、路線參考與即時資訊彙整用途；一切官方交通安排、天氣警告、急症輪候及公共服務通告，請以香港特別行政區政府及相關營運商最新官方發佈為準。

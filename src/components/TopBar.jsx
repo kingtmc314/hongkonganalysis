@@ -1,11 +1,13 @@
 import {
   AlertTriangle,
   BarChart3,
+  BookOpen,
   CloudSun,
   Compass,
   Fuel,
   GitCompareArrows,
   Globe,
+  History,
   Map as MapIcon,
   Menu,
   Plane,
@@ -14,6 +16,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { APP_VERSION } from '../data/changelogData';
 import { getAqhiBadgeStyle } from '../utils/metrics';
 
 export default function TopBar({
@@ -37,6 +40,8 @@ export default function TopBar({
   onOpenAlertsDrawer,
   onOpenRouteSearch,
   onOpenJourneyPlanner,
+  onOpenChangelog,
+  hasUnreadVersion,
 }) {
   const isZh = lang === 'zh';
   const aqhiStyle = getAqhiBadgeStyle(territorySummary.avgAqhi);
@@ -155,6 +160,33 @@ export default function TopBar({
                 : `Live ${liveCount}/8 APIs`}
             </span>
           </div>
+
+          {onOpenChangelog && (
+            <button
+              id="btn-version-history"
+              type="button"
+              className="btn btn-sm ver-badge-btn"
+              onClick={() => onOpenChangelog('changelog')}
+              title={isZh ? `查看版本歷程 (${APP_VERSION}) 及使用說明書` : `View Changelog (${APP_VERSION}) & User Guide`}
+            >
+              <History size={13} />
+              <span className="num">{APP_VERSION}</span>
+              {hasUnreadVersion && <span className="ver-unread-dot" />}
+            </button>
+          )}
+
+          {onOpenChangelog && (
+            <button
+              id="btn-user-guide"
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onOpenChangelog('guide')}
+              title={isZh ? '點用？打開網站使用說明書' : 'Open User Manual'}
+            >
+              <BookOpen size={13} color="#0284c7" />
+              <span>{isZh ? '說明書' : 'Guide'}</span>
+            </button>
+          )}
 
           <button
             id="btn-refresh-live"

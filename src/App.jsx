@@ -3,6 +3,7 @@ import { BarChart3, GitCompareArrows, Map as MapIcon, Sparkles } from 'lucide-re
 import AirportDrawer from './components/AirportDrawer';
 import AnalyticsView from './components/AnalyticsView';
 import BorderDrawer from './components/BorderDrawer';
+import ChangelogModal from './components/ChangelogModal';
 import CityAlertsDrawer from './components/CityAlertsDrawer';
 import ComparisonView from './components/ComparisonView';
 import HKMapCanvas from './components/HKMapCanvas';
@@ -17,6 +18,7 @@ import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
 import TopBar from './components/TopBar';
 import WeatherForecastDrawer from './components/WeatherForecastDrawer';
+import { APP_VERSION } from './data/changelogData';
 import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
 import { MTR_STATIONS } from './data/mtrData';
 import {
@@ -128,6 +130,24 @@ export default function App() {
   const [gpsTracking, setGpsTracking] = useState(false);
   const [gpsFollow, setGpsFollow] = useState(false);
   const [showNearbyDrawer, setShowNearbyDrawer] = useState(false);
+  const [changelogModal, setChangelogModal] = useState({ open: false, tab: 'changelog' });
+  const [hasUnreadVersion, setHasUnreadVersion] = useState(() => {
+    try {
+      return localStorage.getItem('hk_infomap_seen_ver') !== APP_VERSION;
+    } catch {
+      return true;
+    }
+  });
+
+  const handleOpenChangelog = useCallback((tab = 'changelog') => {
+    setChangelogModal({ open: true, tab });
+    setHasUnreadVersion(false);
+    try {
+      localStorage.setItem('hk_infomap_seen_ver', APP_VERSION);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const gpsWatchIdRef = useRef(null);
   const gpsFollowRef = useRef(false);
@@ -891,6 +911,8 @@ export default function App() {
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
         onOpenRouteSearch={handleOpenRouteSearch}
         onOpenJourneyPlanner={handleOpenJourneyPlanner}
+        onOpenChangelog={handleOpenChangelog}
+        hasUnreadVersion={hasUnreadVersion}
       />
 
       {activeView === 'map' && (
@@ -938,6 +960,7 @@ export default function App() {
             onOpenJourneyPlanner={handleOpenJourneyPlanner}
             onOpenWeatherDrawer={handleOpenWeatherDrawer}
             onOpenAlertsDrawer={handleOpenAlertsDrawer}
+            onOpenChangelog={handleOpenChangelog}
             selectedTrunkNums={selectedTrunkNums}
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
@@ -1273,6 +1296,14 @@ export default function App() {
           <span>{lang === 'zh' ? '數據' : 'Stats'}</span>
         </button>
       </nav>
+
+      <ChangelogModal
+        lang={lang}
+        isOpen={changelogModal.open}
+        initialTab={changelogModal.tab}
+        liveUpdatedAt={liveData?.status?.fetchedAt}
+        onClose={() => setChangelogModal((p) => ({ ...p, open: false }))}
+      />
     </div>
   );
 }

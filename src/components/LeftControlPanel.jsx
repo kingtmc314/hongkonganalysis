@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  BookOpen,
   Building2,
   ChevronDown,
   ChevronUp,
@@ -11,6 +12,7 @@ import {
   Footprints,
   GraduationCap,
   HeartPulse,
+  History,
   Layers,
   Leaf,
   Plane,
@@ -20,6 +22,7 @@ import {
   ShieldCheck,
   TrainFront,
 } from 'lucide-react';
+import { APP_VERSION } from '../data/changelogData';
 import { REGIONS } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -137,6 +140,7 @@ export default function LeftControlPanel({
   onOpenJourneyPlanner,
   onOpenWeatherDrawer,
   onOpenAlertsDrawer,
+  onOpenChangelog,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -1224,6 +1228,39 @@ export default function LeftControlPanel({
           </div>
         )}
       </div>
+
+      {/* Footer: Version History & User Guide */}
+      {onOpenChangelog && (
+        <div
+          className="sidebar-section"
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, background: 'var(--bg-subtle)' }}
+        >
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ justifyContent: 'center', fontSize: 11.5 }}
+            onClick={() => {
+              onOpenChangelog('changelog');
+              onCloseSidebar();
+            }}
+          >
+            <History size={13} color="#0b5cab" />
+            <span>{isZh ? `版本歷程 (${APP_VERSION})` : `Changelog (${APP_VERSION})`}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ justifyContent: 'center', fontSize: 11.5 }}
+            onClick={() => {
+              onOpenChangelog('guide');
+              onCloseSidebar();
+            }}
+          >
+            <BookOpen size={13} color="#0284c7" />
+            <span>{isZh ? '使用說明書' : 'User Guide'}</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

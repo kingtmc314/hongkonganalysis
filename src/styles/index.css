@@ -1893,3 +1893,73 @@ select {
   transition: transform 1.8s linear;
 }
 
+/* === Version Badge & Changelog / Guide Modal === */
+.ver-badge-btn {
+  position: relative;
+  font-weight: 800;
+  color: #0b5cab;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.ver-badge-btn:hover {
+  background: #dbeafe;
+  border-color: #60a5fa;
+}
+
+.ver-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px #eff6ff;
+}
+
+.changelog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.changelog-modal {
+  width: min(760px, 100%);
+  max-height: min(86vh, 840px);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-med);
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.changelog-header {
+  padding: 14px 18px 12px;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+}
+
+.changelog-body {
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.changelog-timeline-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-light);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+

@@ -1,0 +1,244 @@
+export const APP_VERSION = 'v3.1.0';
+export const APP_RELEASE_DATE = '2026-12-06';
+
+export const CHANGELOG_RELEASES = [
+  {
+    version: 'v3.1.0',
+    date: '2026-12-06',
+    latest: true,
+    titleZh: '城市實時情報 · 專線小巴 · 路線搜尋 · 車程車資 · 全面升級',
+    titleEn: 'City Intelligence, Live GMB, Route Search, Journey Planner & Major Upgrades',
+    highlightsZh: '加入城市突發停水電/意外/工程監察、9天預報鏡頭、專線小巴、全港路線搜尋、車程車資計算、油站消委會油價、推算車輛位置、自動GPS追蹤及幾何修正。',
+    highlightsEn: 'Major 14-point upgrade spanning live GMB, route search, journey calculator, fuel/EV prices, weather cams, traffic/utility alerts, animated vehicles, auto GPS, LRT curves, and marine ferry lanes.',
+    items: [
+      {
+        type: 'feat',
+        zh: '綠色專線小巴 (GMB) 實時到站：收錄全港 4,776 個小巴站及接駁 data.etagmb.gov.hk 實時到站分鐘。',
+        en: 'Live Green Minibus (GMB) arrivals across 4,776 stops via data.etagmb.gov.hk.',
+      },
+      {
+        type: 'feat',
+        zh: '全港交通路線搜尋：整合 2,296 條路線（九巴/城巴/小巴/港鐵/輕鐵/港鐵巴士），支援雙向切換、沿途車站、實時班次及車資預覽。',
+        en: 'All-HK Route Search across 2,296 routes with bidirectional stop lists, fares, and map plotting.',
+      },
+      {
+        type: 'feat',
+        zh: '智能車程 / 步行時間 / 車資計算：自動比較港鐵、巴士/小巴、的士與步行方案，地點卡一鍵計算「由目前位置出發」。',
+        en: 'Multimodal Journey, Walking & Fare Planner supporting MTR, bus, minibus, taxi, and walking legs.',
+      },
+      {
+        type: 'feat',
+        zh: '9 天天氣預報與實景鏡頭：接入天文台 fnd 9天預報、本港預測、警告、特別提示、鰂魚涌潮汐及 13 個實時天氣鏡頭。',
+        en: 'HKO 9-Day Forecast, Local Outlook, Warnings, Tides, and 13 live HKO weather webcams.',
+      },
+      {
+        type: 'feat',
+        zh: '油站與充電站價目卡：收錄 211 個全港油站/LPG 站及 60 個 EV 充電站，即時顯示消委會 5 大油公司牌價與 EV 收費表。',
+        en: '211 Petrol/LPG stations with live Consumer Council pump prices & 60 EV chargers with tariff specs.',
+      },
+      {
+        type: 'feat',
+        zh: '突發交通意外、道路維修、停水停電監察：結合運輸署特別消息 XML、道路工程座標、136 項水務署停水通告及電力事故監察。',
+        en: 'Live Traffic Incidents, TD Roadworks, WSD Water Suspensions (136+), and Power Outage monitor.',
+      },
+      {
+        type: 'feat',
+        zh: '推算全港交通工具實時位置：在地圖平滑動態模擬港鐵、輕鐵、巴士、小巴及渡輪即時行駛位置。',
+        en: 'Animated estimated vehicle positions for MTR, Light Rail, Bus, GMB, and Ferries.',
+      },
+      {
+        type: 'feat',
+        zh: '附近巴士目的地香港分區分類：於「我的位置」自動識別並按元朗、油尖旺、中環等香港地區篩選巴士路線。',
+        en: 'Destination area classification pills (Yuen Long, YTM, Central, etc.) for nearby bus routes.',
+      },
+      {
+        type: 'feat',
+        zh: '頂部城市實時跑馬燈、7 大快捷情境模式及網站內置版本歷程 / 使用說明書。',
+        en: 'Live City & Traffic Ticker Strip, 7 Quick Scenario Presets, and in-app Version History & User Guide.',
+      },
+      {
+        type: 'fix',
+        zh: '實時裝置 GPS 自動追蹤（watchPosition）：已授權後載入即自動隨裝置移動，支援地圖自動跟隨及方向箭嘴。',
+        en: 'Continuous automatic watchPosition GPS tracking with panOnly map follow and heading beacon.',
+      },
+      {
+        type: 'fix',
+        zh: '修復輕鐵彎曲幾何與渡輪海上航道：輕鐵重建為 96 條真實彎曲 OSM 路軌鏈（1,771 頂點）；49 條渡輪航線全面繞行海上航道，零穿陸。',
+        en: 'Rebuilt Light Rail OSM curvature (96 chains, 1,771 vertices) and 49 strict open-water ferry sea lanes.',
+      },
+    ],
+  },
+  {
+    version: 'v2.8.0',
+    date: '2026-12-06',
+    titleZh: '同方向貼近巴士站智慧合併 & 自訂域名部署',
+    titleEn: 'Same-Direction Curb Bus Stop Merging & Custom Domain Deployment',
+    items: [
+      {
+        type: 'improve',
+        zh: '智慧合併極近同方向路邊巴士站：按方位角差異 <= 45°、沿路距離 <= 42m 與橫向間距 <= 12m 合併（7,012 -> 5,586 精準方向站），保留對面線雙向不誤併。',
+        en: 'Same-direction curb bus stop consolidation (7,012 -> 5,586 stops) preserving opposite-direction separation.',
+      },
+      {
+        type: 'feat',
+        zh: '完成 Vercel 正式站與自訂域名 hongkonganalysis.kingaihome.org 部署，與 GitHub Pages 雙站同步運作。',
+        en: 'Deployed production app & serverless proxy on Vercel custom domain hongkonganalysis.kingaihome.org.',
+      },
+    ],
+  },
+  {
+    version: 'v2.6.0',
+    date: '2026-12-06',
+    titleZh: '全 5 類急症分流輪候 · 統一地點詳情卡 · 附近即時交通',
+    titleEn: 'All 5 A&E Triage Categories, Unified PoiDetailDrawer & Nearby Live ETAs',
+    items: [
+      {
+        type: 'feat',
+        zh: '公立醫院急症室顯示醫管局全部第 1 至第 5 類分流輪候時間及危殆/危急處理狀態。',
+        en: 'Displayed all 5 HA A&E triage waiting times (Cat 1-5) and active critical/emergency indicators.',
+      },
+      {
+        type: 'feat',
+        zh: '新增 PoiDetailDrawer 統一地點詳情抽屜：點擊任何地圖標記即可查看完整資訊、港鐵接駁、步行距離及 Google Maps 導航。',
+        en: 'Unified PoiDetailDrawer detail card on clicking any map POI, stop, hospital, school, or sensor.',
+      },
+      {
+        type: 'feat',
+        zh: '「我的位置」直接載入最近港鐵、KMB/CTB/NLB/港鐵巴士、輕鐵、電車、渡輪全部實時班次與車費。',
+        en: 'Inline multi-modal live ETAs and fare summaries directly inside My Location drawer.',
+      },
+    ],
+  },
+  {
+    version: 'v2.4.0',
+    date: '2026-12-05',
+    titleZh: '1–10 號幹線實景幾何 · 機場航班 · 口岸實時人流',
+    titleEn: 'Routes 1-10 OSM Geometry, HKIA Live Flights & ImmD Border Flow',
+    items: [
+      {
+        type: 'feat',
+        zh: '接駁入境處 12 個出入境口岸輪候狀態與人流統計，以及香港國際機場實時離港/抵港航班與 67 條機場巴士路線。',
+        en: 'Added 12 ImmD border control points live flow and HKIA live flights + 67 airport buses.',
+      },
+      {
+        type: 'fix',
+        zh: '採用 3,884 段真實 OSM 高速公路重建 1–10 號策略性幹線，支援單選/組合顯示與運輸署實時車速色彩模式；港鐵全 10 線改用完整彎曲路軌。',
+        en: 'Rebuilt Routes 1-10 from 3,884 OSM ways (with live speed mode) and full-curvature 10 MTR lines.',
+      },
+      {
+        type: 'feat',
+        zh: '加入全部 26 條港鐵巴士路線 (299 站) 及實時到站、轉乘免費提示。',
+        en: 'Added all 26 MTR Bus routes (299 stops) with live ETAs and free interchange info.',
+      },
+    ],
+  },
+  {
+    version: 'v2.0.0',
+    date: '2026-12-05',
+    titleZh: '五大民生分類中樞 · 診所實時開診 · 學校 · 跑步路線',
+    titleEn: '5-Hub Control Panel, Live Clinic Hours, EDB Schools & Running/Hiking Trails',
+    items: [
+      {
+        type: 'feat',
+        zh: '全新五大中樞（交通、運動、學校、醫療、民生），加入「現正開診」香港時間實時診所篩選與 13 間私家醫院資料。',
+        en: '5-Hub sidebar architecture with HKT open-now clinic status and 13 private hospitals.',
+      },
+      {
+        type: 'feat',
+        zh: '收錄 2,495 間教育局學校及校網、160 間 24/7 Fitness 分店、74 條跑步及行山路線、1,621 公廁、353 飲水機、1,051 銀行及 1,013 TD CCTV。',
+        en: 'Added 2,495 EDB schools, 160 24/7 Fitness clubs, 74 run/hike trails, 1,621 toilets, 353 water stations, 1,051 banks, and 1,013 CCTV.',
+      },
+    ],
+  },
+  {
+    version: 'v1.0.0',
+    date: '2026-12-05',
+    titleZh: 'HK InfoMap Pro 創始版本上線',
+    titleEn: 'Initial Release of HK InfoMap Pro',
+    items: [
+      {
+        type: 'feat',
+        zh: '建立 3 大區域 / 18 區 / 54 分區地理分析架構、地政總署雙語底圖、天文台/環保署/醫管局實時 API、多區對比雷達圖、智能選區、數據排名與地圖測距工具。',
+        en: 'Launched 3R/18D/54Sub GIS map with LandsD tiles, live HKO/EPD/HA APIs, Compare Radar, Smart Finder, Analytics, and Distance Ruler.',
+      },
+    ],
+  },
+];
+
+export const QUICK_GUIDE_SECTIONS = [
+  {
+    emoji: '🗺️',
+    titleZh: '1. 主介面與快捷情境預設',
+    titleEn: '1. Main Workspace & Scenario Presets',
+    stepsZh: [
+      '左側「快捷情境模式」可一鍵切換：總覽、交通實時、天氣預報、意外/停水電、醫療急症、油站/充電、口岸機場，即時開關對應圖層。',
+      '頂部藍色 KPI 列與「實時資訊跑馬燈」顯示全港人口、氣溫、AQHI、急症平均輪候、油價與最新突發交通消息，點擊即跳轉對應面板。',
+      '地圖分層支援切換「三大區域 / 十八區 / 54 分區」，並提供地政總署地圖、地政航拍、Carto 淺色/深色及 OSM 底圖。',
+    ],
+    stepsEn: [
+      'Use Quick Scenario Presets in the left sidebar to switch curated layer bundles with 1 click.',
+      'Click any pill in the top KPI ribbon or Live City Ticker to open Weather, Alerts, Airport, Borders, or Route Search.',
+      'Switch geographic granularity across 3 Regions, 18 Districts, and 54 Sub-Districts, plus 5 basemap styles.',
+    ],
+  },
+  {
+    emoji: '🛰️',
+    titleZh: '2. 自動實時定位與附近巴士分區篩選',
+    titleEn: '2. Live GPS Tracking & Nearby Bus Area Filter',
+    stepsZh: [
+      '點擊「我的位置」授權 GPS 後，系統會持續追蹤裝置移動並顯示移動速度與方向；拖曳地圖可暫停跟隨，點「跟隨地圖」即恢復置中。',
+      '「我的位置」抽屜會自動同時載入最近港鐵、KMB/CTB/NLB/港鐵巴士、綠色專線小巴、輕鐵及渡輪的實時到站與收費。',
+      '在最近巴士站上方點選「元朗/天水圍」、「油尖旺」、「中環/西環」等地區膠囊，即可按目的地方向篩選路線。',
+    ],
+    stepsEn: [
+      'Tap My Location to start continuous watchPosition tracking; dragging the map pauses auto-follow until toggled back.',
+      'The drawer shows nearby MTR, Bus, Green Minibus (GMB), Light Rail, Tram & Ferry ETAs and fares automatically.',
+      'Filter nearby bus ETAs by HK destination area pills (e.g., Yuen Long, Yau Tsim Mong, Central).',
+    ],
+  },
+  {
+    emoji: '🚌',
+    titleZh: '3. 全港路線搜尋與車程/步行/車資計算',
+    titleEn: '3. All-HK Route Search & Journey/Fare Calculator',
+    stepsZh: [
+      '按「🔍 搜尋路線」輸入路線號或地名（如 968、A21、1 號小巴、屯馬線），可切換方向並於地圖畫出完整車站及路線軌跡。',
+      '按「🧭 車程車資」選擇起點（支援一鍵「我的實時位置」）及終點，或於任何地點詳情卡按「🧭 計算車程/車資」，立即獲得港鐵、直達巴士/小巴、的士與步行的步程時間、總耗時及估算車資。',
+      '開啟「🛰️ 推算車輛位置」可於地圖即時觀看各交通工具動態行駛位置。',
+    ],
+    stepsEn: [
+      'Open Routes Search to query 2,296 KMB, CTB, GMB, MTR, Light Rail, and MTR Bus lines, flip direction, and inspect stops.',
+      'Open Journey & Fare Calculator (or tap "Journey & Fare" inside any POI card) to compare MTR, Bus/GMB, Taxi, and Walking times and costs.',
+      'Toggle Live Vehicles on the map HUD to watch animated estimated vehicle positions moving along routes.',
+    ],
+  },
+  {
+    emoji: '🚨',
+    titleZh: '4. 突發意外、停水停電、油價與 9 天天氣',
+    titleEn: '4. Traffic/Utility Alerts, Fuel Prices & 9-Day Weather',
+    stepsZh: [
+      '點「🌦️ 天氣預報」可查閱天文台 9 天溫度/濕度/降雨概率、生效警告、今日潮汐及 13 個實景天氣鏡頭。',
+      '點「🚨 意外/停水電」檢視運輸署最新交通意外、爆水管、封路、道路維修工程座標、隧道即時車程，以及水務署停水名單與電力異常。',
+      '開啓「油站 / EV 充電站」圖層後點擊地圖油站，可對照消委會五大油公司（Shell/Esso/Caltex/中石化/中石油）官方無鉛汽油與柴油最新牌價。',
+    ],
+    stepsEn: [
+      'Forecast drawer provides HKO 9-Day Outlook, active warnings, Quarry Bay tides, and 13 live webcams.',
+      'Alerts drawer aggregates TD accidents, roadworks, tunnel journey times, WSD water suspensions, and power status.',
+      'Click any Petrol or EV pin to check Consumer Council pump prices across 5 brands or EV charger speeds and tariffs.',
+    ],
+  },
+  {
+    emoji: '📊',
+    titleZh: '5. 多區對比、智能選區、數據排名與測距',
+    titleEn: '5. Compare, Smart Finder, Analytics & Spatial Ruler',
+    stepsZh: [
+      '「多區對比」可並排比較最多 4 個區域/18區/分區的人口、收入、呎價、租金回報及民生配套，並匯出 CSV / JSON。',
+      '「智能選區」輸入置業/租樓預算、重視交通或小學校網條件，系統即為您評分推薦最適合的香港社區。',
+      '左側工具欄底部「地圖距離測量工具」可於地圖連續點選多點，即時計算距離（米 / 公里）。',
+    ],
+    stepsEn: [
+      'Compare up to 4 Regions, Districts, or Sub-Districts via radar charts, bars, delta tables, and CSV/JSON export.',
+      'Use Smart Finder with buy/rent budgets, transit proximity, or primary school nets to rank ideal HK neighborhoods.',
+      'Activate the Distance Ruler at the bottom of the left panel to measure multi-point distances anywhere in HK.',
+    ],
+  },
+];
