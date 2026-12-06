@@ -1638,6 +1638,8 @@ export default function PoiDetailDrawer({
         {/* 0H. PROTECTED AREAS (POLYGON BOUNDARY FRAMES), HK PEAKS, FEATURED ATTRACTIONS & BBQ SITES */}
         {key === 'protected_areas' && (() => {
           const pMeta = PROTECTED_AREA_CATS[poi.cat] || PROTECTED_AREA_CATS.country_park;
+          const isMarineReserve = /保護區|Marine Reserve/i.test(`${poi.zh || ''} ${poi.en || ''}`);
+          const isRamsar = /拉姆薩爾|米埔|后海灣|Ramsar|Mai Po/i.test(`${poi.zh || ''} ${poi.en || ''}`);
           return (
             <div className="stat-card" style={{ borderColor: pMeta.color, background: `${pMeta.color}0d`, display: 'flex', flexDirection: 'column', gap: 7 }}>
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1654,18 +1656,35 @@ export default function PoiDetailDrawer({
                     📐 {Number(poi.areaHa).toLocaleString()} {isZh ? '公頃' : 'ha'}
                   </span>
                 )}
+                {(isMarineReserve || isRamsar) && (
+                  <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#fee2e2', color: '#991b1b' }}>
+                    🔒 {isZh ? '嚴格限制／須許可證' : 'Strictly Restricted / Permit'}
+                  </span>
+                )}
               </div>
-              <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.5, lineHeight: 1.5, color: '#1e293b' }}>
-                {isZh ? (poi.descZh || poi.descEn) : (poi.descEn || poi.descZh)}
+
+              <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '8px 9px', fontSize: 11.4, lineHeight: 1.52, color: '#1e293b', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div><strong>📖 {isZh ? '區域簡介：' : 'Overview: '}</strong>{isZh ? (poi.descZh || poi.descEn) : (poi.descEn || poi.descZh)}</div>
+                <div><strong>⚖️ {isZh ? '法定依據：' : 'Legal Basis: '}</strong>{isZh ? pMeta.lawZh : pMeta.lawEn}</div>
+                <div><strong>🎫 {isZh ? '進出及許可安排：' : 'Access & Permit: '}</strong>{isZh ? pMeta.permitZh : pMeta.permitEn}</div>
+                <div style={{ paddingTop: 4, borderTop: '1px dashed #e2e8f0', whiteSpace: 'pre-line', fontSize: 10.8, color: '#334155' }}>
+                  <strong>🚫 {isZh ? '限制事項及保育守則：' : 'Restrictions & Guidelines:'}</strong>
+                  {'\n'}{isZh ? pMeta.rulesZh : pMeta.rulesEn}
+                </div>
               </div>
-              <div style={{ fontSize: 10.5, color: '#475569', display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span>🗺️</span>
-                <span>
-                  {isZh
-                    ? '地圖上彩色框線即為此受保護區域之範圍界線（資料來源：香港地理數據站 CSDI / 漁護署 / 古物古蹟辦事處）。'
-                    : 'Colored map boundary frame delineates this protected area (Source: HK CSDI / AFCD / AMO).'}
-                </span>
-              </div>
+
+              {pMeta.officialUrl && (
+                <a
+                  href={pMeta.officialUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm"
+                  style={{ justifyContent: 'center', background: pMeta.color, borderColor: pMeta.color, color: '#ffffff', fontWeight: 800, textDecoration: 'none' }}
+                >
+                  <ExternalLink size={12} />
+                  <span>{isZh ? '查閱政府官方保護區詳情及守則' : 'Open Official HK Gov Protected Area Guide'}</span>
+                </a>
+              )}
             </div>
           );
         })()}
