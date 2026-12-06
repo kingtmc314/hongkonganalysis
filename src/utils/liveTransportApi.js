@@ -605,7 +605,9 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     });
 
     const matchedStop = stops.find((s) => highlightSet.has(String(s.id)));
-    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise });
+    const kmbOrigZh = dInfo.orig_tc || (resolvedDirIdx === 0 ? routeItem.origZh : routeItem.destZh) || '';
+    const kmbDestZh = dInfo.dest_tc || (resolvedDirIdx === 0 ? routeItem.destZh : routeItem.origZh) || '';
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise, origZh: kmbOrigZh, destZh: kmbDestZh });
     return {
       op,
       route: rt,
@@ -733,7 +735,7 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     const oEn = resolvedDirIdx === 0 ? (outOrigEn || stops[0]?.en) : (outDestEn || stops[0]?.en);
     const dEn = resolvedDirIdx === 0 ? (outDestEn || stops[stops.length - 1]?.en) : (outOrigEn || stops[stops.length - 1]?.en);
 
-    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise });
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise, origZh: oZh, destZh: dZh });
     return {
       op,
       route: rt,
@@ -851,7 +853,9 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     const fwdOrigEn = sameBase ? baseDestEn : baseOrigEn;
     const fwdDestEn = sameBase ? baseOrigEn : baseDestEn;
 
-    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, rid: routeItem.rid, stops, csdiPromise });
+    const gmbOrigZh = resolvedDirIdx === 0 ? fwdOrigZh : fwdDestZh;
+    const gmbDestZh = resolvedDirIdx === 0 ? fwdDestZh : fwdOrigZh;
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, rid: routeItem.rid, stops, csdiPromise, origZh: gmbOrigZh, destZh: gmbDestZh });
     return {
       op,
       route: rt,
@@ -1079,8 +1083,10 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
 
     const destPair = MTR_BUS_DESTS[rt]?.[resolvedDirIdx === 0 ? 'U' : 'D'];
     const matchedStop = stops.find((s) => highlightSet.has(String(s.id)) || highlightSet.has(String(s.parentStopId)));
+    const mtrbOrigZh = stops[0]?.zh || routeItem.origZh || '';
+    const mtrbDestZh = destPair?.[0] || stops[stops.length - 1]?.zh || routeItem.destZh || '';
 
-    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops });
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, origZh: mtrbOrigZh, destZh: mtrbDestZh });
     return {
       op,
       route: rt,
@@ -1164,8 +1170,10 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
 
     const partsZh = (target?.routeName_c || '').split('>').map((s) => s.trim());
     const partsEn = (target?.routeName_e || '').split('>').map((s) => s.trim());
+    const nlbOrigZh = partsZh[0] || routeItem.origZh || '';
+    const nlbDestZh = partsZh[1] || routeItem.destZh || '';
 
-    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise });
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise, origZh: nlbOrigZh, destZh: nlbDestZh });
     return {
       op,
       route: rt,

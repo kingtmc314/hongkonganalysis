@@ -1,5 +1,5 @@
 // Real Hong Kong road geometry resolver for Bus (KMB/CTB/NLB/MTRB) & Green Minibus (GMB).
-// Tier 1: Official HK Government CSDI Transport Department FeatureServer GeoJSON centerlines.
+// Tier 1: Official HK Government CSDI Transport Department FeatureServer GeoJSON centerlines (stitched seamlessly).
 // Tier 2: Bearing-guided, per-leg detour-guarded OSRM road snapping (primary for MTR Bus + fallback).
 
 const CSDI_BUS_QUERY_URL =
@@ -60,6 +60,40 @@ function dedupConsecutive(pts) {
   return out;
 }
 
+function normalizeStopTitle(s) {
+  return String(s || '')
+    .replace(/<br\s*\/?>/gi, '/')
+    .replace(/[（(][^）)]*[）)]/g, (m) => (/循環線|總站|巴士站/.test(m) ? '' : m))
+    .replace(/巴士總站|公共運輸交匯處|交匯處|總站|車站|巴士站|鐵路站|港鐵站/g, '')
+    .replace(/[\s\-_()（）,，.。·・'"]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function matchTerminusName(apiName, csdiName) {
+  const a = normalizeStopTitle(apiName);
+  if (!a || a.length < 2 || !csdiName) return false;
+  const csdiSegments = String(csdiName)
+    .replace(/<br\s*\/?>/gi, '/')
+    .split(/[/\n]+/)
+    .map(normalizeStopTitle)
+    .filter((x) => x.length >= 2);
+  for (const seg of csdiSegments) {
+    if (seg.includes(a) || a.includes(seg)) return true;
+  }
+  // Also match stripped-parenthesis core e.g. 小西灣 (藍灣半島) -> 小西灣 / 藍灣半島
+  const subTokens = String(apiName)
+    .split(/[（()）/\s]+/)
+    .map(normalizeStopTitle)
+    .filter((x) => x.length >= 2);
+  for (const tok of subTokens) {
+    for (const seg of csdiSegments) {
+      if (seg.includes(tok) || tok.includes(seg)) return true;
+    }
+  }
+  return false;
+}
+
 async function fetchJsonWithTimeout(url, timeoutMs = 8500, retries = 2) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const ctrl = new AbortController();
@@ -116,7 +150,7 @@ export async function fetchCsdiRouteFeatures(op, route, rid) {
           where: hasRid ? `ROUTE_ID=${numRid}` : `ROUTE_NAME='${safeRt}'`,
           outFields: 'ROUTE_ID,ROUTE_SEQ,ROUTE_NAME,ST_STOP_NAMEC,ED_STOP_NAMEC',
           outSR: '4326',
-          maxAllowableOffset: '0.00005',
+          maxAllowableOffset: '0.00002',
           geometryPrecision: '5',
           f: 'geojson',
         })
@@ -124,7 +158,7 @@ export async function fetchCsdiRouteFeatures(op, route, rid) {
           where: `ROUTE_NAMEE='${safeRt}'`,
           outFields: 'ROUTE_ID,ROUTE_SEQ,COMPANY_CODE,ST_STOP_NAMEC,ED_STOP_NAMEC',
           outSR: '4326',
-          maxAllowableOffset: '0.00005',
+          maxAllowableOffset: '0.00002',
           geometryPrecision: '5',
           f: 'geojson',
         });
@@ -150,7 +184,7 @@ function extractGeometryChains(geometry) {
   if (geometry.type === 'LineString') {
     const pts = toLatLngList(geometry.coordinates);
     if (pts.length < 2) return null;
-    return { polyline: pts, polylines: null };
+    return { polyline: pts, chains: [pts] };
   }
 
   if (geometry.type === 'MultiLineString') {
@@ -162,7 +196,7 @@ function extractGeometryChains(geometry) {
       const part = rawParts[i];
       const curChain = chains[chains.length - 1];
       const gap = haversineM(curChain[curChain.length - 1], part[0]);
-      if (gap <= 250) {
+      if (gap <= 120) {
         for (let k = 0; k < part.length; k++) {
           const prev = curChain[curChain.length - 1];
           if (
@@ -183,7 +217,7 @@ function extractGeometryChains(geometry) {
     if (flat.length < 2) return null;
     return {
       polyline: flat,
-      polylines: chains.length > 1 ? chains : null,
+      chains,
     };
   }
 
@@ -191,9 +225,9 @@ function extractGeometryChains(geometry) {
 }
 
 /**
- * Filter CSDI features by operator and score directly against ordered stop coordinates.
+ * Filter CSDI features by operator and score directly against ALL ordered stop coordinates + termini names.
  */
-export function pickBestCsdiGeometry(features, stops, op) {
+export function pickBestCsdiGeometry(features, stops, op, { origZh = '', destZh = '' } = {}) {
   if (!Array.isArray(features) || features.length === 0 || !Array.isArray(stops) || stops.length < 2) {
     return null;
   }
@@ -231,7 +265,8 @@ export function pickBestCsdiGeometry(features, stops, op) {
       sampleIndices.push(Math.round((k * (n - 1)) / 5));
     }
   }
-  const samples = sampleIndices.map((idx) => stopPts[idx]);
+  const sampleSet = new Map();
+  sampleIndices.forEach((si, k) => sampleSet.set(si, k));
 
   let best = null;
 
@@ -250,11 +285,12 @@ export function pickBestCsdiGeometry(features, stops, op) {
     const dStart = haversineM(pts[0], stopPts[0]);
     const dEnd = haversineM(pts[m - 1], stopPts[n - 1]);
 
-    const stride = m <= 600 ? 1 : 2;
-    const sampleDists = [];
-    const sampleProgs = [];
+    const stride = m <= 700 ? 1 : 2;
+    const dists = [];
+    const sampleProgs = new Array(sampleIndices.length).fill(0);
 
-    for (const sp of samples) {
+    for (let si = 0; si < n; si++) {
+      const sp = stopPts[si];
       let bestDist = Infinity;
       let bestIdx = 0;
       for (let idx = 0; idx < m; idx += stride) {
@@ -271,13 +307,16 @@ export function pickBestCsdiGeometry(features, stops, op) {
           bestIdx = m - 1;
         }
       }
-      sampleDists.push(bestDist);
-      sampleProgs.push(m > 1 ? bestIdx / (m - 1) : 0);
+      dists.push(bestDist);
+      if (sampleSet.has(si)) {
+        sampleProgs[sampleSet.get(si)] = m > 1 ? bestIdx / (m - 1) : 0;
+      }
     }
 
-    const interiorDists = sampleDists.length > 2 ? sampleDists.slice(1, -1) : sampleDists;
-    const avgMidDist =
-      interiorDists.reduce((acc, v) => acc + v, 0) / Math.max(1, interiorDists.length);
+    const sortedDists = [...dists].sort((a, b) => a - b);
+    const meanDist = dists.reduce((acc, v) => acc + v, 0) / dists.length;
+    const p90Dist = sortedDists[Math.min(sortedDists.length - 1, Math.floor(sortedDists.length * 0.9))];
+    const maxDist = sortedDists[sortedDists.length - 1];
 
     let orderPenalty = 0;
     if (!isCircular) {
@@ -286,26 +325,47 @@ export function pickBestCsdiGeometry(features, stops, op) {
           orderPenalty += 450;
         }
       }
-    } else if (samples.length >= 4) {
+    } else if (sampleIndices.length >= 4) {
       const earlyProg = sampleProgs[1];
-      const lateProg = sampleProgs[samples.length - 2];
+      const lateProg = sampleProgs[sampleIndices.length - 2];
       if (!(earlyProg < 0.68 && lateProg > 0.32 && earlyProg < lateProg)) {
         orderPenalty += 600;
       }
     }
 
+    const props = ft?.properties || {};
+    let nameMatchCount = 0;
+    let nameBonus = 0;
+    if (matchTerminusName(origZh || stops[0]?.zh, props.ST_STOP_NAMEC)) {
+      nameMatchCount += 1;
+      nameBonus -= 350;
+    }
+    if (matchTerminusName(destZh || stops[n - 1]?.zh, props.ED_STOP_NAMEC)) {
+      nameMatchCount += 1;
+      nameBonus -= 350;
+    }
+
     const acceptable =
       orderPenalty === 0 &&
-      ((dStart <= 650 && dEnd <= 650 && avgMidDist <= 320) ||
-        (dStart <= 950 && dEnd <= 950 && avgMidDist <= 180));
+      p90Dist <= 260 &&
+      maxDist <= 950 &&
+      ((dStart <= 650 && dEnd <= 650) ||
+        (nameMatchCount >= 1 && p90Dist <= 180 && maxDist <= 650));
     if (!acceptable) continue;
 
-    const score = dStart + dEnd + avgMidDist * 1.5 + orderPenalty;
+    const score =
+      meanDist * 2.5 +
+      p90Dist * 1.5 +
+      maxDist * 0.4 +
+      Math.min(dStart, 1000) * 0.4 +
+      Math.min(dEnd, 1000) * 0.4 +
+      nameBonus;
+
     if (!best || score < best.score) {
       best = {
         score,
         polyline: geom.polyline,
-        polylines: geom.polylines,
+        chains: geom.chains,
         geometrySource: 'csdi',
       };
     }
@@ -314,10 +374,55 @@ export function pickBestCsdiGeometry(features, stops, op) {
   return best
     ? {
         polyline: best.polyline,
-        polylines: best.polylines,
+        chains: best.chains,
+        polylines: null,
         geometrySource: 'csdi',
       }
     : null;
+}
+
+async function stitchChainsSeamless(chains) {
+  if (!Array.isArray(chains) || chains.length === 0) return [];
+  if (chains.length === 1) return dedupConsecutive(chains[0]);
+
+  const out = chains[0].slice();
+  for (let i = 1; i < chains.length; i++) {
+    const nextChain = chains[i];
+    if (!nextChain?.length) continue;
+    const a = out[out.length - 1];
+    const b = nextChain[0];
+    const gap = haversineM(a, b);
+    if (gap > 120) {
+      const pairStr = `${a[1].toFixed(5)},${a[0].toFixed(5)};${b[1].toFixed(5)},${b[0].toFixed(5)}`;
+      let bridge = await fetchJsonWithTimeout(
+        `${OSRM_PRIMARY_BASE}${pairStr}?overview=full&geometries=geojson`,
+        5500,
+        1
+      );
+      if (bridge?.code !== 'Ok' || !bridge?.routes?.[0]?.geometry?.coordinates?.length) {
+        bridge = await fetchJsonWithTimeout(
+          `${OSRM_FALLBACK_BASE}${pairStr}?overview=full&geometries=geojson`,
+          5500,
+          1
+        );
+      }
+      const r0 = bridge?.routes?.[0];
+      if (
+        r0 &&
+        Array.isArray(r0.geometry?.coordinates) &&
+        r0.geometry.coordinates.length >= 2 &&
+        r0.distance <= Math.max(800, gap * 3.5)
+      ) {
+        for (const c of r0.geometry.coordinates) {
+          out.push([Number(c[1]), Number(c[0])]);
+        }
+      }
+    }
+    for (const pt of nextChain) {
+      out.push(pt);
+    }
+  }
+  return dedupConsecutive(out);
 }
 
 /**
@@ -391,7 +496,6 @@ export async function snapRoadRouteOsrm(stops) {
 
     const legs = data?.routes?.[0]?.legs;
     if (!Array.isArray(legs) || legs.length !== sub.length - 1) {
-      // Fall back to direct consecutive stop segments for this failed chunk
       return sub.slice(0, -1).map((a, k) => [a, sub[k + 1]]);
     }
 
@@ -451,7 +555,6 @@ export async function snapRoadRouteOsrm(stops) {
     return legPolys;
   };
 
-  // Run chunks with max 3 concurrent requests
   const chunkResults = new Array(chunks.length);
   for (let i = 0; i < chunks.length; i += 3) {
     const slice = chunks.slice(i, i + 3);
@@ -477,7 +580,15 @@ export async function snapRoadRouteOsrm(stops) {
 /**
  * Resolve real Hong Kong road geometry for any bus or minibus route direction.
  */
-export async function resolveRoadRoutePolyline({ op, route, rid, stops, csdiPromise }) {
+export async function resolveRoadRoutePolyline({
+  op,
+  route,
+  rid,
+  stops,
+  csdiPromise,
+  origZh = '',
+  destZh = '',
+}) {
   if (!Array.isArray(stops) || stops.length < 2) {
     return {
       polyline: (stops || []).map((s) => [s.lat, s.lng]),
@@ -494,10 +605,19 @@ export async function resolveRoadRoutePolyline({ op, route, rid, stops, csdiProm
   if (['kmb', 'ctb', 'nlb', 'gmb'].includes(op)) {
     try {
       const features = await (csdiPromise || fetchCsdiRouteFeatures(op, route, rid));
-      const picked = pickBestCsdiGeometry(features, stops, op);
+      const picked = pickBestCsdiGeometry(features, stops, op, { origZh, destZh });
       if (picked?.polyline?.length >= 2) {
-        resolvedRoadCache.set(cacheKey, picked);
-        return picked;
+        const finalPolyline =
+          picked.chains?.length > 1
+            ? await stitchChainsSeamless(picked.chains)
+            : picked.polyline;
+        const resolved = {
+          polyline: finalPolyline,
+          polylines: null,
+          geometrySource: 'csdi',
+        };
+        resolvedRoadCache.set(cacheKey, resolved);
+        return resolved;
       }
     } catch {
       // fall through to OSRM

@@ -20,7 +20,7 @@ import TopBar from './components/TopBar';
 import WeatherForecastDrawer from './components/WeatherForecastDrawer';
 import { APP_VERSION } from './data/changelogData';
 import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
-import { MTR_STATIONS } from './data/mtrData';
+import { ALL_MTR_LINES, MTR_STATIONS } from './data/mtrData';
 import {
   fetchCityLiveSnapshot,
   fetchTrafficAndRoadworks,
@@ -109,6 +109,7 @@ export default function App() {
   const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
   const [selectedTrunkNums, setSelectedTrunkNums] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const [selectedMtrLines, setSelectedMtrLines] = useState(() => ALL_MTR_LINES.map((l) => l.code));
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
@@ -275,7 +276,7 @@ export default function App() {
       fetch('./data/hk-energy-stations.json?v=1').then((r) => r.json()),
       fetch('./data/hk-bus-stops.json?v=9').then((r) => r.json()),
       fetch('./data/hk-light-rail.json?v=3').then((r) => r.json()),
-      fetch('./data/hk-mtr-routes.geojson?v=6').then((r) => r.json()),
+      fetch('./data/hk-mtr-routes.geojson?v=7').then((r) => r.json()),
     ]).then(([gmbRes, idxRes, engRes, busRes, lrtRes, mtrRes]) => {
       if (gmbRes.status === 'fulfilled') setGmbStops(gmbRes.value);
       if (idxRes.status === 'fulfilled') setRouteIndex(idxRes.value);
@@ -414,6 +415,16 @@ export default function App() {
   }, [closeAllDrawers]);
 
   const handleSelectMtrStation = useCallback((code) => {
+    const stLines = ALL_MTR_LINES.filter(
+      (l) => l.stations.includes(code) || l.branches?.some((b) => b.includes(code))
+    ).map((l) => l.code);
+    if (stLines.length) {
+      setSelectedMtrLines((prev) => {
+        if (!prev?.length) return ALL_MTR_LINES.map((l) => l.code);
+        const missing = stLines.filter((c) => !prev.includes(c));
+        return missing.length ? [...prev, ...missing] : prev;
+      });
+    }
     if (!code) return;
     closeAllDrawers();
     setSelectedMtrStation(code);
@@ -850,6 +861,24 @@ export default function App() {
     [closeAllDrawers]
   );
 
+  const handleToggleMtrLine = useCallback((code) => {
+    setOverlays((prev) => (prev.mtr ? prev : { ...prev, mtr: true }));
+    const allCodes = ALL_MTR_LINES.map((l) => l.code);
+    setSelectedMtrLines((prev) => {
+      if (prev.length === allCodes.length) {
+        return [code];
+      }
+      const next = prev.includes(code)
+        ? prev.filter((c) => c !== code)
+        : [...prev, code];
+      return next.length === 0 ? allCodes : next;
+    });
+  }, []);
+
+  const handleSelectAllMtrLines = useCallback(() => {
+    setSelectedMtrLines(ALL_MTR_LINES.map((l) => l.code));
+  }, []);
+
   const handleToggleTrunkNum = useCallback((num) => {
     setOverlays((prev) => (prev.trunk_routes ? prev : { ...prev, trunk_routes: true }));
     setSelectedTrunkNums((prev) => {
@@ -1055,6 +1084,9 @@ export default function App() {
             selectedTrunkNums={selectedTrunkNums}
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
+            selectedMtrLines={selectedMtrLines}
+            onToggleMtrLine={handleToggleMtrLine}
+            onSelectAllMtrLines={handleSelectAllMtrLines}
             onFocusPoi={handleFocusPoi}
             sidebarOpen={sidebarOpen}
             onCloseSidebar={() => setSidebarOpen(false)}
@@ -1118,6 +1150,9 @@ export default function App() {
             selectedTrunkNums={selectedTrunkNums}
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
+            selectedMtrLines={selectedMtrLines}
+            onToggleMtrLine={handleToggleMtrLine}
+            onSelectAllMtrLines={handleSelectAllMtrLines}
             onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
@@ -1128,6 +1163,8 @@ export default function App() {
           {selectedPoi && (
             <PoiDetailDrawer
               lang={lang}
+              liveData={liveData}
+              weatherCams={cityLive?.weatherCams}
               poi={selectedPoi}
               userLocation={userLocation}
               districts={enrichedDistricts}

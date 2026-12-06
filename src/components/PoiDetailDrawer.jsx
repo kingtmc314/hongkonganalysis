@@ -93,6 +93,8 @@ export default function PoiDetailDrawer({
   busStops,
   gmbStops,
   fitnessData,
+  liveData,
+  weatherCams,
   supportData,
   carparks,
   hasReturnDrawer,
@@ -174,6 +176,88 @@ export default function PoiDetailDrawer({
     })).sort((a, b) => a.distKm - b.distKm)[0];
     return { nearestSub, nearestDistrict, nearestMtr };
   }, [hasCoords, lat, lng, subdistricts, districts, poi?.districtId]);
+
+  const sportsWeather = useMemo(() => {
+    if (key !== 'sports_grounds' || !hasCoords) return null;
+    const pt = [lat, lng];
+    const nearestTemp = (liveData?.weatherStations || [])
+      .filter((s) => s.temp != null && Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      .map((s) => ({ ...s, distKm: haversineKm(pt, [s.lat, s.lng]) }))
+      .sort((a, b) => a.distKm - b.distKm)[0] || null;
+    const nearestAqhi = (liveData?.aqhiStations || [])
+      .filter((s) => s.aqhi != null && Number.isFinite(s.lat) && Number.isFinite(s.lng))
+      .map((s) => ({ ...s, distKm: haversineKm(pt, [s.lat, s.lng]) }))
+      .sort((a, b) => a.distKm - b.distKm)[0] || null;
+    const nearestCam = (weatherCams || [])
+      .filter((c) => c.url && Number.isFinite(c.lat) && Number.isFinite(c.lng))
+      .map((c) => ({ ...c, distKm: haversineKm(pt, [c.lat, c.lng]) }))
+      .filter((c) => c.distKm <= 8)
+      .sort((a, b) => a.distKm - b.distKm)[0] || null;
+    const warnings = liveData?.warnings || [];
+    const humidity = liveData?.humidity ?? null;
+    const uvIndex = liveData?.uvIndex ?? null;
+    const outlook = isZh
+      ? (liveData?.localForecast?.zh?.forecastDesc || liveData?.localForecast?.zh?.generalSituation || '')
+      : (liveData?.localForecast?.en?.forecastDesc || liveData?.localForecast?.en?.generalSituation || '');
+
+    const hasSevereWarn = warnings.some((w) =>
+      /rain|storm|thunder|typhoon|signal|cyclone|amber|red|black|暴雨|雷暴|熱帶氣旋|強風/i.test(`${w.name || ''} ${w.type || ''}`)
+    );
+    let suitability;
+    if (hasSevereWarn) {
+      suitability = {
+        bg: '#fef2f2',
+        border: '#fca5a5',
+        color: '#b91c1c',
+        zh: '⚠️ 現正生效惡劣天氣警告（建議留意田徑場開放狀況）',
+        en: '⚠️ Active Weather Warning — Check Track Safety',
+      };
+    } else if ((nearestAqhi?.aqhi ?? 0) >= 8) {
+      suitability = {
+        bg: '#fff7ed',
+        border: '#fdba74',
+        color: '#c2410c',
+        zh: '😷 空氣健康風險甚高（建議減低劇烈長跑強度）',
+        en: '😷 High AQHI Risk — Reduce Intense Effort',
+      };
+    } else if ((nearestTemp?.temp ?? 0) >= 31 || ((nearestTemp?.temp ?? 0) >= 28 && (humidity ?? 0) >= 82)) {
+      suitability = {
+        bg: '#fef3c7',
+        border: '#fcd34d',
+        color: '#b45309',
+        zh: '💧 氣溫 / 濕度偏高（田徑場練跑請加強補水及防曬）',
+        en: '💧 Hot & Humid — Hydrate & Pace Safely',
+      };
+    } else if ((nearestTemp?.temp ?? 20) <= 12) {
+      suitability = {
+        bg: '#eff6ff',
+        border: '#93c5fd',
+        color: '#1d4ed8',
+        zh: '🧥 天氣偏涼（落場跑步前宜充分熱身）',
+        en: '🧥 Cool Weather — Extra Warm-up Advised',
+      };
+    } else {
+      suitability = {
+        bg: '#f0fdf4',
+        border: '#86efac',
+        color: '#15803d',
+        zh: '✅ 適宜田徑場練跑及戶外運動',
+        en: '✅ Good Conditions for Track Training',
+      };
+    }
+
+    return {
+      nearestTemp,
+      nearestAqhi,
+      nearestCam,
+      warnings,
+      humidity,
+      uvIndex,
+      outlook,
+      suitability,
+      updatedAt: liveData?.hkoUpdateTime || null,
+    };
+  }, [key, hasCoords, lat, lng, liveData, weatherCams, isZh]);
 
   // Open / Maintenance status
   const openStatus = useMemo(() => {
@@ -444,6 +528,157 @@ export default function PoiDetailDrawer({
             </div>
           </div>
         )}
+
+        {/* 0. LIVE SPORTS GROUND WEATHER & TRACK CONDITIONS */}
+        {key === 'sports_grounds' && sportsWeather && (() => {
+          const aqhiSt = sportsWeather.nearestAqhi ? getAqhiBadgeStyle(sportsWeather.nearestAqhi.aqhi) : null;
+          return (
+            <div
+              className="stat-card"
+              style={{
+                background: 'linear-gradient(135deg, #f0f9ff 0%, #ffffff 55%, #ecfdf5 100%)',
+                borderColor: '#7dd3fc',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#0369a1' }}>
+                  🌤️ {isZh ? '運動場實時天氣與跑場狀況' : 'Live Track Weather & Conditions'}
+                </span>
+                {sportsWeather.updatedAt && (
+                  <span className="num" style={{ fontSize: 9.5, color: '#64748b' }}>
+                    HKO · {String(sportsWeather.updatedAt).slice(11, 16) || String(sportsWeather.updatedAt).slice(0, 16)}
+                  </span>
+                )}
+              </div>
+
+              <div
+                style={{
+                  padding: '6px 9px',
+                  borderRadius: 8,
+                  background: sportsWeather.suitability.bg,
+                  border: `1px solid ${sportsWeather.suitability.border}`,
+                  color: sportsWeather.suitability.color,
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  marginBottom: 8,
+                }}
+              >
+                {isZh ? sportsWeather.suitability.zh : sportsWeather.suitability.en}
+              </div>
+
+              {sportsWeather.warnings.length > 0 && (
+                <div
+                  style={{
+                    padding: '5px 8px',
+                    borderRadius: 7,
+                    background: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    color: '#92400e',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    marginBottom: 8,
+                  }}
+                >
+                  ⚠️ {sportsWeather.warnings.map((w) => w.name || w.code).filter(Boolean).join(' · ')}
+                </div>
+              )}
+
+              {sportsWeather.nearestTemp || sportsWeather.nearestAqhi ? (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 6 }}>
+                  <div style={{ padding: '6px 7px', borderRadius: 8, background: '#fff', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: 10, color: '#64748b' }}>🌡️ {isZh ? '最近氣溫站' : 'Nearest Temp'}</div>
+                    <div className="num" style={{ fontSize: 16, fontWeight: 800, color: '#0284c7', marginTop: 1 }}>
+                      {sportsWeather.nearestTemp?.temp != null ? `${sportsWeather.nearestTemp.temp}°C` : '—'}
+                    </div>
+                    <div style={{ fontSize: 9.5, color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {sportsWeather.nearestTemp
+                        ? `${isZh ? sportsWeather.nearestTemp.name_zh : sportsWeather.nearestTemp.place} (${sportsWeather.nearestTemp.distKm.toFixed(1)} km)`
+                        : (isZh ? '暫無測站' : 'N/A')}
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '6px 7px', borderRadius: 8, background: '#fff', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: 10, color: '#64748b' }}>💧 {isZh ? '濕度 / 紫外線' : 'RH / UV Index'}</div>
+                    <div className="num" style={{ fontSize: 15, fontWeight: 800, color: '#0f766e', marginTop: 1 }}>
+                      {sportsWeather.humidity != null ? `${sportsWeather.humidity}%` : '—'}
+                    </div>
+                    <div className="num" style={{ fontSize: 9.5, color: '#475569' }}>
+                      {isZh ? '紫外線 UV：' : 'UV: '}
+                      <strong>{sportsWeather.uvIndex != null ? sportsWeather.uvIndex : '—'}</strong>
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '6px 7px', borderRadius: 8, background: '#fff', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: 10, color: '#64748b' }}>💨 {isZh ? '空氣 AQHI' : 'Air AQHI'}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                      <span
+                        className="num"
+                        style={{
+                          background: aqhiSt?.bg || '#e2e8f0',
+                          color: aqhiSt?.color || '#334155',
+                          borderRadius: 6,
+                          padding: '1px 6px',
+                          fontSize: 13,
+                          fontWeight: 800,
+                        }}
+                      >
+                        {sportsWeather.nearestAqhi?.aqhi ?? '—'}
+                      </span>
+                      {aqhiSt && (
+                        <span style={{ fontSize: 10, fontWeight: 700, color: '#334155' }}>
+                          {isZh ? aqhiSt.label_zh : aqhiSt.label_en}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 9.5, color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 1 }}>
+                      {sportsWeather.nearestAqhi
+                        ? `${isZh ? sportsWeather.nearestAqhi.name_zh : sportsWeather.nearestAqhi.station} (${sportsWeather.nearestAqhi.distKm.toFixed(1)} km)`
+                        : (isZh ? '暫無測站' : 'N/A')}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ fontSize: 11, color: '#64748b', padding: '4px 0' }}>
+                  🔄 {isZh ? '正在同步天文台及環保署實時氣象資料…' : 'Syncing live HKO & EPD weather telemetry…'}
+                </div>
+              )}
+
+              {sportsWeather.outlook && (
+                <div style={{ fontSize: 10.5, color: '#334155', lineHeight: 1.45, marginTop: 8, paddingTop: 6, borderTop: '1px dashed #cbd5e1' }}>
+                  <strong>{isZh ? '本港天氣：' : 'Forecast: '}</strong>
+                  {sportsWeather.outlook}
+                </div>
+              )}
+
+              {sportsWeather.nearestCam && (
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: '#0369a1' }}>
+                      📷 {isZh ? '附近天文台實時鏡頭：' : 'Nearby Weather Cam: '}
+                      {isZh ? sportsWeather.nearestCam.zh : sportsWeather.nearestCam.en} ({sportsWeather.nearestCam.distKm.toFixed(1)} km)
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setCctvTick((t) => t + 1)}
+                      style={{ padding: '1px 6px', fontSize: 9.5 }}
+                    >
+                      <RefreshCw size={9} />
+                      <span>{isZh ? '更新' : 'Refresh'}</span>
+                    </button>
+                  </div>
+                  <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid #cbd5e1', background: '#0f172a' }}>
+                    <img
+                      src={`${sportsWeather.nearestCam.url}?t=${cctvTick}`}
+                      alt={sportsWeather.nearestCam.en || sportsWeather.nearestCam.zh}
+                      style={{ width: '100%', display: 'block', maxHeight: 145, objectFit: 'cover' }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* === TYPE-SPECIFIC LIVE MODULES === */}
 

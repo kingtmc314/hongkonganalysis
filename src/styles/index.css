@@ -76,6 +76,7 @@ select {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -1321,6 +1322,10 @@ select {
     width: min(360px, 92vw);
     box-shadow: var(--shadow-lg);
   }
+
+  .map-selector-stack {
+    max-width: calc(100% - 24px);
+  }
 }
 
 /* Touch-friendly MTR station marker (large 28px tap area around crisp dot) */
@@ -1450,6 +1455,17 @@ select {
 }
 
 /* Distinctive Non-Dot Map Layer Badges & Custom Geometric Symbols */
+.hk-poi-hit {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 .hk-poi-pin {
   pointer-events: auto;
   display: inline-flex;
@@ -1463,9 +1479,11 @@ select {
   user-select: none;
 }
 
-.hk-poi-pin:hover {
-  transform: scale(1.16);
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.45);
+@media (hover: hover) {
+  .hk-poi-pin:hover {
+    transform: scale(1.16);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.45);
+  }
 }
 
 .hk-pin-sq {
@@ -1543,8 +1561,10 @@ select {
   font-size: 9.5px;
 }
 
-.hk-pin-drop:hover {
-  transform: rotate(135deg) scale(1.16);
+@media (hover: hover) {
+  .hk-pin-drop:hover {
+    transform: rotate(135deg) scale(1.16);
+  }
 }
 
 .hk-pin-drop > span {
@@ -1571,8 +1591,10 @@ select {
   font-size: 9.5px;
 }
 
-.hk-pin-diamond:hover {
-  transform: rotate(45deg) scale(1.16);
+@media (hover: hover) {
+  .hk-pin-diamond:hover {
+    transform: rotate(45deg) scale(1.16);
+  }
 }
 
 .hk-pin-diamond > span {
@@ -1821,6 +1843,15 @@ select {
     font-size: 16px;
   }
 
+  .inspector-body {
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .leaflet-popup-content {
+    max-width: min(300px, calc(100vw - 64px));
+    overflow-wrap: anywhere;
+  }
+
   /* Single-row swipeable map quick toolbar on mobile */
   .map-toolbar-top {
     top: 8px;
@@ -1835,6 +1866,36 @@ select {
 
   .map-toolbar-top::-webkit-scrollbar {
     display: none;
+  }
+
+  .map-selector-stack {
+    top: 50px;
+    left: 8px;
+    right: 8px;
+    max-width: calc(100% - 16px);
+    gap: 4px;
+  }
+
+  .mtr-selector-bar,
+  .trunk-selector-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    padding: 4px 8px;
+  }
+
+  .mtr-selector-bar::-webkit-scrollbar,
+  .trunk-selector-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mtr-line-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 28px;
+    touch-action: manipulation;
   }
 
   .map-legend {
@@ -2065,22 +2126,55 @@ select {
   box-shadow: 0 2px 6px rgba(37, 99, 235, 0.12);
 }
 
-/* Floating On-Map Trunk Route 1–10 Shield Selector Bar */
-.trunk-selector-bar {
+/* Floating Stacked On-Map MTR & Trunk Route HUD Selectors */
+.map-selector-stack {
   position: absolute;
-  top: 56px;
-  left: 52px;
+  top: 54px;
+  left: 12px;
   z-index: 650;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: calc(100% - 295px);
+  pointer-events: none;
+}
+
+.mtr-selector-bar,
+.trunk-selector-bar {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 5px 10px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.mtr-line-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+}
+
+.mtr-line-btn:hover {
+  transform: translateY(-1px);
+}
+
+.mtr-selector-bar,
+.trunk-selector-bar {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(148, 163, 184, 0.5);
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
-  max-width: calc(100% - 64px);
   overflow-x: auto;
 }
 
@@ -2122,15 +2216,6 @@ select {
   color: #0f172a;
   box-shadow: 0 1px 5px rgba(15, 23, 42, 0.25);
   transform: translateY(-1px);
-}
-
-@media (max-width: 768px) {
-  .trunk-selector-bar {
-    top: 52px;
-    left: 10px;
-    right: 10px;
-    max-width: none;
-  }
 }
 
 /* === Live City & Traffic Ticker Strip === */

@@ -34,7 +34,7 @@ export default function JourneyPlannerDrawer({
   useEffect(() => {
     let cancelled = false;
     if (!mtrGeoJsonProp && !loadedMtrGeo) {
-      fetch('./data/hk-mtr-routes.geojson?v=6')
+      fetch('./data/hk-mtr-routes.geojson?v=7')
         .then((r) => (r.ok ? r.json() : null))
         .then((geo) => {
           if (!cancelled && geo) setLoadedMtrGeo(geo);

@@ -374,6 +374,7 @@ export async function estimateAllLiveVehicles({
   zoom = 12,
   lang = 'zh',
   enabledModes,
+  selectedMtrLines,
 }) {
   const isZh = lang === 'zh';
   const modes = enabledModes || { mtr: true, lrt: true, ferry: true, tram: true, bus: true, gmb: true };
@@ -382,8 +383,10 @@ export async function estimateAllLiveVehicles({
 
   // 1. Project live MTR trains strictly onto rail track polylines between stations
   if (modes.mtr) {
+    const mtrLineSet = selectedMtrLines?.length ? new Set(selectedMtrLines) : null;
+    const mtrAnchors = mtrLineSet ? MTR_ANCHORS.filter((a) => mtrLineSet.has(a.line)) : MTR_ANCHORS;
     const mtrSettled = await Promise.allSettled(
-      MTR_ANCHORS.map((a) =>
+      mtrAnchors.map((a) =>
         fetch(`https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=${a.line}&sta=${a.code}&lang=TC`)
           .then((r) => r.json())
           .then((d) => ({ anchor: a, data: d }))
@@ -426,6 +429,7 @@ export async function estimateAllLiveVehicles({
           vehicles.push({
             id: `mtr-${key}-${tIdx}`,
             mode: 'mtr',
+            lineCode: anchor.line,
             emoji: '🚇',
             route: isZh ? lineDef.name_zh.replace('線', '') : lineDef.code,
             dest: destSt ? (isZh ? destSt.name_zh : destSt.name_en) : t.dest,

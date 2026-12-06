@@ -1,11 +1,52 @@
-export const APP_VERSION = 'v3.4.1';
+export const APP_VERSION = 'v3.5.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.4.1',
+    version: 'v3.5.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '海岸線 18 區精確邊界 · 全 10 線不中斷路軌＋自由篩選 · 全圖層可點擊 · 運動場實時天氣 · 跨裝置觸控全面優化',
+    titleEn: 'Coastline-Clipped 18 Districts, Continuous & Filterable 10 MTR Lines, All-Layer Clickable Pins, Sports Ground Live Weather & Cross-Device UX',
+    highlightsZh: '依政府統計處／地政總署海岸線裁切全港 18 區邊界、修復荃灣線／東涌線／機場快線斷軌並新增單選／複選鐵路線、加強 CSDI＋OSRM 巴士／小巴無斷裂走線、全面開放全圖層（含體育館、運動場、24/7 健身及儲物櫃）點擊詳情，於全部田徑運動場加入實時天文台天氣及 AQHI 跑場狀況，並針對手機／平板／桌面跨裝置觸控與響應式排版全面升級。',
+    highlightsEn: 'Coastline-clipped official 18 district boundaries, continuous unbroken geometries & interactive multi-select filtering for all 10 MTR lines, stricter CSDI terminus+stop-fit & OSRM gap-stitched bus/GMB polylines, clickable all-layer POI badges (including sports facilities), live HKO/EPD weather on all sports grounds, and cross-device responsive/touch UX polish.',
+    items: [
+      {
+        type: 'feat',
+        zh: '全港 18 區邊界沿真實海岸線曲線繪製：採用統計處／地政總署海岸線裁切邊界重建 `hk-18-districts.geojson`，海面誤差歸零（保留海域海峽與山脊線原法定直線段）。',
+        en: 'Rebuilt 18 district polygons using official C&SD/LandsD coastline-clipped boundaries for natural curved shorelines with zero harbour water spillover.',
+      },
+      {
+        type: 'fix',
+        zh: '修復荃灣線／東涌線／機場快線斷軌＋新增可揀選鐵路線：全部 10 條港鐵路線重建為單一連續完整走線，並可在左側中樞及地圖懸浮列單選、複選或一鍵全選顯示特定港鐵線及實時列車。',
+        en: 'Rebuilt all 10 MTR lines into continuous unbroken track geometries (fixing TWL/TCL/AEL breaks) and added single/multi/all MTR line filter pills on both Left Control Panel and floating map HUD.',
+      },
+      {
+        type: 'fix',
+        zh: '修正巴士／小巴路線斷線與走線偏差：為 CSDI 查詢加入中英文起終點名稱及全站貼合評分，若官方分段存在間隙自動以 OSRM 實景道路縫合為單一連續曲線走線。',
+        en: 'Enhanced CSDI geometry selection with normalized terminus matching & all-stop fitting plus automatic OSRM road stitching for unbroken bus/minibus polylines.',
+      },
+      {
+        type: 'fix',
+        zh: '全部地圖圖示與體育設施皆可按下看詳情：建立獨立 `poiBadgePane` 圖層（高於 Canvas 圖層並阻止事件穿透），讓運動場、康文署體育館、24/7 Fitness、儲物櫃、診所、飲水機、油站、充電站、CCTV、幹線盾牌等所有標誌點擊即可開啟詳情卡片與彈窗。',
+        en: 'Added dedicated poiBadgePane above canvas poiPane and click event stopPropagation so every POI badge across all categories (including LCSD sports centres, sports grounds, 24/7 Fitness, lockers, clinics, water stations, and trunk shields) opens popups & detail drawers reliably.',
+      },
+      {
+        type: 'feat',
+        zh: '全部田徑運動場內嵌實時天氣與跑場評估：於 21 個運動場彈窗及詳情抽屜即時顯示最近天文台氣溫站、濕度／UV、最近環保署 AQHI 空氣健康風險、生效天氣警告、練跑適宜度評估及 8 公里內最近實時天氣鏡頭。',
+        en: 'Added live nearest HKO temperature, RH/UV, nearest EPD AQHI risk, active weather warnings, track running suitability summary, and nearest weather cam (<=8 km) to every Sports Ground popup and detail drawer.',
+      },
+      {
+        type: 'feat',
+        zh: '手機／平板／桌面跨裝置全面適配：加入 34px 觸控安全點擊區、Canvas 觸控容差優化、`100dvh` 動態視窗適配、`ResizeObserver` 即時地圖尺寸同步，以及小螢幕橫向滑動鐵路／幹線選擇列與底部安全邊距。',
+        en: 'Cross-device responsive & touch polish with 34px touch-friendly hit wrappers, touch canvas tolerance, 100dvh mobile viewport support, ResizeObserver map resizing, touchstart menu dismissal, and single-row swipeable mobile selector bars.',
+      },
+    ],
+  },
+  {
+    version: 'v3.4.1',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全港巴士／小巴路線真正按官方路面中心線繪製',
     titleEn: 'Official Hong Kong Road-Aligned Polylines for All Bus & Minibus Routes',
     highlightsZh: '修正搜尋或於站內點擊巴士／小巴路線時只連線相鄰站點的直線問題，全面接入香港政府 CSDI 運輸署官方巴士及專線小巴路面中心線幾何，並為港鐵巴士及後備路線加上方向導引與繞路防護的 OSRM 真實道路貼合。',

@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
-import { MTR_STATION_LIST } from '../data/mtrData';
+import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
 import { getQueueBadge } from './BorderDrawer';
 import { formatStatusPopupHtml, getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
@@ -29,11 +29,20 @@ function makeThemedBadgeIcon({ cls, bg, borderColor, text, innerSpan = false, si
   if (borderColor) styleParts.push(`border-color:${borderColor}`);
   const styleAttr = styleParts.length ? ` style="${styleParts.join(';')}"` : '';
   const body = innerSpan ? `<span>${text}</span>` : text;
+  const isTouchCapable =
+    typeof window !== 'undefined' &&
+    ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  const minHit = isTouchCapable ? 34 : 28;
+  const hitW = Math.max(size[0], minHit);
+  const hitH = Math.max(size[1], minHit);
+  const hitAnchor = anchor
+    ? [anchor[0] + (hitW - size[0]) / 2, anchor[1] + (hitH - size[1]) / 2]
+    : [hitW / 2, hitH / 2];
   return L.divIcon({
     className: '',
-    html: `<div class="hk-poi-pin ${cls}"${styleAttr}>${body}${extraHtml}</div>`,
-    iconSize: size,
-    iconAnchor: anchor || [size[0] / 2, size[1] / 2],
+    html: `<div class="hk-poi-hit"><div class="hk-poi-pin ${cls}"${styleAttr}>${body}${extraHtml}</div></div>`,
+    iconSize: [hitW, hitH],
+    iconAnchor: hitAnchor,
   });
 }
 
@@ -147,6 +156,9 @@ export default function HKMapCanvas({
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
+  selectedMtrLines,
+  onToggleMtrLine,
+  onSelectAllMtrLines,
   onSelectRunRoute,
   onSelectEntity,
   onSelectMtrStation,
@@ -187,6 +199,7 @@ export default function HKMapCanvas({
   const camsLayerRef = useRef(null);
   const routeOverlayLayerRef = useRef(null);
   const lastFitRouteKeyRef = useRef('');
+  const lastFitMtrSingleRef = useRef('');
   const journeyOverlayLayerRef = useRef(null);
   const liveVehiclesLayerRef = useRef(null);
   const liveVehiclesStateRef = useRef({ vehicles: [], markerMap: new Map() });
@@ -241,12 +254,12 @@ export default function HKMapCanvas({
   }, [geoLevel, regions, districts, subdistricts, activeMetric]);
 
   useEffect(() => {
-    fetch('./data/hk-18-districts.geojson')
+    fetch('./data/hk-18-districts.geojson?v=2')
       .then((r) => r.json())
       .then((data) => setGeoJson(data))
       .catch((err) => console.error('Failed to load HK GeoJSON:', err));
 
-    fetch('./data/hk-mtr-routes.geojson?v=6')
+    fetch('./data/hk-mtr-routes.geojson?v=7')
       .then((r) => r.json())
       .then((data) => setMtrGeoJson(data))
       .catch((err) => console.error('Failed to load MTR GeoJSON:', err));
@@ -363,6 +376,7 @@ export default function HKMapCanvas({
       ['subdistrictPane', 440, 'auto'],
       ['poiPane', 450, 'auto'],
       ['carparkPane', 455, 'auto'],
+      ['poiBadgePane', 465, 'auto'],
       ['mtrStationPane', 480, 'auto'],
     ];
     panes.forEach(([name, zIndex, pe]) => {
@@ -371,7 +385,14 @@ export default function HKMapCanvas({
       p.style.pointerEvents = pe;
     });
 
-    canvasRendererRef.current = L.canvas({ padding: 0.5, pane: 'poiPane' });
+    const isTouchCapable =
+      typeof window !== 'undefined' &&
+      ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    canvasRendererRef.current = L.canvas({
+      padding: 0.5,
+      pane: 'poiPane',
+      tolerance: isTouchCapable ? 12 : 6,
+    });
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
@@ -383,16 +404,32 @@ export default function HKMapCanvas({
     };
     map.on('dragstart', onDragStart);
 
+    let resizeTimer = null;
     const handleResize = () => {
-      setTimeout(() => map.invalidateSize(), 120);
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        try {
+          map.invalidateSize({ animate: false });
+        } catch {
+          // ignore if unmounted
+        }
+      }, 100);
     };
     window.addEventListener('resize', handleResize);
     window.addEventListener('orientationchange', handleResize);
+
+    let resizeObs = null;
+    if (typeof ResizeObserver !== 'undefined' && mapElRef.current) {
+      resizeObs = new ResizeObserver(() => handleResize());
+      resizeObs.observe(mapElRef.current);
+    }
 
     return () => {
       map.off('dragstart', onDragStart);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
+      if (resizeObs) resizeObs.disconnect();
+      if (resizeTimer) clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
     };
@@ -701,14 +738,22 @@ export default function HKMapCanvas({
     if (!overlays.mtr) return;
 
     const group = L.layerGroup();
+    const activeLineCodes = selectedMtrLines?.length ? selectedMtrLines : ALL_MTR_LINES.map((l) => l.code);
+    const activeLineSet = new Set(activeLineCodes);
+    const filteredMtrGeo = mtrGeoJson
+      ? {
+          ...mtrGeoJson,
+          features: (mtrGeoJson.features || []).filter((f) => activeLineSet.has(f.properties?.code)),
+        }
+      : null;
 
-    if (mtrGeoJson) {
+    if (filteredMtrGeo?.features?.length) {
       // Crisp white halo casing so colored tracks sit cleanly over LandsD basemap
-      L.geoJSON(mtrGeoJson, {
+      L.geoJSON(filteredMtrGeo, {
         pane: 'mtrTrackPane',
         style: () => ({
           color: '#ffffff',
-          weight: 5.5,
+          weight: activeLineSet.size === 1 ? 7 : 5.5,
           opacity: 0.78,
           lineCap: 'round',
           lineJoin: 'round',
@@ -717,11 +762,11 @@ export default function HKMapCanvas({
       }).addTo(group);
 
       // Exact curved official MTR tracks
-      L.geoJSON(mtrGeoJson, {
+      const trackLayer = L.geoJSON(filteredMtrGeo, {
         pane: 'mtrTrackPane',
         style: (feature) => ({
           color: feature.properties.color || '#0f172a',
-          weight: 3.3,
+          weight: activeLineSet.size === 1 ? 4.4 : 3.3,
           opacity: 0.94,
           lineCap: 'round',
           lineJoin: 'round',
@@ -733,6 +778,22 @@ export default function HKMapCanvas({
           );
         },
       }).addTo(group);
+
+      if (activeLineSet.size === 1) {
+        const singleCode = activeLineCodes[0];
+        if (lastFitMtrSingleRef.current !== singleCode) {
+          lastFitMtrSingleRef.current = singleCode;
+          try {
+            map.fitBounds(trackLayer.getBounds(), { padding: [56, 56], maxZoom: 14 });
+          } catch {
+            // ignore invalid bounds
+          }
+        }
+      } else {
+        lastFitMtrSingleRef.current = '';
+      }
+    } else if (activeLineSet.size !== 1) {
+      lastFitMtrSingleRef.current = '';
     }
 
     // Clickable MTR stations (96 stations with generous 28x28px touch hit-targets in mtrStationPane!)
@@ -751,13 +812,15 @@ export default function HKMapCanvas({
     };
 
     MTR_STATION_LIST.forEach((st) => {
+      const visibleLines = st.lines.filter((l) => activeLineSet.has(l.code));
+      if (!visibleLines.length) return;
       const isSelected = selectedMtrStation === st.code;
-      const lineColors = st.lines.map((l) => l.color);
-      const hasLrtHub = LRT_INTERCHANGE_MTR_CODES.has(st.code);
+      const lineColors = visibleLines.map((l) => l.color);
+      const hasLrtHub = LRT_INTERCHANGE_MTR_CODES.has(st.code) && activeLineSet.has('TML');
       if (hasLrtHub) lineColors.push('#d97706');
       const uniqueColors = Array.from(new Set(lineColors.filter(Boolean)));
       const isInterchangeHub = uniqueColors.length >= 2;
-      const primaryColor = st.lines[0]?.color || '#0f172a';
+      const primaryColor = visibleLines[0]?.color || '#0f172a';
 
       let icon;
       if (isInterchangeHub) {
@@ -807,7 +870,7 @@ export default function HKMapCanvas({
 
     group.addTo(map);
     mtrLayerRef.current = group;
-  }, [overlays.mtr, mtrGeoJson, selectedMtrStation, isZh, measureMode, onSelectMtrStation]);
+  }, [overlays.mtr, mtrGeoJson, selectedMtrStation, selectedMtrLines, isZh, measureMode, onSelectMtrStation]);
 
   // Live HKO Weather Stations Overlay
   useEffect(() => {
@@ -833,7 +896,10 @@ export default function HKMapCanvas({
           `${isZh ? '實時氣溫' : 'Live Temp'}: <strong>${st.temp}°C</strong><br/>` +
           `<span style="color:#64748b;font-size:11px">HKO Open Data</span>`
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...st, overlayKey: 'weather' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...st, overlayKey: 'weather' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -866,7 +932,10 @@ export default function HKMapCanvas({
           `AQHI: <strong>${st.aqhi} (${isZh ? style.label_zh : style.label_en})</strong><br/>` +
           `<span style="color:#64748b;font-size:11px">EPD Real-Time</span>`
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...st, overlayKey: 'aqhi' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...st, overlayKey: 'aqhi' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -904,7 +973,10 @@ export default function HKMapCanvas({
           `<div style="color:#64748b;font-size:10px;margin-top:4px">Hospital Authority Live${h.updateTime ? ` · ${h.updateTime}` : ''}</div>` +
         `</div>`
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...h, overlayKey: 'hospitals' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...h, overlayKey: 'hospitals' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -940,7 +1012,10 @@ export default function HKMapCanvas({
           `<div style="font-size:11px;color:#475569;margin-top:4px">📍 ${isZh ? h.addrZh : h.addrEn}<br/>📞 <a href="tel:${h.phone.replace(/\s+/g, '')}" style="color:#0284c7;font-weight:600">${h.phone}</a> · <a href="${h.url}" target="_blank" rel="noopener noreferrer" style="color:#7e22ce;font-weight:600">${isZh ? '官方網站 ↗' : 'Website ↗'}</a></div>` +
         `</div>`
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...h, overlayKey: 'private_hospitals' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...h, overlayKey: 'private_hospitals' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -981,7 +1056,10 @@ export default function HKMapCanvas({
           `${isZh ? '實時私家車空位' : 'Live Vacant Spaces'}: <strong style="color:${color}">${cp.vacancy}</strong><br/>` +
           `<span style="color:#64748b;font-size:11px">${cp.district || ''} · TD Live (${cp.lastupdate?.slice(11, 16) || ''})</span>`
       );
-      marker.on('click', () => onSelectPoiRef.current?.({ ...cp, overlayKey: 'carparks' }));
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...cp, overlayKey: 'carparks' });
+      });
       marker.addTo(group);
     });
     group.addTo(map);
@@ -1035,7 +1113,7 @@ export default function HKMapCanvas({
         icon: isTram
           ? makeThemedBadgeIcon({ cls: 'hk-pin-tram', bg: '#047857', text: '🚃', size: [16, 20] })
           : makeThemedBadgeIcon({ cls: 'hk-pin-sq', bg: '#0284c7', text: '⛴', size: [20, 20] }),
-        pane: 'poiPane',
+        pane: 'poiBadgePane',
       });
       const fareStr = isTram
         ? (isZh ? TRAM_FARE.zh : TRAM_FARE.en)
@@ -1047,7 +1125,10 @@ export default function HKMapCanvas({
           `${formatStatusPopupHtml(openSt)}` +
           `<span style="color:#64748b;font-size:10.5px">${isZh ? st.name_en : st.name_zh} · TD Official</span>`
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...st, overlayKey: isTram ? 'tram' : 'ferry' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...st, overlayKey: isTram ? 'tram' : 'ferry' });
+      });
       m.addTo(group);
     });
 
@@ -1094,7 +1175,7 @@ export default function HKMapCanvas({
             })
           : L.marker([pt.lat, pt.lng], {
               icon: makeThemedBadgeIcon(cfg.pin),
-              pane: 'poiPane',
+              pane: 'poiBadgePane',
             });
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus(cfg.key, pt, lang));
         m.bindPopup(
@@ -1105,7 +1186,10 @@ export default function HKMapCanvas({
               ? `<span style="color:#64748b;font-size:10.5px">${isZh ? pt.name_en : pt.name_zh}</span>`
               : '')
         );
-        m.on('click', () => onSelectPoiRef.current?.({ ...pt, overlayKey: cfg.key }));
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({ ...pt, overlayKey: cfg.key });
+        });
         m.addTo(group);
       });
     });
@@ -1274,7 +1358,10 @@ export default function HKMapCanvas({
           `<div style="font-size:11px;color:#475569;margin-top:2px">${b.addr}</div>` +
           `<div style="font-size:10px;color:#94a3b8;margin-top:2px">HKMA Official Bank Locator</div>`
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...b, overlayKey: 'banks' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...b, overlayKey: 'banks' });
+      });
       m.addTo(group);
     });
 
@@ -1382,7 +1469,7 @@ export default function HKMapCanvas({
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus(w.paid ? 'water_paid' : 'water_free', w, lang));
         const m = L.marker([w.lat, w.lng], {
           icon: makeThemedBadgeIcon({ cls: 'hk-pin-drop', bg: color, text: '💧', innerSpan: true, size: [22, 22] }),
-          pane: 'poiPane',
+          pane: 'poiBadgePane',
         });
         m.bindPopup(
           `<strong>💧 ${isZh ? w.name_zh : w.name_en}</strong><br/>` +
@@ -1393,18 +1480,65 @@ export default function HKMapCanvas({
             }</span><br/>` +
             stHtml
         );
-        m.on('click', () => onSelectPoiRef.current?.({ ...w, overlayKey: w.paid ? 'water_paid' : 'water_free' }));
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({ ...w, overlayKey: w.paid ? 'water_paid' : 'water_free' });
+        });
         m.addTo(group);
       });
     }
 
     // 3. LCSD Sports Grounds (21 official tracks) — Stadium Track Ovals
     if (overlays.sports_grounds && fitnessData.sports_grounds?.length) {
+      const wStations = (liveData?.weatherStations || []).filter(
+        (s) => s.temp != null && Number.isFinite(s.lat) && Number.isFinite(s.lng)
+      );
+      const aStations = (liveData?.aqhiStations || []).filter(
+        (s) => s.aqhi != null && Number.isFinite(s.lat) && Number.isFinite(s.lng)
+      );
+      const activeWarnText = (liveData?.warnings || [])
+        .map((w) => w.name || w.code)
+        .filter(Boolean)
+        .slice(0, 2)
+        .join(' · ');
+
       fitnessData.sports_grounds.forEach((sg) => {
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('sports_grounds', sg, lang));
+        const pt = [sg.lat, sg.lng];
+        const nearW = wStations.length
+          ? wStations.reduce((best, s) => {
+              const d = haversineKm(pt, [s.lat, s.lng]);
+              return !best || d < best.d ? { s, d } : best;
+            }, null)?.s
+          : null;
+        const nearA = aStations.length
+          ? aStations.reduce((best, s) => {
+              const d = haversineKm(pt, [s.lat, s.lng]);
+              return !best || d < best.d ? { s, d } : best;
+            }, null)?.s
+          : null;
+        const aqSt = nearA ? getAqhiBadgeStyle(nearA.aqhi) : null;
+        const weatherBits = [];
+        if (nearW) weatherBits.push(`🌡️ <strong>${nearW.temp}°C</strong> (${isZh ? nearW.name_zh : nearW.place})`);
+        if (liveData?.humidity != null) weatherBits.push(`💧 ${liveData.humidity}%`);
+        if (nearA && aqSt) {
+          weatherBits.push(
+            `💨 AQHI <span style="background:${aqSt.bg};color:${aqSt.color};padding:0 5px;border-radius:4px;font-weight:800">${nearA.aqhi}</span>`
+          );
+        }
+        const weatherHtml =
+          weatherBits.length || activeWarnText
+            ? `<div style="margin:5px 0 4px;padding:5px 7px;border-radius:7px;background:#f0f9ff;border:1px solid #bae6fd;font-size:10.5px;color:#0c4a6e;line-height:1.45">` +
+                (weatherBits.length
+                  ? `<div><strong>🌤️ ${isZh ? '實時天氣' : 'Live Weather'}：</strong>${weatherBits.join(' · ')}</div>`
+                  : '') +
+                (activeWarnText ? `<div style="color:#b45309;font-weight:700;margin-top:2px">⚠️ ${activeWarnText}</div>` : '') +
+              `</div>`
+            : '';
+
         const m = L.marker([sg.lat, sg.lng], {
           icon: makeThemedBadgeIcon({ cls: 'hk-pin-oval', bg: '#dc2626', text: '🏟', size: [24, 15] }),
-          pane: 'poiPane',
+          pane: 'poiBadgePane',
         });
         m.bindPopup(
           `<strong>🏟️ ${isZh ? sg.name_zh : sg.name_en}</strong><br/>` +
@@ -1412,11 +1546,15 @@ export default function HKMapCanvas({
               isZh ? `康文署運動場 · ${sg.track} 跑道` : `LCSD Sports Ground · ${sg.track} Track`
             }</span><br/>` +
             stHtml +
+            weatherHtml +
             `<span style="color:#64748b;font-size:10.5px">${
               isZh ? '設有免費飲水機、更衣室、淋浴及儲物櫃' : 'Free water fountain, changing room, showers & lockers'
             }</span>`
         );
-        m.on('click', () => onSelectPoiRef.current?.({ ...sg, overlayKey: 'sports_grounds' }));
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({ ...sg, overlayKey: 'sports_grounds' });
+        });
         m.addTo(group);
       });
     }
@@ -1427,7 +1565,7 @@ export default function HKMapCanvas({
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('fitness_247', g, lang));
         const m = L.marker([g.lat, g.lng], {
           icon: makeThemedBadgeIcon({ cls: 'hk-pin-247', bg: '#111827', borderColor: '#facc15', text: '24', size: [22, 18] }),
-          pane: 'poiPane',
+          pane: 'poiBadgePane',
         });
         m.bindPopup(
           `<strong>🏋️ ${isZh ? g.name_zh : g.name_en}</strong><br/>` +
@@ -1436,7 +1574,10 @@ export default function HKMapCanvas({
             }</span><br/>` +
             stHtml
         );
-        m.on('click', () => onSelectPoiRef.current?.({ ...g, overlayKey: 'fitness_247' }));
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({ ...g, overlayKey: 'fitness_247' });
+        });
         m.addTo(group);
       });
     }
@@ -1447,7 +1588,7 @@ export default function HKMapCanvas({
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('sports_lockers', lk, lang));
         const m = L.marker([lk.lat, lk.lng], {
           icon: makeThemedBadgeIcon({ cls: 'hk-pin-sq', bg: '#7c3aed', text: '🔐', size: [20, 20] }),
-          pane: 'poiPane',
+          pane: 'poiBadgePane',
         });
         m.bindPopup(
           `<strong>🔐 ${isZh ? lk.name_zh : lk.name_en}</strong><br/>` +
@@ -1456,7 +1597,10 @@ export default function HKMapCanvas({
             } · ${lk.fee}</span><br/>` +
             stHtml
         );
-        m.on('click', () => onSelectPoiRef.current?.({ ...lk, overlayKey: 'sports_lockers' }));
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({ ...lk, overlayKey: 'sports_lockers' });
+        });
         m.addTo(group);
       });
     }
@@ -1471,6 +1615,7 @@ export default function HKMapCanvas({
     overlays.fitness_247,
     overlays.sports_lockers,
     fitnessData,
+    liveData,
     selectedRunRouteId,
     lang,
     isZh,
@@ -1512,7 +1657,10 @@ export default function HKMapCanvas({
             }${t.access ? ` · ${t.access}` : ''}</span><br/>` +
             stHtml
         );
-        m.on('click', () => onSelectPoiRef.current?.({ ...t, overlayKey: 'toilets' }));
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({ ...t, overlayKey: 'toilets' });
+        });
         m.addTo(group);
       });
     }
@@ -1537,7 +1685,10 @@ export default function HKMapCanvas({
             }${s.brand ? ` · ${s.brand}` : ''}</span><br/>` +
             stHtml
         );
-        m.on('click', () => onSelectPoiRef.current?.({ ...s, overlayKey: 'supply_stations' }));
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({ ...s, overlayKey: 'supply_stations' });
+        });
         m.addTo(group);
       });
     }
@@ -1549,7 +1700,7 @@ export default function HKMapCanvas({
         const fillColor = st.isOpen ? '#16a34a' : '#be123c';
         const m = L.marker([c.lat, c.lng], {
           icon: makeThemedBadgeIcon({ cls: 'hk-pin-cross', bg: fillColor, text: '+', size: [19, 19] }),
-          pane: 'poiPane',
+          pane: 'poiBadgePane',
         });
         m.bindPopup(
           `<strong>🩺 ${isZh ? c.name_zh : c.name_en}</strong><br/>` +
@@ -1558,7 +1709,10 @@ export default function HKMapCanvas({
             `<div style="font-size:11px;color:#64748b;margin-top:2px">${st.hours}</div>` +
             `<div style="font-size:10.5px;color:#94a3b8;margin-top:2px">${isZh ? c.type || '社區診所' : 'Medical Clinic / Out-Patient'}</div>`
         );
-        m.on('click', () => onSelectPoiRef.current?.({ ...c, overlayKey: 'clinics' }));
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({ ...c, overlayKey: 'clinics' });
+        });
         m.addTo(group);
       });
     }
@@ -1615,7 +1769,10 @@ export default function HKMapCanvas({
           `<br/>` + stHtml +
           (s.addr ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px">${s.addr}</div>` : '')
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...s, overlayKey: 'schools' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...s, overlayKey: 'schools' });
+      });
       m.addTo(group);
     });
 
@@ -1807,7 +1964,8 @@ export default function HKMapCanvas({
         { maxWidth: 330 }
       );
 
-      m.on('click', async () => {
+      m.on('click', async (e) => {
+        L.DomEvent.stopPropagation(e);
         onSelectPoiRef.current?.({ ...st, name_zh: st.zh, name_en: st.en, overlayKey: 'bus_stops' });
         try {
           const now = Date.now();
@@ -2041,10 +2199,11 @@ export default function HKMapCanvas({
           text: '📹',
           size: [20, 20],
         }),
-        pane: 'poiPane',
+        pane: 'poiBadgePane',
       });
 
-      m.on('click', () => {
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
         onSelectPoiRef.current?.({ ...cam, name_zh: cam.zh, name_en: cam.en, overlayKey: 'traffic_cctv' });
         const ts = Date.now();
         m.bindPopup(
@@ -2128,7 +2287,22 @@ export default function HKMapCanvas({
         `<div style="font-size:11px;color:#475569">${tr.tunnels}</div>` +
         `<div style="font-size:10px;color:#94a3b8;margin-top:2px">${isZh ? `全長約 ${tr.distKm} km · 運輸署實時車速監測` : `Length ~${tr.distKm} km · TD Live Speed`}</div>`;
 
+      const selectTrunkPoi = (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...tr,
+          zh: `${num}號幹線 · ${tr.zh}`,
+          en: `Route ${num} · ${tr.en}`,
+          desc_zh: `${tr.span_zh || ''} · 途經：${tr.tunnels || ''} · 約 ${tr.distKm} km · ${statusZh} (${spd} km/h)`,
+          desc_en: `${tr.span_en || ''} · Via ${tr.tunnels || ''} · ~${tr.distKm} km · ${statusEn} (${spd} km/h)`,
+          lat: tr.mid?.[0],
+          lng: tr.mid?.[1],
+          overlayKey: 'trunk_routes',
+        });
+      };
+
       line.bindPopup(popupHtml);
+      line.on('click', selectTrunkPoi);
       line.addTo(group);
 
       const shieldIcon = L.divIcon({
@@ -2137,7 +2311,10 @@ export default function HKMapCanvas({
         iconSize: [isSingle ? 28 : 25, isSingle ? 22 : 20],
         iconAnchor: [isSingle ? 14 : 12.5, isSingle ? 11 : 10],
       });
-      L.marker(tr.mid, { icon: shieldIcon, pane: 'mtrStationPane' }).bindPopup(popupHtml).addTo(group);
+      L.marker(tr.mid, { icon: shieldIcon, pane: 'mtrStationPane' })
+        .bindPopup(popupHtml)
+        .on('click', selectTrunkPoi)
+        .addTo(group);
 
       if (isSingle && tr.coords?.length) {
         map.fitBounds(line.getBounds(), { padding: [56, 56], maxZoom: 13 });
@@ -2175,7 +2352,10 @@ export default function HKMapCanvas({
           `<span style="color:#0369a1;font-weight:700;font-size:11.5px">${f.cat}</span><br/>` +
           `<div style="display:inline-block;margin:4px 0 2px;padding:2px 7px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:10.5px">🟢 ${f.hours}</div>`
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...f, overlayKey: 'airport' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...f, overlayKey: 'airport' });
+      });
       m.addTo(group);
     });
 
@@ -2243,7 +2423,10 @@ export default function HKMapCanvas({
         `</div>`,
         { maxWidth: 330 }
       );
-      m.on('click', () => onSelectPoiRef.current?.({ ...cp, overlayKey: 'border_ports' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...cp, overlayKey: 'border_ports' });
+      });
       m.addTo(group);
     });
 
@@ -2271,10 +2454,13 @@ export default function HKMapCanvas({
         const tarifStr = (isZh ? p.tariffZh : p.tariffEn) || p.sub || '';
         L.marker([p.lat, p.lng], {
           icon: makeThemedBadgeIcon({ cls: 'hk-pin-hex', bg: '#10b981', text: '⚡', size: [22, 20] }),
-          pane: 'poiPane',
+          pane: 'poiBadgePane',
         })
           .bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><br/><span style="color:#059669;font-weight:700;font-size:11.5px">${p.speed ? `${p.speed} · ` : ''}${tarifStr}</span><br/>${stHtml}`)
-          .on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'ev_chargers' }))
+          .on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            onSelectPoiRef.current?.({ ...p, overlayKey: 'ev_chargers' });
+          })
           .addTo(group);
       });
     }
@@ -2284,10 +2470,13 @@ export default function HKMapCanvas({
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('aed', p, lang));
         L.marker([p.lat, p.lng], {
           icon: makeThemedBadgeIcon({ cls: 'hk-pin-sq', bg: '#ef4444', borderColor: '#fde047', text: '♥', size: [20, 20] }),
-          pane: 'poiPane',
+          pane: 'poiBadgePane',
         })
           .bindPopup(`<strong>🫀 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#dc2626;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
-          .on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'aed' }))
+          .on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            onSelectPoiRef.current?.({ ...p, overlayKey: 'aed' });
+          })
           .addTo(group);
       });
     }
@@ -2303,10 +2492,13 @@ export default function HKMapCanvas({
             text: '+',
             size: [19, 19],
           }),
-          pane: 'poiPane',
+          pane: 'poiBadgePane',
         })
           .bindPopup(`<strong>💊 ${isZh ? p.zh : p.en}</strong><br/><span style="color:#047857;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
-          .on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'pharmacies' }))
+          .on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            onSelectPoiRef.current?.({ ...p, overlayKey: 'pharmacies' });
+          })
           .addTo(group);
       });
     }
@@ -2340,7 +2532,10 @@ export default function HKMapCanvas({
       });
       const rBadges = (st.routes || []).slice(0, 5).map((r) => r.rno).join(' · ');
       m.bindPopup(`<strong>🚐 ${isZh ? st.zh : st.en}</strong><br/><span style="font-size:11px;color:#059669;font-weight:700">${isZh ? '途經小巴：' : 'GMB: '}${rBadges}</span>`);
-      m.on('click', () => onSelectPoiRef.current?.({ ...st, name_zh: st.zh, name_en: st.en, overlayKey: 'gmb_stops' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...st, name_zh: st.zh, name_en: st.en, overlayKey: 'gmb_stops' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -2376,10 +2571,13 @@ export default function HKMapCanvas({
             ? '<span style="position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;background:#1d4ed8;border:1.5px solid #fff"></span>'
             : '',
         }),
-        pane: 'poiPane',
+        pane: 'poiBadgePane',
       });
       m.bindPopup(`<strong>⛽ ${isZh ? st.zh : st.en}</strong>${st.lpg ? ' <span style="background:#dbeafe;color:#1d4ed8;padding:0 4px;border-radius:4px;font-size:10px">LPG</span>' : ''}${priceHtml}`);
-      m.on('click', () => onSelectPoiRef.current?.({ ...st, name_zh: st.zh, name_en: st.en, overlayKey: 'petrol_stations' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...st, name_zh: st.zh, name_en: st.en, overlayKey: 'petrol_stations' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -2436,7 +2634,10 @@ export default function HKMapCanvas({
         ? `<div style="font-size:10.5px;font-weight:700;color:#0f172a;margin-top:2px">📍 ${it.matchedLocation}</div>`
         : '';
       m.bindPopup(`<strong>${iconChar} ${isZh ? it.zh : it.en}</strong>${locLine}<div style="font-size:11px;margin-top:3px;max-width:260px">${it.desc || ''}</div>`);
-      m.on('click', () => onSelectPoiRef.current?.({ ...it, overlayKey: 'traffic_incidents' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...it, overlayKey: 'traffic_incidents' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -2459,10 +2660,13 @@ export default function HKMapCanvas({
       if (!Number.isFinite(rw.lat) || !Number.isFinite(rw.lng)) return;
       const m = L.marker([rw.lat, rw.lng], {
         icon: makeThemedBadgeIcon({ cls: 'hk-pin-tri', text: '!', size: [20, 18], anchor: [10, 14] }),
-        pane: 'poiPane',
+        pane: 'poiBadgePane',
       });
       m.bindPopup(`<strong>🚧 ${isZh ? rw.zh : rw.en}</strong><br/><span style="font-size:11px;color:#92400e">${isZh ? rw.locDetailZh : rw.locDetailEn}</span><br/><span style="font-size:10px;color:#64748b">${rw.start || ''} → ${rw.end || ''}</span>`);
-      m.on('click', () => onSelectPoiRef.current?.({ ...rw, overlayKey: 'roadworks' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...rw, overlayKey: 'roadworks' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -2496,10 +2700,13 @@ export default function HKMapCanvas({
       }).addTo(group);
       const m = L.marker([w.lat, w.lng], {
         icon: makeThemedBadgeIcon({ cls: 'hk-pin-drop', bg: col, text: '💧', innerSpan: true, size: [22, 22] }),
-        pane: 'poiPane',
+        pane: 'poiBadgePane',
       });
       m.bindPopup(`<strong>🚰 ${isZh ? `${w.districtZh} · ${w.waterTypeZh}` : `${w.districtEn} · ${w.waterTypeEn}`}</strong><br/><span style="font-size:11px">${isZh ? w.addrZh : w.addrEn}</span><br/><span style="font-size:10.5px;color:#0284c7">${w.startTime || ''} → ${w.resumeTime || ''}</span>`);
-      m.on('click', () => onSelectPoiRef.current?.({ ...w, zh: `${w.districtZh} ${w.waterTypeZh}停水`, en: `${w.districtEn} Water Suspension`, overlayKey: 'water_suspensions' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...w, zh: `${w.districtZh} ${w.waterTypeZh}停水`, en: `${w.districtEn} Water Suspension`, overlayKey: 'water_suspensions' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -2538,7 +2745,10 @@ export default function HKMapCanvas({
       });
       const m = L.marker([p.lat, p.lng], { icon, pane: 'mtrStationPane', zIndexOffset: 650 });
       m.bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><div style="font-size:11px;margin-top:3px">${p.desc || ''}</div>`);
-      m.on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'power_outages' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...p, overlayKey: 'power_outages' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -2567,7 +2777,10 @@ export default function HKMapCanvas({
       });
       const m = L.marker([cam.lat, cam.lng], { icon, pane: 'mtrStationPane' });
       m.bindPopup(`<strong>📷 ${isZh ? cam.zh : cam.en}</strong><br/><img src="${cam.url}?t=${Date.now()}" style="width:220px;margin-top:4px;border-radius:6px;display:block" />`);
-      m.on('click', () => onSelectPoiRef.current?.({ ...cam, overlayKey: 'weather_cams' }));
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...cam, overlayKey: 'weather_cams' });
+      });
       m.addTo(group);
     });
     group.addTo(map);
@@ -2642,6 +2855,9 @@ export default function HKMapCanvas({
       if (isHighlight) {
         m.bindTooltip(`📍 ${isZh ? s.zh : s.en}`, { direction: 'top', offset: [0, -8] });
       }
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+      });
       m.addTo(group);
     });
 
@@ -2844,6 +3060,7 @@ export default function HKMapCanvas({
         zoom: map.getZoom(),
         lang,
         enabledModes,
+        selectedMtrLines,
       });
       if (cancelled) return;
       group.clearLayers();
@@ -2858,6 +3075,9 @@ export default function HKMapCanvas({
         });
         const m = L.marker([v.lat, v.lng], { icon, pane: 'mtrStationPane', zIndexOffset: 550 });
         m.bindPopup(`<strong>${v.label || v.route}</strong>${v.dest ? `<div style="font-size:11px;color:#475569">→ ${v.dest}</div>` : ''}<div style="font-size:10px;color:#64748b">${isZh ? '根據官方實時到站推算位置' : 'Estimated position from live ETAs'}</div>`);
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+        });
         m.addTo(group);
         markerMap.set(v.id, m);
       });
@@ -2903,6 +3123,7 @@ export default function HKMapCanvas({
     overlays.tram,
     overlays.bus_stops,
     overlays.gmb_stops,
+    selectedMtrLines,
     mtrGeoJson,
     tramFerryData,
     lightRailData,
@@ -3062,66 +3283,129 @@ export default function HKMapCanvas({
         )}
       </div>
 
-      {/* Floating On-Map Highway Trunk Route 1–10 Selector Bar */}
-      {overlays.trunk_routes && (
-        <div className="trunk-selector-bar hud-card">
-          <span style={{ fontSize: 11, fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
-            🛣️ {isZh ? '幹線：' : 'Routes:'}
-          </span>
-          <button
-            type="button"
-            className={`trunk-shield-btn ${(selectedTrunkNums?.length || 10) === 10 ? 'all-active' : ''}`}
-            onClick={() => onSelectAllTrunks?.()}
-          >
-            {isZh ? '全部' : 'All'}
-          </button>
-          {[
-            { num: 1, col: '#e11d48' },
-            { num: 2, col: '#2563eb' },
-            { num: 3, col: '#16a34a' },
-            { num: 4, col: '#ea580c' },
-            { num: 5, col: '#7c3aed' },
-            { num: 6, col: '#0891b2' },
-            { num: 7, col: '#ca8a04' },
-            { num: 8, col: '#db2777' },
-            { num: 9, col: '#4f46e5' },
-            { num: 10, col: '#0d9488' },
-          ].map(({ num, col }) => {
-            const isSel = (selectedTrunkNums || []).includes(num);
-            return (
+      {/* Floating Stacked On-Map MTR & Highway Trunk Route Selector Bars */}
+      {(overlays.mtr || overlays.trunk_routes) && (
+        <div className="map-selector-stack">
+          {overlays.mtr && (
+            <div className="mtr-selector-bar hud-card">
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                🚇 {isZh ? '港鐵：' : 'MTR:'}
+              </span>
               <button
-                key={num}
                 type="button"
-                className="trunk-shield-btn"
-                onClick={() => onToggleTrunkNum?.(num)}
-                title={isZh ? `點擊顯示/切換 ${num}號幹線` : `Toggle Route ${num}`}
+                className="mtr-line-btn"
+                onClick={() => onSelectAllMtrLines?.()}
                 style={{
-                  background: isSel ? col : '#f8fafc',
-                  borderColor: isSel ? col : '#cbd5e1',
-                  color: isSel ? '#ffffff' : '#64748b',
-                  opacity: isSel ? 1 : 0.72,
-                  boxShadow: isSel ? `0 1px 5px ${col}55` : 'none',
+                  background:
+                    (selectedMtrLines?.length || ALL_MTR_LINES.length) === ALL_MTR_LINES.length
+                      ? '#0f172a'
+                      : '#f8fafc',
+                  borderColor:
+                    (selectedMtrLines?.length || ALL_MTR_LINES.length) === ALL_MTR_LINES.length
+                      ? '#0f172a'
+                      : '#cbd5e1',
+                  color:
+                    (selectedMtrLines?.length || ALL_MTR_LINES.length) === ALL_MTR_LINES.length
+                      ? '#ffffff'
+                      : '#475569',
                 }}
               >
-                {num}
+                {isZh ? '全部' : 'All'}
               </button>
-            );
-          })}
-          <button
-            type="button"
-            className="trunk-shield-btn"
-            onClick={() => setTrunkColorMode((m) => (m === 'route' ? 'speed' : 'route'))}
-            title={isZh ? '切換：幹線專屬10色 / 實時車速顏色' : 'Toggle Distinct Route Colors vs Live Traffic Speed Colors'}
-            style={{
-              background: trunkColorMode === 'speed' ? '#fef3c7' : '#f1f5f9',
-              borderColor: trunkColorMode === 'speed' ? '#f59e0b' : '#94a3b8',
-              color: '#0f172a',
-              fontSize: 10,
-              padding: '0 6px',
-            }}
-          >
-            {trunkColorMode === 'route' ? (isZh ? '🎨10色' : '🎨10c') : (isZh ? '🚦車速' : '🚦Spd')}
-          </button>
+              {ALL_MTR_LINES.map((line) => {
+                const isSel = !selectedMtrLines?.length || selectedMtrLines.includes(line.code);
+                return (
+                  <button
+                    key={line.code}
+                    type="button"
+                    className="mtr-line-btn"
+                    onClick={() => onToggleMtrLine?.(line.code)}
+                    title={isZh ? `點擊顯示/切換 ${line.name_zh}` : `Toggle ${line.name_en}`}
+                    style={{
+                      background: isSel ? line.color : '#f8fafc',
+                      borderColor: isSel ? line.color : '#cbd5e1',
+                      color: isSel ? '#ffffff' : '#64748b',
+                      opacity: isSel ? 1 : 0.72,
+                      boxShadow: isSel ? `0 1px 5px ${line.color}55` : 'none',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: '50%',
+                        background: isSel ? '#ffffff' : line.color,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>{isZh ? line.name_zh.replace('線', '') : line.code}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {overlays.trunk_routes && (
+            <div className="trunk-selector-bar hud-card">
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                🛣️ {isZh ? '幹線：' : 'Routes:'}
+              </span>
+              <button
+                type="button"
+                className={`trunk-shield-btn ${(selectedTrunkNums?.length || 10) === 10 ? 'all-active' : ''}`}
+                onClick={() => onSelectAllTrunks?.()}
+              >
+                {isZh ? '全部' : 'All'}
+              </button>
+              {[
+                { num: 1, col: '#e11d48' },
+                { num: 2, col: '#2563eb' },
+                { num: 3, col: '#16a34a' },
+                { num: 4, col: '#ea580c' },
+                { num: 5, col: '#7c3aed' },
+                { num: 6, col: '#0891b2' },
+                { num: 7, col: '#ca8a04' },
+                { num: 8, col: '#db2777' },
+                { num: 9, col: '#4f46e5' },
+                { num: 10, col: '#0d9488' },
+              ].map(({ num, col }) => {
+                const isSel = (selectedTrunkNums || []).includes(num);
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    className="trunk-shield-btn"
+                    onClick={() => onToggleTrunkNum?.(num)}
+                    title={isZh ? `點擊顯示/切換 ${num}號幹線` : `Toggle Route ${num}`}
+                    style={{
+                      background: isSel ? col : '#f8fafc',
+                      borderColor: isSel ? col : '#cbd5e1',
+                      color: isSel ? '#ffffff' : '#64748b',
+                      opacity: isSel ? 1 : 0.72,
+                      boxShadow: isSel ? `0 1px 5px ${col}55` : 'none',
+                    }}
+                  >
+                    {num}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className="trunk-shield-btn"
+                onClick={() => setTrunkColorMode((m) => (m === 'route' ? 'speed' : 'route'))}
+                title={isZh ? '切換：幹線專屬10色 / 實時車速顏色' : 'Toggle Distinct Route Colors vs Live Traffic Speed Colors'}
+                style={{
+                  background: trunkColorMode === 'speed' ? '#fef3c7' : '#f1f5f9',
+                  borderColor: trunkColorMode === 'speed' ? '#f59e0b' : '#94a3b8',
+                  color: '#0f172a',
+                  fontSize: 10,
+                  padding: '0 6px',
+                }}
+              >
+                {trunkColorMode === 'route' ? (isZh ? '🎨10色' : '🎨10c') : (isZh ? '🚦車速' : '🚦Spd')}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

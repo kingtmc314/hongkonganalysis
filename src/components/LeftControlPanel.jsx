@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { APP_VERSION } from '../data/changelogData';
 import { REGIONS } from '../data/hkData';
-import { MTR_STATION_LIST } from '../data/mtrData';
+import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
 import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
 import { haversineKm } from '../utils/metrics';
@@ -144,6 +144,9 @@ export default function LeftControlPanel({
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
+  selectedMtrLines,
+  onToggleMtrLine,
+  onSelectAllMtrLines,
   activeHubOverride,
   onFocusPoi,
   sidebarOpen,
@@ -1057,6 +1060,83 @@ export default function LeftControlPanel({
                       onChange={() => toggleOverlay(item.key)}
                     />
                   </label>
+
+                  {/* Selectable MTR 10 Lines Sub-Panel */}
+                  {item.key === 'mtr' && overlays.mtr && (
+                    <div
+                      style={{
+                        margin: '3px 2px 6px',
+                        padding: '7px 8px',
+                        borderRadius: 9,
+                        border: '1px solid var(--border-subtle)',
+                        background: '#f8fafc',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <span style={{ fontSize: 10.5, fontWeight: 700, color: '#0f172a' }}>
+                          🚇 {isZh ? '選擇顯示鐵路線（單條 / 多條 / 全部）' : 'Select MTR Lines (1 / Multi / All)'}
+                        </span>
+                        <button
+                          type="button"
+                          className={`chip-pill ${(selectedMtrLines?.length || ALL_MTR_LINES.length) === ALL_MTR_LINES.length ? 'active' : ''}`}
+                          style={{ padding: '1px 7px', fontSize: 10 }}
+                          onClick={() => onSelectAllMtrLines?.()}
+                        >
+                          {isZh ? '全部 10 線' : 'All 10'}
+                        </button>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4 }}>
+                        {ALL_MTR_LINES.map((line) => {
+                          const isSelected = !selectedMtrLines?.length || selectedMtrLines.includes(line.code);
+                          return (
+                            <button
+                              key={line.code}
+                              type="button"
+                              onClick={() => onToggleMtrLine?.(line.code)}
+                              title={isZh ? `${line.name_zh}（點擊單獨查看；再按可複選）` : `${line.name_en} (Click to toggle)`}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '4px 6px',
+                                borderRadius: 7,
+                                border: `1.5px solid ${isSelected ? line.color : '#e2e8f0'}`,
+                                background: isSelected ? `${line.color}16` : '#ffffff',
+                                color: isSelected ? '#0f172a' : '#94a3b8',
+                                fontSize: 10.5,
+                                fontWeight: isSelected ? 800 : 600,
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                                opacity: isSelected ? 1 : 0.65,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: 999,
+                                  background: line.color,
+                                  flexShrink: 0,
+                                  opacity: isSelected ? 1 : 0.4,
+                                }}
+                              />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {isZh ? line.name_zh : `${line.code} · ${(line.name_en || line.code).replace(' Line', '')}`}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {selectedMtrLines?.length === 1 && (
+                        <div style={{ fontSize: 10.5, color: '#0369a1', fontWeight: 600, marginTop: 5 }}>
+                          📍 {(() => {
+                            const m = ALL_MTR_LINES.find((x) => x.code === selectedMtrLines[0]);
+                            return m ? (isZh ? `僅顯示：${m.name_zh}（${m.stations.length} 站）` : `Showing: ${m.name_en} (${m.stations.length} stns)`) : '';
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Selectable Trunk Routes 1–10 Sub-Panel */}
                   {item.key === 'trunk_routes' && overlays.trunk_routes && (

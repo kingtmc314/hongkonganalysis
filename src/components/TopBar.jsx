@@ -75,9 +75,11 @@ export default function TopBar({
       if (e.key === 'Escape') setOpenMenu(null);
     };
     document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('touchstart', onDocDown, { passive: true });
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('touchstart', onDocDown);
       document.removeEventListener('keydown', onKey);
     };
   }, []);
