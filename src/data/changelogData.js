@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.1.14';
+export const APP_VERSION = 'v4.1.15';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.14',
+    version: 'v4.1.15',
     date: '2026-12-06',
     latest: true,
+    titleZh: '香港鐵路大典月台核對：天水圍（1/2/3 號月台分軌）、市中心（外側 1/4 號月台）、田景（507 3 號月台＋田景小迴圈→2 號月台）',
+    titleEn: 'HK Rail Wiki Verified Alignments: Tin Shui Wai (P1/P2/P3), Town Centre (Outer P1/P4) & Tin King (507 P3 + Closed Tin King Loop -> P2)',
+    highlightsZh: '全面對照《香港鐵路大典》校準三大樞紐站：(1) 天水圍站 1 號月台（西北 E1：705 往天慈）、2 號月台（中軌 E2：751 往天逸）、3 號月台（東南 E3：706 往天耀＋751 往友愛）；(2) 市中心站全部常規路線使用外側 1 號（北行）及 4 號（南行）月台，2／3 號備用空置；(3) 田景站 507 完整繞行 3 號總站月台及「田景小迴圈」折返 2 號月台第二次上客。',
+    highlightsEn: 'Aligned Tin Shui Wai, Town Centre, and Tin King strictly to HK Rail Wiki: Tin Shui Wai P1 (NW E1: 705), P2 (mid E2: 751 NB), P3 (SE E3: 706 + 751 SB); Town Centre outer P1 (NB) & P4 (SB) with P2/P3 reserved; Tin King 507 closed P3 + Tin King loop back into P2.',
+    items: [
+      {
+        type: 'fix',
+        zh: '天水圍站三個月台精準對應 E1／E2／E3 出口：1 號月台（705 往天慈）、2 號月台（751 往天逸）、3 號月台（706 往天耀＋751 往友愛共用）。',
+        en: 'Matched Tin Shui Wai P1 (705), P2 (751 NB), and P3 (706 + 751 SB) to their exact E1/E2/E3 OSM tracks.',
+      },
+      {
+        type: 'fix',
+        zh: '市中心站外側 1／4 號月台分流：505／507／614／614P／751 北行全數行西側 1 號月台、南行全數行東側 4 號月台，內側 2／3 號月台保持備用。',
+        en: 'Aligned all 5 regular routes at Town Centre to outer P1 (west NB) and P4 (east SB), keeping inner P2/P3 reserved.',
+      },
+      {
+        type: 'fix',
+        zh: '田景站 507「田景小迴圈」完整閉合：507 由北側 3 號總站月台完整繞行田景小迴圈進入 2 號月台第二次上客，0 斷頭。',
+        en: 'Closed the Tin King small turning loop for route 507 from north P3 back into P2 with zero dead-end stub.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.14',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '元朗總站官方月台圖校準（逆時針東端迴圈 · 2 號 614、3 號 610、4 號 615、5 號 761P）',
     titleEn: 'Yuen Long Terminus Official Track Diagram Alignment (CCW East Teardrop Loop · P2=614, P3=610, P4=615, P5=761P)',
     highlightsZh: '依官方元朗輕鐵站月台配置圖精準修正：列車由南側落客軌逆時針繞行東端水滴形迴圈後，順滑分流至 2 號（614）、3 號（610）、4 號（615）及最北側 5 號（761P）月台西行開出，1 號月台保留給輕鐵發現號專線。',
