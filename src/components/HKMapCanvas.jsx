@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { Car, Compass, Cross, Footprints, LocateFixed, Plane, ShieldCheck, TrainFront, Trash2, Wind } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
+import { formatHaWait } from '../services/realtimeApi';
 import { getQueueBadge } from './BorderDrawer';
 import { formatStatusPopupHtml, getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import { getBusRouteFare, getFerryFare, LIGHT_RAIL_FARE, TRAM_FARE } from '../utils/transportFares';
@@ -806,10 +807,16 @@ export default function HKMapCanvas({
       });
       const m = L.marker([h.lat, h.lng], { icon });
       m.bindPopup(
-        `<strong>${isZh ? h.name_zh : h.apiName}</strong><br/>` +
-          `${isZh ? '次緊急/非緊急輪候 (中位數)' : 'T4/5 Median Wait'}: <strong>${h.t45p50 || '—'}</strong><br/>` +
-          `${isZh ? '緊急 (中位數)' : 'Urgent (T3 p50)'}: ${h.t3p50 || '—'}<br/>` +
-          `<span style="color:#64748b;font-size:11px">Hospital Authority Live</span>`
+        `<div style="min-width:220px">` +
+          `<strong>🏥 ${isZh ? h.name_zh : h.apiName}</strong>` +
+          `<div style="margin-top:5px;font-size:11px;line-height:1.55">` +
+            `<div>🔴 ${isZh ? '危殆 (T1)' : 'Critical (T1)'}: <strong style="color:#dc2626">${formatHaWait(h.t1wt, lang)}</strong></div>` +
+            `<div>🟠 ${isZh ? '危急 (T2)' : 'Emergency (T2)'}: <strong style="color:#ea580c">${formatHaWait(h.t2wt, lang)}</strong></div>` +
+            `<div>🟡 ${isZh ? '緊急 (T3)' : 'Urgent (T3)'}: <strong style="color:#b45309">${formatHaWait(h.t3p50, lang)}</strong>${h.t3p95 ? ` <span style="color:#64748b">(95% ${formatHaWait(h.t3p95, lang)})</span>` : ''}</div>` +
+            `<div>🔵 ${isZh ? '次緊急/非緊急 (T4/5)' : 'Semi/Non-Urgent (T4/5)'}: <strong style="color:#b91c1c">${formatHaWait(h.t45p50, lang)}</strong>${h.t45p95 ? ` <span style="color:#64748b">(95% ${formatHaWait(h.t45p95, lang)})</span>` : ''}</div>` +
+          `</div>` +
+          `<div style="color:#64748b;font-size:10px;margin-top:4px">Hospital Authority Live${h.updateTime ? ` · ${h.updateTime}` : ''}</div>` +
+        `</div>`
       );
       m.on('click', () => onSelectPoiRef.current?.({ ...h, overlayKey: 'hospitals' }));
       m.addTo(group);

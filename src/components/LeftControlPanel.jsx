@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { REGIONS } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
+import { formatHaWait } from '../services/realtimeApi';
 import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
 import { haversineKm } from '../utils/metrics';
 import { METRICS, METRIC_GROUPS } from '../utils/metrics';
@@ -790,17 +791,25 @@ export default function LeftControlPanel({
                           <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-primary)' }}>
                             {isZh ? h.name_zh : h.apiName}
                           </span>
-                          <strong className="num" style={{ fontSize: 11.5, color: waitCol, flexShrink: 0 }}>
-                            {h.t45p50 || '—'}
-                          </strong>
-                        </div>
-                        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 1, display: 'flex', justifyContent: 'space-between' }}>
-                          <span>{isZh ? `緊急中位數: ${h.t3p50 || '—'}` : `Urgent: ${h.t3p50 || '—'}`}</span>
                           {h.distKm != null && (
-                            <span className="num" style={{ fontWeight: 700, color: '#b91c1c' }}>
+                            <span className="num" style={{ fontSize: 10, fontWeight: 700, color: '#b91c1c', flexShrink: 0 }}>
                               {h.distKm < 1 ? `${Math.round(h.distKm * 1000)}m` : `${h.distKm.toFixed(1)}km`}
                             </span>
                           )}
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3, marginTop: 4, fontSize: 9.8 }}>
+                          <span style={{ background: '#fef2f2', color: '#991b1b', padding: '1px 4px', borderRadius: 4 }}>
+                            🔴 {isZh ? '危殆' : 'T1'}: <strong>{formatHaWait(h.t1wt, lang)}</strong>
+                          </span>
+                          <span style={{ background: '#fff7ed', color: '#9a3412', padding: '1px 4px', borderRadius: 4 }}>
+                            🟠 {isZh ? '危急' : 'T2'}: <strong>{formatHaWait(h.t2wt, lang)}</strong>
+                          </span>
+                          <span style={{ background: '#fefce8', color: '#92400e', padding: '1px 4px', borderRadius: 4 }}>
+                            🟡 {isZh ? '緊急' : 'T3'}: <strong>{formatHaWait(h.t3p50, lang)}</strong>{h.t3p95 ? ` (95% ${formatHaWait(h.t3p95, lang)})` : ''}
+                          </span>
+                          <span style={{ background: '#f0f9ff', color: waitCol, padding: '1px 4px', borderRadius: 4 }}>
+                            🔵 {isZh ? '次/非急' : 'T4/5'}: <strong>{formatHaWait(h.t45p50, lang)}</strong>{h.t45p95 ? ` (95% ${formatHaWait(h.t45p95, lang)})` : ''}
+                          </span>
                         </div>
                       </button>
                     );

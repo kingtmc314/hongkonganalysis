@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DISTRICT_BY_ID } from '../data/hkData';
 import { fetchMtrStationSchedule, MTR_STATION_LIST, MTR_STATIONS } from '../data/mtrData';
+import { formatHaWait } from '../services/realtimeApi';
 import { getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import {
   BUS_OP_META,
@@ -1348,15 +1349,31 @@ export default function NearbyLocationDrawer({
                             className="child-row"
                             onClick={() => onFocusPoi(h.lat, h.lng, 'hospitals', h)}
                           >
-                            <div>
-                              <div className="child-name">{isZh ? h.name_zh : h.apiName}</div>
-                              <div className="child-sub num">
-                                {formatDist(h.distKm)} · {dName ? (isZh ? dName.name_zh : dName.name_en) : ''}
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                                <div className="child-name">{isZh ? h.name_zh : h.apiName}</div>
+                                <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#b91c1c', flexShrink: 0 }}>
+                                  {formatDist(h.distKm)}
+                                </span>
+                              </div>
+                              <div className="child-sub">
+                                {dName ? (isZh ? dName.name_zh : dName.name_en) : ''}
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3, marginTop: 4, fontSize: 10 }}>
+                                <span style={{ background: '#fef2f2', color: '#991b1b', padding: '1px 5px', borderRadius: 4 }}>
+                                  🔴 {isZh ? '危殆' : 'T1'}: <strong>{formatHaWait(h.t1wt, lang)}</strong>
+                                </span>
+                                <span style={{ background: '#fff7ed', color: '#9a3412', padding: '1px 5px', borderRadius: 4 }}>
+                                  🟠 {isZh ? '危急' : 'T2'}: <strong>{formatHaWait(h.t2wt, lang)}</strong>
+                                </span>
+                                <span style={{ background: '#fefce8', color: '#92400e', padding: '1px 5px', borderRadius: 4 }}>
+                                  🟡 {isZh ? '緊急' : 'T3'}: <strong>{formatHaWait(h.t3p50, lang)}</strong>{h.t3p95 ? ` (95% ${formatHaWait(h.t3p95, lang)})` : ''}
+                                </span>
+                                <span style={{ background: '#f0f9ff', color: '#b91c1c', padding: '1px 5px', borderRadius: 4 }}>
+                                  🔵 {isZh ? '次/非急' : 'T4/5'}: <strong>{formatHaWait(h.t45p50, lang)}</strong>{h.t45p95 ? ` (95% ${formatHaWait(h.t45p95, lang)})` : ''}
+                                </span>
                               </div>
                             </div>
-                            <strong className="num" style={{ color: '#b91c1c', fontSize: 12.5 }}>
-                              {h.t45p50 || '—'}
-                            </strong>
                           </button>
                         );
                       })}

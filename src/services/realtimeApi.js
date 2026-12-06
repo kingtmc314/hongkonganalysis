@@ -154,12 +154,16 @@ export async function fetchAllRealtimeData() {
     const t45p50 = live?.t45p50 || live?.topWait || null;
     const t45p95 = live?.t45p95 || null;
     const t3p50 = live?.t3p50 || null;
+    const t3p95 = live?.t3p95 || null;
     const waitHours = parseWaitHours(t45p50) ?? parseWaitHours(t3p50);
     return {
       ...h,
       t1wt: live?.t1wt || null,
+      manageT1case: live?.manageT1case || 'N',
       t2wt: live?.t2wt || null,
+      manageT2case: live?.manageT2case || 'N',
       t3p50,
+      t3p95,
       t45p50,
       t45p95,
       waitHours,
@@ -255,3 +259,16 @@ export async function fetchAllRealtimeData() {
     districtLiveMap,
   };
 }
+
+export function formatHaWait(val, lang = 'zh') {
+  if (!val) return '—';
+  if (lang !== 'zh') return val;
+  const s = String(val).trim();
+  if (/^0\s*minute/i.test(s)) return '即時 (0 分鐘)';
+  return s
+    .replace(/less than\s*/i, '少於 ')
+    .replace(/over\s*/i, '超過 ')
+    .replace(/\bhours?\b/i, '小時')
+    .replace(/\bminutes?\b/i, '分鐘');
+}
+

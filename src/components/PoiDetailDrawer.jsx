@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DISTRICT_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
+import { formatHaWait } from '../services/realtimeApi';
 import { getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import {
   BUS_OP_META,
@@ -612,19 +613,91 @@ export default function PoiDetailDrawer({
           </div>
         )}
 
-        {/* 6. PUBLIC HOSPITAL A&E LIVE WAIT */}
+        {/* 6. PUBLIC HOSPITAL A&E LIVE WAIT (ALL 5 TRIAGE CATEGORIES) */}
         {key === 'hospitals' && (
-          <div className="stat-card" style={{ borderColor: '#fca5a5', background: '#fef2f2' }}>
-            <div style={{ fontSize: 11, color: '#991b1b', fontWeight: 700, marginBottom: 4 }}>
-              🏥 {isZh ? '醫管局急症室實時輪候時間（次緊急／非緊急）' : 'HA A&E Live Waiting Time'}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-              <strong className="num" style={{ fontSize: 22, color: '#b91c1c' }}>{poi.t45p50 || '—'}</strong>
-              {poi.t45p95 && (
-                <span style={{ fontSize: 11, color: '#7f1d1d' }}>
-                  {isZh ? `最長約 ${poi.t45p95}` : `Upper: ${poi.t45p95}`}
-                </span>
+          <div className="stat-card" style={{ borderColor: '#fca5a5', background: '#fef2f2', padding: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+              <span style={{ fontSize: 11.5, color: '#991b1b', fontWeight: 800 }}>
+                🏥 {isZh ? '醫管局急症室 · 全部 5 類分流輪候時間' : 'HA A&E · All 5 Triage Categories'}
+              </span>
+              {poi.updateTime && (
+                <span className="num" style={{ fontSize: 9.5, color: '#7f1d1d' }}>{poi.updateTime}</span>
               )}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {/* Category 1: Critical */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 7, background: '#ffffff', borderLeft: '3.5px solid #dc2626' }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#991b1b' }}>
+                    🔴 {isZh ? '第 1 類 · 危殆 (Critical)' : 'Cat 1 · Critical'}
+                  </div>
+                  {poi.manageT1case === 'Y' && (
+                    <div style={{ fontSize: 9.5, fontWeight: 700, color: '#dc2626' }}>
+                      ⚠️ {isZh ? '急症室現正處理危殆個案' : 'Managing critical case now'}
+                    </div>
+                  )}
+                </div>
+                <strong className="num" style={{ fontSize: 12, color: '#dc2626', textAlign: 'right' }}>
+                  {formatHaWait(poi.t1wt, lang)}
+                </strong>
+              </div>
+
+              {/* Category 2: Emergency */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 7, background: '#ffffff', borderLeft: '3.5px solid #ea580c' }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#9a3412' }}>
+                    🟠 {isZh ? '第 2 類 · 危急 (Emergency)' : 'Cat 2 · Emergency'}
+                  </div>
+                  {poi.manageT2case === 'Y' && (
+                    <div style={{ fontSize: 9.5, fontWeight: 700, color: '#ea580c' }}>
+                      ⚠️ {isZh ? '急症室現正處理危急個案' : 'Managing emergency case now'}
+                    </div>
+                  )}
+                </div>
+                <strong className="num" style={{ fontSize: 12, color: '#ea580c', textAlign: 'right' }}>
+                  {formatHaWait(poi.t2wt, lang)}
+                </strong>
+              </div>
+
+              {/* Category 3: Urgent */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '5px 8px', borderRadius: 7, background: '#ffffff', borderLeft: '3.5px solid #d97706' }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#92400e' }}>
+                    🟡 {isZh ? '第 3 類 · 緊急 (Urgent)' : 'Cat 3 · Urgent'}
+                  </div>
+                  {poi.t3p95 && (
+                    <div style={{ fontSize: 10, color: '#64748b' }}>
+                      {isZh ? `95% 個案最長：${formatHaWait(poi.t3p95, lang)}` : `95th pct: ${poi.t3p95}`}
+                    </div>
+                  )}
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <strong className="num" style={{ fontSize: 12.5, color: '#b45309' }}>
+                    {formatHaWait(poi.t3p50, lang)}
+                  </strong>
+                  <div style={{ fontSize: 9.5, color: '#64748b' }}>{isZh ? '中位數' : 'Median'}</div>
+                </div>
+              </div>
+
+              {/* Category 4 & 5: Semi-Urgent / Non-Urgent */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '6px 8px', borderRadius: 7, background: '#ffffff', borderLeft: '3.5px solid #0284c7' }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#075985' }}>
+                    🔵 {isZh ? '第 4/5 類 · 次緊急／非緊急' : 'Cat 4/5 · Semi / Non-Urgent'}
+                  </div>
+                  {poi.t45p95 && (
+                    <div style={{ fontSize: 10, color: '#64748b' }}>
+                      {isZh ? `95% 個案最長：${formatHaWait(poi.t45p95, lang)}` : `95th pct: ${poi.t45p95}`}
+                    </div>
+                  )}
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <strong className="num" style={{ fontSize: 14, color: '#b91c1c' }}>
+                    {formatHaWait(poi.t45p50, lang)}
+                  </strong>
+                  <div style={{ fontSize: 9.5, color: '#64748b' }}>{isZh ? '中位數' : 'Median'}</div>
+                </div>
+              </div>
             </div>
           </div>
         )}
