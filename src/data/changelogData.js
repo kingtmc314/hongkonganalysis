@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.2';
+export const APP_VERSION = 'v4.1.3';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.2',
+    version: 'v4.1.3',
     date: '2026-12-06',
     latest: true,
+    titleZh: '輕鐵全部 11 條路線獨立官方專屬配色 · 支援單選／多選揀線、自動對焦及共軌並行顯示',
+    titleEn: 'Light Rail All 11 Routes Exclusive Official Colors · Multi-Select Line Picker, Auto-Fit & Parallel Shared Corridors',
+    highlightsZh: '全新加入輕鐵 11 線分色選擇器（505 鮮紅、507 正綠、610 深啡紅、614 天藍、614P 粉紅、615 金黃、615P 深藍、705 青綠、706 淺紫、751 鮮橙、761P 深紫），支援單選／複選個別輕鐵路線並同步篩選沿途車站；多線共軌路段自動並行偏移顯示，各車站實時到站彈窗亦同步套用各線專屬色標。',
+    highlightsEn: 'Added exclusive official MTR colors for all 11 Light Rail routes (505, 507, 610, 614, 614P, 615, 615P, 705, 706, 751, 761P) with a collapsible multi-select line picker, automatic station filtering, parallel shared-corridor rendering, and color-coded station ETA popups.',
+    items: [
+      {
+        type: 'feat',
+        zh: '輕鐵 11 線獨立官方專屬顏色＋並行繪製：全部 11 條輕鐵路線各配專屬官方顏色，共軌路段按縮放級別自動並行展開，避免互相重疊。',
+        en: 'All 11 Light Rail routes rendered in exclusive official colors with zoom-aware parallel separation on shared tracks.',
+      },
+      {
+        type: 'feat',
+        zh: '輕鐵揀線器（單選／多選）：於「交通」分頁「輕鐵全部 11 線」下方可自由勾選單一或多條輕鐵路線，單選時自動縮放對焦該路線並只顯示所經輕鐵站。',
+        en: 'Collapsible Light Rail 11-route picker in Transit hub with single/multi-select, station filtering, and single-line auto-fit.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.2',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '升級民政事務總署官方 18 區法定行政區界線：完整覆蓋全港 100% 海岸線、最新填海區及所有離島',
     titleEn: 'Upgraded to Official HKSAR HAD 18 Statutory District Boundaries Covering 100% of Coastlines, Reclamations & Outlying Islands',
     highlightsZh: '將全港 18 區地圖界線全面替換為民政事務總署（HAD）最新官方行政區劃邊界，徹底修正舊版陸地裁切界線導致部分海岸線、最新填海區（灣仔北、西九龍、啟德跑道區、機場三跑、港珠澳大橋人工島、東涌東、將軍澳 137 區）及小型離島未獲涵蓋的現象。',

@@ -44,6 +44,7 @@ import {
 import { GREEN_CATS } from '../data/greenRecyclingMeta';
 import { REGIONS } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
+import { ALL_LIGHT_RAIL_LINES } from '../data/lightRailMeta';
 import { HK_TUNNELS_BRIDGES } from '../data/tunnelsBridgesData';
 import { searchHkGovAddress } from '../services/cityLiveApi';
 import { formatHaWait } from '../services/realtimeApi';
@@ -207,6 +208,9 @@ export default function LeftControlPanel({
   selectedMtrLines,
   onToggleMtrLine,
   onSelectAllMtrLines,
+  selectedLightRailLines,
+  onToggleLightRailLine,
+  onSelectAllLightRailLines,
   cityPlacesData,
   cityPlaceFilters,
   setCityPlaceFilters,
@@ -229,6 +233,7 @@ export default function LeftControlPanel({
   const [alsLoading, setAlsLoading] = useState(false);
   const [activeHub, setActiveHub] = useState('transport');
   const [mtrLinesOpen, setMtrLinesOpen] = useState(false);
+  const [lrtLinesOpen, setLrtLinesOpen] = useState(false);
   const [medicalSubTab, setMedicalSubTab] = useState('clinics'); // 'clinics' | 'ae' | 'private'
   const [medicalQuery, setMedicalQuery] = useState('');
   const effectiveHub = activeHubOverride || activeHub;
@@ -1533,6 +1538,125 @@ export default function LeftControlPanel({
                                 📍 {isZh ? `僅顯示：${singleLine.name_zh}（${singleLine.stations.length} 站）` : `Showing: ${singleLine.name_en} (${singleLine.stations.length} stns)`}
                               </div>
                             )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Collapsible Light Rail 11-Line Exclusive-Color Picker */}
+                  {item.key === 'light_rail' && overlays.light_rail && (() => {
+                    const activeList = selectedLightRailLines?.length
+                      ? selectedLightRailLines
+                      : ALL_LIGHT_RAIL_LINES.map((l) => l.code);
+                    const allSelected = activeList.length === ALL_LIGHT_RAIL_LINES.length;
+                    const singleLine =
+                      activeList.length === 1
+                        ? ALL_LIGHT_RAIL_LINES.find((l) => l.code === activeList[0])
+                        : null;
+                    return (
+                      <div
+                        style={{
+                          margin: '2px 2px 6px',
+                          borderRadius: 9,
+                          border: '1px solid #fde68a',
+                          background: '#fffbeb',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setLrtLinesOpen((v) => !v)}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 6,
+                            padding: '6px 8px',
+                            border: 'none',
+                            background: 'transparent',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          <span style={{ fontSize: 10.8, fontWeight: 700, color: '#92400e', display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <span>🚊</span>
+                            <span>
+                              {isZh
+                                ? (allSelected
+                                    ? '選擇輕鐵路線（11 線分色 · 可多選）'
+                                    : singleLine
+                                      ? `已選：${singleLine.zh}`
+                                      : `已選 ${activeList.length}/11 條輕鐵路線`)
+                                : (allSelected
+                                    ? 'Select Light Rail Routes (11 Colors)'
+                                    : singleLine
+                                      ? `Selected: ${singleLine.en}`
+                                      : `${activeList.length}/11 LRT Routes`)}
+                            </span>
+                          </span>
+                          {lrtLinesOpen ? <ChevronUp size={13} color="#b45309" /> : <ChevronDown size={13} color="#b45309" />}
+                        </button>
+                        {lrtLinesOpen && (
+                          <div style={{ padding: '0 8px 8px', borderTop: '1px solid #fde68a' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '6px 0 5px' }}>
+                              <span style={{ fontSize: 10, color: '#78350f', fontWeight: 600 }}>
+                                {isZh ? '每線專屬官方顏色 · 點擊單選／複選' : 'Official exclusive color per route'}
+                              </span>
+                              {!allSelected && (
+                                <button
+                                  type="button"
+                                  className="chip-pill"
+                                  style={{ padding: '1px 7px', fontSize: 10 }}
+                                  onClick={() => onSelectAllLightRailLines?.()}
+                                >
+                                  {isZh ? '全部 11 線' : 'All 11'}
+                                </button>
+                              )}
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                              {ALL_LIGHT_RAIL_LINES.map((line) => {
+                                const isSelected = activeList.includes(line.code);
+                                return (
+                                  <button
+                                    key={line.code}
+                                    type="button"
+                                    onClick={() => onToggleLightRailLine?.(line.code)}
+                                    title={isZh ? `${line.zh}（點擊單獨查看；再按可複選）` : `${line.en} (Click to toggle)`}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: 5,
+                                      padding: '4px 6px',
+                                      borderRadius: 7,
+                                      border: `1.5px solid ${isSelected ? line.color : '#e2e8f0'}`,
+                                      background: isSelected ? `${line.color}18` : '#ffffff',
+                                      color: isSelected ? '#0f172a' : '#94a3b8',
+                                      fontSize: 10.2,
+                                      fontWeight: isSelected ? 800 : 600,
+                                      cursor: 'pointer',
+                                      textAlign: 'left',
+                                      opacity: isSelected ? 1 : 0.65,
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        width: 9,
+                                        height: 9,
+                                        borderRadius: 999,
+                                        background: line.color,
+                                        flexShrink: 0,
+                                        opacity: isSelected ? 1 : 0.4,
+                                      }}
+                                    />
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {isZh ? line.zh : line.en}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
                         )}
                       </div>

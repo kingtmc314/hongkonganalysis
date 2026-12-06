@@ -25,6 +25,7 @@ import WeatherForecastDrawer from './components/WeatherForecastDrawer';
 import { APP_VERSION } from './data/changelogData';
 import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
 import { ALL_MTR_LINES, MTR_STATIONS } from './data/mtrData';
+import { ALL_LIGHT_RAIL_LINES } from './data/lightRailMeta';
 import {
   fetchCityLiveSnapshot,
   fetchHkEventsSnapshot,
@@ -166,6 +167,7 @@ export default function App() {
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
   const [selectedTrunkNums, setSelectedTrunkNums] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   const [selectedMtrLines, setSelectedMtrLines] = useState(() => ALL_MTR_LINES.map((l) => l.code));
+  const [selectedLightRailLines, setSelectedLightRailLines] = useState(() => ALL_LIGHT_RAIL_LINES.map((l) => l.code));
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
@@ -1114,6 +1116,24 @@ export default function App() {
     setSelectedMtrLines(ALL_MTR_LINES.map((l) => l.code));
   }, []);
 
+  const handleToggleLightRailLine = useCallback((code) => {
+    setOverlays((prev) => (prev.light_rail ? prev : { ...prev, light_rail: true }));
+    const allCodes = ALL_LIGHT_RAIL_LINES.map((l) => l.code);
+    setSelectedLightRailLines((prev) => {
+      if (prev.length === allCodes.length) {
+        return [code];
+      }
+      const next = prev.includes(code)
+        ? prev.filter((c) => c !== code)
+        : [...prev, code];
+      return next.length === 0 ? allCodes : next;
+    });
+  }, []);
+
+  const handleSelectAllLightRailLines = useCallback(() => {
+    setSelectedLightRailLines(ALL_LIGHT_RAIL_LINES.map((l) => l.code));
+  }, []);
+
   const handleToggleTrunkNum = useCallback((num) => {
     setOverlays((prev) => (prev.trunk_routes ? prev : { ...prev, trunk_routes: true }));
     setSelectedTrunkNums((prev) => {
@@ -1354,6 +1374,9 @@ export default function App() {
             selectedMtrLines={selectedMtrLines}
             onToggleMtrLine={handleToggleMtrLine}
             onSelectAllMtrLines={handleSelectAllMtrLines}
+            selectedLightRailLines={selectedLightRailLines}
+            onToggleLightRailLine={handleToggleLightRailLine}
+            onSelectAllLightRailLines={handleSelectAllLightRailLines}
             cityPlacesData={cityPlacesData}
             cityPlaceFilters={cityPlaceFilters}
             setCityPlaceFilters={setCityPlaceFilters}
@@ -1445,6 +1468,7 @@ export default function App() {
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
             selectedMtrLines={selectedMtrLines}
+            selectedLightRailLines={selectedLightRailLines}
             onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
