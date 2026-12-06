@@ -350,7 +350,7 @@ export default function App() {
       fetch('./data/hk-route-index.json?v=1').then((r) => r.json()),
       fetch('./data/hk-energy-stations.json?v=1').then((r) => r.json()),
       fetch('./data/hk-bus-stops.json?v=9').then((r) => r.json()),
-      fetch('./data/hk-light-rail.json?v=10').then((r) => r.json()),
+      fetch('./data/hk-light-rail.json?v=11').then((r) => r.json()),
       fetch('./data/hk-mtr-routes.geojson?v=7').then((r) => r.json()),
     ]).then(([gmbRes, idxRes, engRes, busRes, lrtRes, mtrRes]) => {
       if (gmbRes.status === 'fulfilled') setGmbStops(gmbRes.value);

@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.1.11';
+export const APP_VERSION = 'v4.1.12';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.11',
+    version: 'v4.1.12',
     date: '2026-12-06',
     latest: true,
+    titleZh: '輕鐵三大總站 OSM 精細曲線與月台編號校準：屯門碼頭 1–6 號月台全數獨立對應 + 614P/615P 直通 · 天逸外側 1 號月台（706/751/761P）· 元朗平順接軌',
+    titleEn: 'OSM-Exact Terminus Curves & Platform Numbering: Tuen Mun Ferry Pier Distinct P1–P6 + 614P↔615P Through-Running · Tin Yat Outer P1 (706/751/761P) · Smooth Yuen Long Switches',
+    highlightsZh: '逐一對照 OSM 路軌底圖精細微調三大總站：(1) 屯門碼頭依官方月台編號由東至西嚴格分列 6 條獨立月台軌（1 號 507、2 號 614P、3 號 615P、4 號 614、5 號 610、6 號 615），補齊遺漏的 2 號月台軌並貫通 614P↔615P 直通運行；(2) 天逸站 706、751 及 761P 統一使用最外側東行 1 號月台（706 絕不入總站 4 號月台），同時移除 761P 南端突出斷頭；(3) 元朗站貼合 OSM 彎道平滑進入 1–4 號月台，消除 Z 字折角。',
+    highlightsEn: 'Fine-tuned all three major Light Rail termini directly against OSM rail geometry: (1) Tuen Mun Ferry Pier now cleanly populates all 6 distinct platforms east-to-west (P1 507, P2 614P, P3 615P, P4 614, P5 610, P6 615) with 614P↔615P through-running; (2) Tin Yat aligns 706, 751, and 761P onto the outermost east Platform 1 (706 never enters P4) and removes the 761P southwest stub; (3) Yuen Long smoothly hugs OSM switch curves into Platforms 1–4.',
+    items: [
+      {
+        type: 'fix',
+        zh: '屯門碼頭 1–6 號月台精準編號對應與 614P↔615P 直通：由東至西嚴格對應 1 號（507）、2 號（614P）、3 號（615P）、4 號（614）、5 號（610）、6 號（615）六條獨立 OSM 月台軌，零空軌、零尖角。',
+        en: 'Populated all 6 distinct Tuen Mun Ferry Pier platforms strictly east-to-west (P1 507 -> P6 615) with 614P↔615P through-running.',
+      },
+      {
+        type: 'fix',
+        zh: '天逸外側 1 號月台對齊與除斷頭：706（往天恒）、751 及 761P（落客）齊用最外側東面 1 號月台（706 不入 4 號總站月台），移除 761P 西南突出短線。',
+        en: 'Aligned 706/751/761P onto Tin Yat outermost east Platform 1 (706 stays off P4) and removed the 761P southwest stub.',
+      },
+      {
+        type: 'fix',
+        zh: '元朗站 1–4 號月台 OSM 彎道平滑化：修正東端道岔進入 2／3 號月台及西端 4 號月台出口彎位，全線緊貼 OSM 鐵路曲線。',
+        en: 'Smoothed Yuen Long switch entries into Platforms 1–4 and west exit curves to match OSM rail geometry.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.11',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵三大總站完整掉頭迴圈與真實月台停泊走線（屯門碼頭 1–6 號月台 · 天逸北端迴圈 · 元朗東端水滴形迴圈與 1–5 號月台）',
     titleEn: 'Complete Closed Terminus Turning Loops & Real Platform Tracks at Tuen Mun Ferry Pier (P1–P6), Tin Yat (North Loop + P1/P4/P5) & Yuen Long (East Teardrop Loop + P1–P5)',
     highlightsZh: '徹底消除屯門碼頭、天逸及元朗三大總站的斷頭路軌，依官方時刻表月台分配繪製完整閉合掉頭迴圈：(1) 屯門碼頭全部 6 線（507 1 號、614P 2 號、615P 3 號、614 4 號、610 5 號、615 6 號）完整逆時針繞行海濱迴圈並分流各自月台；(2) 天逸 751／761P 經東側 1 號落客月台繞行北端迴圈再由西側 4／5 號月台開出；(3) 元朗 761P／610／614／615 經北側 5 號落客月台完整繞行東端水滴形掉頭迴圈並精準分流 1、2、3、4 號上客月台。',
