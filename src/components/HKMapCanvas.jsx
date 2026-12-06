@@ -1,13 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Car, Compass, Cross, Footprints, LocateFixed, Plane, ShieldCheck, TrainFront, Trash2, Wind } from 'lucide-react';
+import {
+  AlertTriangle,
+  Car,
+  CloudSun,
+  Compass,
+  Cross,
+  Footprints,
+  Fuel,
+  LocateFixed,
+  Plane,
+  Radio,
+  Search,
+  ShieldCheck,
+  TrainFront,
+  Trash2,
+  Wind,
+} from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
 import { getQueueBadge } from './BorderDrawer';
 import { formatStatusPopupHtml, getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import { getBusRouteFare, getFerryFare, LIGHT_RAIL_FARE, TRAM_FARE } from '../utils/transportFares';
+import { advanceVehiclesTick, estimateAllLiveVehicles } from '../utils/vehicleEstimator';
 import {
   METRIC_BY_KEY,
   getAqhiBadgeStyle,
@@ -88,6 +105,12 @@ export default function HKMapCanvas({
   airportData,
   borderData,
   privateHospitalsData,
+  gmbStops,
+  energyStations,
+  trafficData,
+  cityLive,
+  activeRouteOverlay,
+  activeJourneyOverlay,
   schoolFilters,
   clinicOpenOnly,
   selectedEntity,
@@ -97,14 +120,25 @@ export default function HKMapCanvas({
   selectedHikeObj,
   userLocation,
   locLoading,
+  gpsTracking,
+  gpsFollow,
+  onPauseGpsFollow,
   showNearbyDrawer,
   showRunningDrawer,
   showAirportDrawer,
   showBorderDrawer,
+  showRouteSearchDrawer,
+  showJourneyDrawer,
+  showWeatherDrawer,
+  showAlertsDrawer,
   onLocateMe,
   onOpenRunningDrawer,
   onOpenAirportDrawer,
   onOpenBorderDrawer,
+  onOpenRouteSearch,
+  onOpenJourneyPlanner,
+  onOpenWeatherDrawer,
+  onOpenAlertsDrawer,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -117,6 +151,8 @@ export default function HKMapCanvas({
   const isZh = lang === 'zh';
   const onSelectPoiRef = useRef(onSelectPoi);
   onSelectPoiRef.current = onSelectPoi;
+  const onPauseGpsFollowRef = useRef(onPauseGpsFollow);
+  onPauseGpsFollowRef.current = onPauseGpsFollow;
   const mapElRef = useRef(null);
   const mapRef = useRef(null);
   const tileRef = useRef(null);
@@ -137,6 +173,17 @@ export default function HKMapCanvas({
   const supportLayerRef = useRef(null);
   const schoolsLayerRef = useRef(null);
   const busLayerRef = useRef(null);
+  const gmbLayerRef = useRef(null);
+  const petrolLayerRef = useRef(null);
+  const incidentsLayerRef = useRef(null);
+  const roadworksLayerRef = useRef(null);
+  const waterLayerRef = useRef(null);
+  const powerLayerRef = useRef(null);
+  const camsLayerRef = useRef(null);
+  const routeOverlayLayerRef = useRef(null);
+  const journeyOverlayLayerRef = useRef(null);
+  const liveVehiclesLayerRef = useRef(null);
+  const liveVehiclesStateRef = useRef({ vehicles: [], markerMap: new Map() });
   const cctvLayerRef = useRef(null);
   const extraPoiLayerRef = useRef(null);
   const trunkLayerRef = useRef(null);
@@ -200,23 +247,23 @@ export default function HKMapCanvas({
   }, []);
 
   useEffect(() => {
-    if (overlays.light_rail && !lightRailData) {
-      fetch('./data/hk-light-rail.json')
+    if ((overlays.light_rail || overlays.live_vehicles) && !lightRailData) {
+      fetch('./data/hk-light-rail.json?v=2')
         .then((r) => r.json())
         .then((d) => setLightRailData(d))
         .catch(() => {});
     }
-  }, [overlays.light_rail, lightRailData]);
+  }, [overlays.light_rail, overlays.live_vehicles, lightRailData]);
 
   // Lazy-load Tram/Ferry, Civic POIs, HKMA Banks, Bus Stops, TD CCTV, Trunk Routes & Extra POIs
   useEffect(() => {
-    if ((overlays.tram || overlays.ferry) && !tramFerryData) {
-      fetch('./data/hk-tram-ferry.json')
+    if ((overlays.tram || overlays.ferry || overlays.live_vehicles) && !tramFerryData) {
+      fetch('./data/hk-tram-ferry.json?v=2')
         .then((r) => r.json())
         .then((d) => setTramFerryData(d))
         .catch(() => {});
     }
-  }, [overlays.tram, overlays.ferry, tramFerryData]);
+  }, [overlays.tram, overlays.ferry, overlays.live_vehicles, tramFerryData]);
 
   useEffect(() => {
     const needsCivic =
@@ -246,13 +293,13 @@ export default function HKMapCanvas({
   }, [overlays.banks, bankPois]);
 
   useEffect(() => {
-    if (overlays.bus_stops && !busStops) {
+    if ((overlays.bus_stops || overlays.live_vehicles) && !busStops) {
       fetch('./data/hk-bus-stops.json?v=7')
         .then((r) => r.json())
         .then((d) => setBusStops(d))
         .catch(() => {});
     }
-  }, [overlays.bus_stops, busStops]);
+  }, [overlays.bus_stops, overlays.live_vehicles, busStops]);
 
   useEffect(() => {
     if (overlays.traffic_cctv && !cctvData) {
@@ -325,6 +372,11 @@ export default function HKMapCanvas({
 
     mapRef.current = map;
 
+    const onDragStart = () => {
+      onPauseGpsFollowRef.current?.();
+    };
+    map.on('dragstart', onDragStart);
+
     const handleResize = () => {
       setTimeout(() => map.invalidateSize(), 120);
     };
@@ -332,6 +384,7 @@ export default function HKMapCanvas({
     window.addEventListener('orientationchange', handleResize);
 
     return () => {
+      map.off('dragstart', onDragStart);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
       map.remove();
@@ -405,7 +458,11 @@ export default function HKMapCanvas({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !flyTarget) return;
-    map.flyTo(flyTarget.center, flyTarget.zoom || 13, { duration: 0.75 });
+    if (flyTarget.panOnly) {
+      map.panTo(flyTarget.center, { animate: true, duration: 0.5 });
+    } else {
+      map.flyTo(flyTarget.center, flyTarget.zoom || 13, { duration: 0.75 });
+    }
   }, [flyTarget]);
 
   useEffect(() => {
@@ -2179,7 +2236,7 @@ export default function HKMapCanvas({
     borderLayerRef.current = group;
   }, [overlays.border_ports, borderData, isZh]);
 
-  // Render EV Chargers (52), AED Defibrillators (210) & Pharmacies (98) with Real-Time Open/Closed Status
+  // Render EV Chargers (60 · with tariffs), AED Defibrillators (210) & Pharmacies (98) with Real-Time Open/Closed Status
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -2187,15 +2244,17 @@ export default function HKMapCanvas({
       map.removeLayer(extraPoiLayerRef.current);
       extraPoiLayerRef.current = null;
     }
-    if (!extraPois) return;
+    if (!extraPois && !energyStations) return;
     if (!overlays.ev_chargers && !overlays.aed && !overlays.pharmacies) return;
 
     const group = L.layerGroup();
     const renderer = canvasRendererRef.current;
+    const evList = energyStations?.ev_chargers?.length ? energyStations.ev_chargers : extraPois?.ev_chargers || [];
 
-    if (overlays.ev_chargers && extraPois.ev_chargers?.length) {
-      extraPois.ev_chargers.forEach((p) => {
+    if (overlays.ev_chargers && evList.length) {
+      evList.forEach((p) => {
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('ev_chargers', p, lang));
+        const tarifStr = (isZh ? p.tariffZh : p.tariffEn) || p.sub || '';
         L.circleMarker([p.lat, p.lng], {
           renderer,
           pane: 'poiPane',
@@ -2205,13 +2264,13 @@ export default function HKMapCanvas({
           weight: 1.5,
           fillOpacity: 0.94,
         })
-          .bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><br/><span style="color:#059669;font-weight:700;font-size:11.5px">${p.sub}</span><br/>${stHtml}`)
+          .bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><br/><span style="color:#059669;font-weight:700;font-size:11.5px">${p.speed ? `${p.speed} · ` : ''}${tarifStr}</span><br/>${stHtml}`)
           .on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'ev_chargers' }))
           .addTo(group);
       });
     }
 
-    if (overlays.aed && extraPois.aed?.length) {
+    if (overlays.aed && extraPois?.aed?.length) {
       extraPois.aed.forEach((p) => {
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('aed', p, lang));
         L.circleMarker([p.lat, p.lng], {
@@ -2229,7 +2288,7 @@ export default function HKMapCanvas({
       });
     }
 
-    if (overlays.pharmacies && extraPois.pharmacies?.length) {
+    if (overlays.pharmacies && extraPois?.pharmacies?.length) {
       extraPois.pharmacies.forEach((p) => {
         const stHtml = formatStatusPopupHtml(getFacilityOpenStatus('pharmacies', p, lang));
         L.circleMarker([p.lat, p.lng], {
@@ -2249,9 +2308,410 @@ export default function HKMapCanvas({
 
     group.addTo(map);
     extraPoiLayerRef.current = group;
-  }, [overlays.ev_chargers, overlays.aed, overlays.pharmacies, extraPois, lang, isZh]);
+  }, [overlays.ev_chargers, overlays.aed, overlays.pharmacies, extraPois, energyStations, lang, isZh]);
+
+  // Render Green Minibus (GMB) Stops (4,776 stops across HKI / KLN / NT)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (gmbLayerRef.current) {
+      map.removeLayer(gmbLayerRef.current);
+      gmbLayerRef.current = null;
+    }
+    if (!overlays.gmb_stops || !gmbStops?.length) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+    gmbStops.forEach((st) => {
+      const m = L.circleMarker([st.lat, st.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: 4.5,
+        fillColor: '#059669',
+        color: '#ffffff',
+        weight: 1.2,
+        fillOpacity: 0.92,
+      });
+      const rBadges = (st.routes || []).slice(0, 5).map((r) => r.rno).join(' · ');
+      m.bindPopup(`<strong>🚐 ${isZh ? st.zh : st.en}</strong><br/><span style="font-size:11px;color:#059669;font-weight:700">${isZh ? '途經小巴：' : 'GMB: '}${rBadges}</span>`);
+      m.on('click', () => onSelectPoiRef.current?.({ ...st, name_zh: st.zh, name_en: st.en, overlayKey: 'gmb_stops' }));
+      m.addTo(group);
+    });
+    group.addTo(map);
+    gmbLayerRef.current = group;
+  }, [overlays.gmb_stops, gmbStops, isZh]);
+
+  // Render Petrol & LPG Stations (211 · with Consumer Council Official Fuel Pump Prices)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (petrolLayerRef.current) {
+      map.removeLayer(petrolLayerRef.current);
+      petrolLayerRef.current = null;
+    }
+    const list = energyStations?.petrol_stations;
+    if (!overlays.petrol_stations || !list?.length) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+    list.forEach((st) => {
+      const brandInfo = cityLive?.fuelPrices?.byBrand?.[st.brand];
+      const stdPrice = brandInfo?.fuels?.['Standard Petrol']?.price;
+      const dslPrice = brandInfo?.fuels?.['Diesel']?.price;
+      const priceHtml = stdPrice
+        ? `<div style="font-size:11px;color:#ea580c;font-weight:700;margin-top:2px">${isZh ? '無鉛' : 'Std'} HK$${Number(stdPrice).toFixed(2)}/L · ${isZh ? '柴油' : 'Dsl'} HK$${Number(dslPrice || 0).toFixed(2)}/L</div>`
+        : '';
+      const m = L.circleMarker([st.lat, st.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: 6,
+        fillColor: '#ea580c',
+        color: '#ffffff',
+        weight: 1.6,
+        fillOpacity: 0.94,
+      });
+      m.bindPopup(`<strong>⛽ ${isZh ? st.zh : st.en}</strong>${st.lpg ? ' <span style="background:#dbeafe;color:#1d4ed8;padding:0 4px;border-radius:4px;font-size:10px">LPG</span>' : ''}${priceHtml}`);
+      m.on('click', () => onSelectPoiRef.current?.({ ...st, name_zh: st.zh, name_en: st.en, overlayKey: 'petrol_stations' }));
+      m.addTo(group);
+    });
+    group.addTo(map);
+    petrolLayerRef.current = group;
+  }, [overlays.petrol_stations, energyStations, cityLive, isZh]);
+
+  // Render Live Traffic Incidents, Accidents & Special Traffic News
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (incidentsLayerRef.current) {
+      map.removeLayer(incidentsLayerRef.current);
+      incidentsLayerRef.current = null;
+    }
+    const list = trafficData?.incidents;
+    if (!overlays.traffic_incidents || !list?.length) return;
+
+    const group = L.layerGroup();
+    list.forEach((it) => {
+      if (!Number.isFinite(it.lat) || !Number.isFinite(it.lng)) return;
+      const bg = it.kind === 'accident' ? '#dc2626' : it.kind === 'water_burst' ? '#0284c7' : it.kind === 'closure' ? '#ea580c' : '#4f46e5';
+      const iconChar = it.kind === 'accident' ? '🚨' : it.kind === 'water_burst' ? '💦' : it.kind === 'closure' ? '⛔' : '📢';
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="hk-incident-dot" style="background:${bg};color:${bg}">${iconChar}</div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+      const m = L.marker([it.lat, it.lng], { icon, pane: 'mtrStationPane', zIndexOffset: 650 });
+      m.bindPopup(`<strong>${iconChar} ${isZh ? it.zh : it.en}</strong><div style="font-size:11px;margin-top:3px;max-width:260px">${it.desc || ''}</div>`);
+      m.on('click', () => onSelectPoiRef.current?.({ ...it, overlayKey: 'traffic_incidents' }));
+      m.addTo(group);
+    });
+    group.addTo(map);
+    incidentsLayerRef.current = group;
+  }, [overlays.traffic_incidents, trafficData, isZh]);
+
+  // Render TD Official Roadworks & Closures
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (roadworksLayerRef.current) {
+      map.removeLayer(roadworksLayerRef.current);
+      roadworksLayerRef.current = null;
+    }
+    const list = trafficData?.roadworks;
+    if (!overlays.roadworks || !list?.length) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+    list.forEach((rw) => {
+      if (!Number.isFinite(rw.lat) || !Number.isFinite(rw.lng)) return;
+      const m = L.circleMarker([rw.lat, rw.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: 5.2,
+        fillColor: '#f59e0b',
+        color: '#78350f',
+        weight: 1.5,
+        fillOpacity: 0.9,
+      });
+      m.bindPopup(`<strong>🚧 ${isZh ? rw.zh : rw.en}</strong><br/><span style="font-size:11px;color:#92400e">${isZh ? rw.locDetailZh : rw.locDetailEn}</span><br/><span style="font-size:10px;color:#64748b">${rw.start || ''} → ${rw.end || ''}</span>`);
+      m.on('click', () => onSelectPoiRef.current?.({ ...rw, overlayKey: 'roadworks' }));
+      m.addTo(group);
+    });
+    group.addTo(map);
+    roadworksLayerRef.current = group;
+  }, [overlays.roadworks, trafficData, isZh]);
+
+  // Render WSD Active Water Suspensions
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (waterLayerRef.current) {
+      map.removeLayer(waterLayerRef.current);
+      waterLayerRef.current = null;
+    }
+    const list = cityLive?.waterSuspensions;
+    if (!overlays.water_suspensions || !list?.length) return;
+
+    const group = L.layerGroup();
+    const renderer = canvasRendererRef.current;
+    list.forEach((w) => {
+      if (!Number.isFinite(w.lat) || !Number.isFinite(w.lng)) return;
+      const isEmergency = w.natureEn === 'Emergency';
+      const m = L.circleMarker([w.lat, w.lng], {
+        renderer,
+        pane: 'poiPane',
+        radius: isEmergency ? 6.5 : 5.2,
+        fillColor: isEmergency ? '#dc2626' : '#0284c7',
+        color: '#ffffff',
+        weight: 1.6,
+        fillOpacity: 0.92,
+      });
+      m.bindPopup(`<strong>🚰 ${isZh ? `${w.districtZh} · ${w.waterTypeZh}` : `${w.districtEn} · ${w.waterTypeEn}`}</strong><br/><span style="font-size:11px">${isZh ? w.addrZh : w.addrEn}</span><br/><span style="font-size:10.5px;color:#0284c7">${w.startTime || ''} → ${w.resumeTime || ''}</span>`);
+      m.on('click', () => onSelectPoiRef.current?.({ ...w, zh: `${w.districtZh} ${w.waterTypeZh}停水`, en: `${w.districtEn} Water Suspension`, overlayKey: 'water_suspensions' }));
+      m.addTo(group);
+    });
+    group.addTo(map);
+    waterLayerRef.current = group;
+  }, [overlays.water_suspensions, cityLive, isZh]);
+
+  // Render Power Outage Alerts
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (powerLayerRef.current) {
+      map.removeLayer(powerLayerRef.current);
+      powerLayerRef.current = null;
+    }
+    const list = cityLive?.powerOutages;
+    if (!overlays.power_outages || !list?.length) return;
+
+    const group = L.layerGroup();
+    list.forEach((p) => {
+      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="hk-incident-dot" style="background:#eab308;color:#eab308">⚡</div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+      const m = L.marker([p.lat, p.lng], { icon, pane: 'mtrStationPane', zIndexOffset: 650 });
+      m.bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><div style="font-size:11px;margin-top:3px">${p.desc || ''}</div>`);
+      m.on('click', () => onSelectPoiRef.current?.({ ...p, overlayKey: 'power_outages' }));
+      m.addTo(group);
+    });
+    group.addTo(map);
+    powerLayerRef.current = group;
+  }, [overlays.power_outages, cityLive, isZh]);
+
+  // Render HKO Live Weather Webcams (13 verified camera views)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (camsLayerRef.current) {
+      map.removeLayer(camsLayerRef.current);
+      camsLayerRef.current = null;
+    }
+    const list = cityLive?.weatherCams;
+    if (!overlays.weather_cams || !list?.length) return;
+
+    const group = L.layerGroup();
+    list.forEach((cam) => {
+      if (!Number.isFinite(cam.lat) || !Number.isFinite(cam.lng)) return;
+      const icon = L.divIcon({
+        className: '',
+        html: `<div style="background:#0891b2;color:#fff;border:1.5px solid #fff;border-radius:6px;padding:1px 4px;font-size:11px;font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,0.35)">📷</div>`,
+        iconSize: [24, 20],
+        iconAnchor: [12, 10],
+      });
+      const m = L.marker([cam.lat, cam.lng], { icon, pane: 'mtrStationPane' });
+      m.bindPopup(`<strong>📷 ${isZh ? cam.zh : cam.en}</strong><br/><img src="${cam.url}?t=${Date.now()}" style="width:220px;margin-top:4px;border-radius:6px;display:block" />`);
+      m.on('click', () => onSelectPoiRef.current?.({ ...cam, overlayKey: 'weather_cams' }));
+      m.addTo(group);
+    });
+    group.addTo(map);
+    camsLayerRef.current = group;
+  }, [overlays.weather_cams, cityLive, isZh]);
+
+  // Render Active Searched Route Polyline & Numbered Stops (Req #4)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (routeOverlayLayerRef.current) {
+      map.removeLayer(routeOverlayLayerRef.current);
+      routeOverlayLayerRef.current = null;
+    }
+    if (!activeRouteOverlay?.polyline?.length) return;
+
+    const group = L.layerGroup();
+    const color = activeRouteOverlay.color || '#0b5cab';
+    L.polyline(activeRouteOverlay.polyline, {
+      color: '#ffffff',
+      weight: 8,
+      opacity: 0.9,
+      pane: 'mtrTrackPane',
+    }).addTo(group);
+    const poly = L.polyline(activeRouteOverlay.polyline, {
+      color,
+      weight: 4.5,
+      opacity: 0.95,
+      pane: 'mtrTrackPane',
+    }).addTo(group);
+
+    (activeRouteOverlay.stops || []).forEach((s, idx) => {
+      const m = L.circleMarker([s.lat, s.lng], {
+        pane: 'mtrStationPane',
+        radius: idx === 0 || idx === activeRouteOverlay.stops.length - 1 ? 6.5 : 4.5,
+        fillColor: idx === 0 ? '#16a34a' : idx === activeRouteOverlay.stops.length - 1 ? '#dc2626' : '#ffffff',
+        color,
+        weight: 2,
+        fillOpacity: 1,
+      });
+      m.bindPopup(`<strong>#${s.seq || idx + 1} ${isZh ? s.zh : s.en}</strong>`);
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    routeOverlayLayerRef.current = group;
+    try {
+      map.fitBounds(poly.getBounds(), { padding: [55, 55], maxZoom: 15 });
+    } catch {
+      // ignore invalid bounds
+    }
+  }, [activeRouteOverlay, isZh]);
+
+  // Render Active Journey Planner Route & Legs (Req #5)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (journeyOverlayLayerRef.current) {
+      map.removeLayer(journeyOverlayLayerRef.current);
+      journeyOverlayLayerRef.current = null;
+    }
+    if (!activeJourneyOverlay?.origin || !activeJourneyOverlay?.dest) return;
+
+    const { origin, dest, plan } = activeJourneyOverlay;
+    const group = L.layerGroup();
+    const allCoords = [];
+    (plan?.legs || []).forEach((leg) => {
+      if (!leg.coords?.length) return;
+      leg.coords.forEach((c) => allCoords.push(c));
+      L.polyline(leg.coords, {
+        color: leg.color || '#0b5cab',
+        weight: leg.type === 'walk' ? 4 : 5.5,
+        dashArray: leg.type === 'walk' ? '6 6' : undefined,
+        opacity: 0.92,
+        pane: 'mtrTrackPane',
+      }).addTo(group);
+    });
+
+    const origIcon = L.divIcon({
+      className: '',
+      html: `<div style="background:#16a34a;color:#fff;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)">起點</div>`,
+      iconSize: [42, 22],
+      iconAnchor: [21, 11],
+    });
+    const destIcon = L.divIcon({
+      className: '',
+      html: `<div style="background:#dc2626;color:#fff;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)">終點</div>`,
+      iconSize: [42, 22],
+      iconAnchor: [21, 11],
+    });
+    L.marker([origin.lat, origin.lng], { icon: origIcon, pane: 'mtrStationPane' }).addTo(group);
+    L.marker([dest.lat, dest.lng], { icon: destIcon, pane: 'mtrStationPane' }).addTo(group);
+    allCoords.push([origin.lat, origin.lng], [dest.lat, dest.lng]);
+
+    group.addTo(map);
+    journeyOverlayLayerRef.current = group;
+    if (allCoords.length >= 2) {
+      try {
+        map.fitBounds(L.latLngBounds(allCoords), { padding: [65, 65], maxZoom: 15 });
+      } catch {
+        // ignore bounds error
+      }
+    }
+  }, [activeJourneyOverlay]);
+
+  // Render Live Estimated Vehicle Positions Across All Modes (Req #10)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (liveVehiclesLayerRef.current) {
+      map.removeLayer(liveVehiclesLayerRef.current);
+      liveVehiclesLayerRef.current = null;
+    }
+    liveVehiclesStateRef.current = { vehicles: [], markerMap: new Map() };
+    if (!overlays.live_vehicles) return;
+
+    const group = L.layerGroup().addTo(map);
+    liveVehiclesLayerRef.current = group;
+    let cancelled = false;
+    let moveTimer = null;
+
+    const syncVehicles = async () => {
+      if (cancelled) return;
+      const list = await estimateAllLiveVehicles({
+        tramFerryData,
+        lightRailData,
+        busStops,
+        gmbStops,
+        mapBounds: map.getBounds(),
+        zoom: map.getZoom(),
+        lang,
+      });
+      if (cancelled) return;
+      group.clearLayers();
+      const markerMap = new Map();
+      list.forEach((v) => {
+        const shortRoute = v.route ? String(v.route).slice(0, 6) : '';
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="hk-live-vehicle" style="background:${v.color || '#0b5cab'}">${v.emoji}${shortRoute ? ` <span>${shortRoute}</span>` : ''}</div>`,
+          iconSize: [shortRoute ? 52 : 24, 18],
+          iconAnchor: [shortRoute ? 26 : 12, 9],
+        });
+        const m = L.marker([v.lat, v.lng], { icon, pane: 'mtrStationPane', zIndexOffset: 550 });
+        m.bindPopup(`<strong>${v.label || v.route}</strong>${v.dest ? `<div style="font-size:11px;color:#475569">→ ${v.dest}</div>` : ''}<div style="font-size:10px;color:#64748b">${isZh ? '根據官方實時到站推算位置' : 'Estimated position from live ETAs'}</div>`);
+        m.addTo(group);
+        markerMap.set(v.id, m);
+      });
+      liveVehiclesStateRef.current = { vehicles: list, markerMap };
+    };
+
+    syncVehicles();
+    const resyncTimer = setInterval(syncVehicles, 25000);
+    const tickTimer = setInterval(() => {
+      const state = liveVehiclesStateRef.current;
+      if (!state?.vehicles?.length) return;
+      const next = advanceVehiclesTick(state.vehicles, 2.0);
+      next.forEach((nv) => {
+        const m = state.markerMap.get(nv.id);
+        if (m) m.setLatLng([nv.lat, nv.lng]);
+      });
+      liveVehiclesStateRef.current.vehicles = next;
+    }, 2000);
+
+    const onMoveEnd = () => {
+      if (moveTimer) clearTimeout(moveTimer);
+      moveTimer = setTimeout(syncVehicles, 700);
+    };
+    map.on('moveend', onMoveEnd);
+
+    return () => {
+      cancelled = true;
+      clearInterval(resyncTimer);
+      clearInterval(tickTimer);
+      if (moveTimer) clearTimeout(moveTimer);
+      map.off('moveend', onMoveEnd);
+      if (liveVehiclesLayerRef.current) {
+        map.removeLayer(liveVehiclesLayerRef.current);
+        liveVehiclesLayerRef.current = null;
+      }
+      liveVehiclesStateRef.current = { vehicles: [], markerMap: new Map() };
+    };
+  }, [overlays.live_vehicles, tramFerryData, lightRailData, busStops, gmbStops, lang, isZh]);
 
   // Render User Live GPS Marker + Accuracy Circle
+  // Render User Live GPS Marker + Accuracy Circle + Heading Beacon
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -2273,9 +2733,14 @@ export default function HKMapCanvas({
       }).addTo(group);
     }
 
+    const hasHeading = userLocation.heading != null && !Number.isNaN(userLocation.heading);
+    const headingArrow = hasHeading
+      ? `<span style="position:absolute;top:-7px;left:50%;transform:translateX(-50%) rotate(${Math.round(userLocation.heading)}deg);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #1d4ed8;pointer-events:none"></span>`
+      : '';
+
     const gpsIcon = L.divIcon({
       className: '',
-      html: `<div class="hk-gps-beacon"><span class="hk-gps-ring"></span><span class="hk-gps-core"></span></div>`,
+      html: `<div class="hk-gps-beacon" style="position:relative">${headingArrow}<span class="hk-gps-ring"></span><span class="hk-gps-core"></span></div>`,
       iconSize: [28, 28],
       iconAnchor: [14, 14],
     });
@@ -2284,6 +2749,9 @@ export default function HKMapCanvas({
       icon: gpsIcon,
       zIndexOffset: 900,
     });
+    if (userLocation.speed > 0.5) {
+      m.bindTooltip(`${Math.round(userLocation.speed * 3.6)} km/h`, { direction: 'top', offset: [0, -10] });
+    }
     m.on('click', (e) => {
       L.DomEvent.stopPropagation(e);
       onLocateMe(true);
@@ -2310,8 +2778,53 @@ export default function HKMapCanvas({
           onClick={() => onLocateMe(false)}
           disabled={locLoading}
         >
-          <LocateFixed size={14} color="#2563eb" className={locLoading ? 'spin' : ''} />
-          <span>{isZh ? '我的位置' : 'My Location'}</span>
+          <LocateFixed size={14} color={gpsTracking && !userLocation?.simulated ? '#16a34a' : '#2563eb'} className={locLoading ? 'spin' : ''} />
+          <span>{isZh ? (gpsTracking && !userLocation?.simulated ? '即時位置 ●' : '我的位置') : (gpsTracking && !userLocation?.simulated ? 'Live GPS ●' : 'My Location')}</span>
+        </button>
+
+        <button
+          id="btn-route-search"
+          className={`btn btn-sm hud-card ${showRouteSearchDrawer ? 'btn-active' : ''}`}
+          onClick={onOpenRouteSearch}
+        >
+          <Search size={14} color="#0b5cab" />
+          <span>{isZh ? '搜尋路線' : 'Routes'}</span>
+        </button>
+
+        <button
+          id="btn-journey-planner"
+          className={`btn btn-sm hud-card ${showJourneyDrawer ? 'btn-active' : ''}`}
+          onClick={onOpenJourneyPlanner}
+        >
+          <Compass size={14} color="#059669" />
+          <span>{isZh ? '車程車資' : 'Journey'}</span>
+        </button>
+
+        <button
+          id="btn-weather-forecast"
+          className={`btn btn-sm hud-card ${showWeatherDrawer ? 'btn-active' : ''}`}
+          onClick={onOpenWeatherDrawer}
+        >
+          <CloudSun size={14} color="#0284c7" />
+          <span>{isZh ? '天氣預報' : 'Forecast'}</span>
+        </button>
+
+        <button
+          id="btn-city-alerts"
+          className={`btn btn-sm hud-card ${showAlertsDrawer ? 'btn-active' : ''}`}
+          onClick={onOpenAlertsDrawer}
+        >
+          <AlertTriangle size={14} color="#dc2626" />
+          <span>{isZh ? '意外/停水電' : 'Alerts'}</span>
+        </button>
+
+        <button
+          id="btn-live-vehicles"
+          className={`btn btn-sm hud-card ${overlays.live_vehicles ? 'btn-active' : ''}`}
+          onClick={() => setOverlays((p) => ({ ...p, live_vehicles: !p.live_vehicles }))}
+        >
+          <Radio size={14} color="#4f46e5" />
+          <span>{isZh ? '推算車輛位置' : 'Live Vehicles'}</span>
         </button>
 
         <button
@@ -2378,6 +2891,15 @@ export default function HKMapCanvas({
         >
           <Car size={14} color="#0284c7" />
           <span>{isZh ? '實時車位' : 'Parking'}</span>
+        </button>
+
+        <button
+          id="btn-quick-fuel"
+          className={`btn btn-sm hud-card ${overlays.petrol_stations ? 'btn-active' : ''}`}
+          onClick={() => setOverlays((p) => ({ ...p, petrol_stations: !p.petrol_stations, ev_chargers: !p.petrol_stations ? true : p.ev_chargers }))}
+        >
+          <Fuel size={14} color="#ea580c" />
+          <span>{isZh ? '油站/充電' : 'Fuel/EV'}</span>
         </button>
 
         <button

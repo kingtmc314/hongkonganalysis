@@ -331,3 +331,269 @@ export function getFerryServiceSummary(stop, lang = 'zh') {
   }
   return isZh ? '持牌渡輪 / 街渡碼頭 · 按官方班次表行駛' : 'Licensed Ferry / Kaito Pier · Scheduled service';
 }
+
+/**
+ * Fetch real-time arrivals for any Green Minibus (GMB) stop via data.etagmb.gov.hk (CORS=*).
+ */
+export async function fetchGmbStopLiveEtas(stop, lang = 'zh') {
+  const isZh = lang === 'zh';
+  const sid = stop?.id;
+  if (!sid) return { cards: [] };
+  const routeMetaMap = new Map();
+  (stop.routes || []).forEach((r) => {
+    routeMetaMap.set(`${r.rid}|${r.seq}`, r);
+  });
+
+  try {
+    const res = await fetch(`https://data.etagmb.gov.hk/eta/stop/${sid}`);
+    const json = await res.json();
+    const list = json?.data || [];
+    const cards = [];
+    list.forEach((item) => {
+      if (!item.enabled) return;
+      const meta = routeMetaMap.get(`${item.route_id}|${item.route_seq}`) || (stop.routes || []).find((r) => r.rid === item.route_id);
+      const rno = meta?.rno || String(item.route_id);
+      const dest = meta ? (isZh ? meta.destZh : meta.destEn) : (isZh ? '專線小巴' : 'Green Minibus');
+      const arrivals = (item.eta || []).slice(0, 3).map((e) => ({
+        mins: Math.max(0, Number(e.diff || 0)),
+        clock: fmtHktClock(e.timestamp),
+        rmk: isZh ? (e.remarks_tc || '') : (e.remarks_en || ''),
+      }));
+      if (arrivals.length) {
+        cards.push({
+          op: 'gmb',
+          route: rno,
+          dest,
+          reg: meta?.reg || '',
+          arrivals,
+        });
+      }
+    });
+    cards.sort((a, b) => (a.arrivals[0]?.mins ?? 999) - (b.arrivals[0]?.mins ?? 999));
+    return { cards };
+  } catch {
+    return { cards: [] };
+  }
+}
+
+/**
+ * Classify any HK transit destination string into structured Hong Kong districts/regions (Req #11).
+ */
+export const HK_DEST_AREAS = [
+  { id: 'all', zh: '全部方向', en: 'All Areas', color: '#0b5cab' },
+  { id: 'cwb_hki_e', zh: '銅鑼灣/東區', en: 'CWB / HK East', color: '#0284c7', rx: /銅鑼灣|灣仔|天后|炮台山|北角|鰂魚涌|太古|西灣河|筲箕灣|杏花|柴灣|小西灣|Causeway|North Point|Quarry Bay|Chai Wan|Shau Kei Wan|Siu Sai Wan|Sai Wan Ho|Tai Koo/i },
+  { id: 'central_hki_w', zh: '中環/西環', en: 'Central / HK West', color: '#0369a1', rx: /中環|金鐘|上環|西環|堅尼地城|西營盤|石塘咀|山頂|半山|港澳碼頭|天星碼頭|Central|Admiralty|Sheung Wan|Kennedy Town|Sai Ying Pun|Peak/i },
+  { id: 'southern', zh: '南區/香港仔', en: 'Southern / Aberdeen', color: '#0d9488', rx: /香港仔|鴨脷洲|海怡|利東|黃竹坑|海洋公園|淺水灣|赤柱|石澳|數碼港|華富|薄扶林|Aberdeen|Ap Lei Chau|Stanley|Ocean Park|Cyberport|Wah Fu|Pok Fu Lam/i },
+  { id: 'ytm', zh: '油尖旺', en: 'Yau Tsim Mong', color: '#dc2626', rx: /尖沙咀|佐敦|油麻地|旺角|太子|大角咀|奧運|九龍站|柯士甸|西九龍|紅磡|Tsim Sha Tsui|Jordan|Yau Ma Tei|Mong Kok|Prince Edward|Olympic|Kowloon Station|Hung Hom/i },
+  { id: 'ssp_kc', zh: '深水埗/九龍城', en: 'SSP / Kowloon City', color: '#ea580c', rx: /深水埗|長沙灣|荔枝角|美孚|蘇屋|石硤尾|九龍城|九龍塘|土瓜灣|何文田|啟德|Sham Shui Po|Cheung Sha Wan|Lai Chi Kok|Mei Foo|Kowloon City|Kowloon Tong|Kai Tak|Ho Man Tin/i },
+  { id: 'kln_e', zh: '九龍東/黃大仙', en: 'Kowloon East / WTS', color: '#16a34a', rx: /黃大仙|鑽石山|慈雲山|竹園|彩虹|彩雲|新蒲崗|九龍灣|牛頭角|觀塘|藍田|油塘|鯉魚門|秀茂坪|順天|安達|安泰|Wong Tai Sin|Diamond Hill|Kowloon Bay|Kwun Tong|Lam Tin|Yau Tong|Choi Hung/i },
+  { id: 'tko_sk', zh: '將軍澳/西貢', en: 'TKO / Sai Kung', color: '#7d499d', rx: /將軍澳|康城|寶琳|坑口|調景嶺|尚德|西貢|清水灣|科大|Tseung Kwan O|LOHAS|Po Lam|Hang Hau|Tiu Keng Leng|Sai Kung|Clear Water Bay|HKUST/i },
+  { id: 'shatin_mos', zh: '沙田/馬鞍山', en: 'Sha Tin / Ma On Shan', color: '#c2410c', rx: /沙田|大圍|火炭|馬鞍山|烏溪沙|禾輋|沙角|顯徑|愉翠|大學站|科學園|Sha Tin|Tai Wai|Fo Tan|Ma On Shan|Wu Kai Sha|Science Park/i },
+  { id: 'tp_north', zh: '大埔/北區', en: 'Tai Po / North', color: '#059669', rx: /大埔|太和|大美督|大元|富善|富亨|粉嶺|上水|聯和墟|皇后山|沙頭角|Tai Po|Fanling|Sheung Shui|Queen's Hill|Tai Wo/i },
+  { id: 'tw_kwt', zh: '荃灣/葵青', en: 'Tsuen Wan / Kwai Tsing', color: '#7c3aed', rx: /荃灣|如心|梨木樹|深井|青衣|長安|長亨|美景|葵涌|葵芳|葵興|石籬|安蔭|麗瑤|Tsuen Wan|Tsing Yi|Kwai Chung|Kwai Fong|Kwai Hing/i },
+  { id: 'tuenmun', zh: '屯門', en: 'Tuen Mun', color: '#b45309', rx: /屯門|兆康|良景|田景|山景|大興|蝴蝶|三聖|黃金海岸|置樂|龍鼓灘|曾咀|掃管笏|富泰|和田|菁田|Tuen Mun|Siu Hong|Butterfly|Gold Coast|Fu Tai/i },
+  { id: 'yuenlong_tsw', zh: '元朗/天水圍', en: 'Yuen Long / TSW', color: '#4f46e5', rx: /元朗|朗屏|天水圍|天逸|天恒|天瑞|天慈|天恩|濕地|洪水橋|流浮山|錦上路|八鄉|大棠|Yuen Long|Tin Shui Wai|Long Ping|Hung Shui Kiu|Kam Sheung/i },
+  { id: 'airport_lantau', zh: '機場/大嶼山', en: 'Airport / Lantau', color: '#0891b2', rx: /機場|博覽館|航天城|港珠澳|東涌|滿東|逸東|映灣|欣澳|迪士尼|愉景灣|梅窩|昂坪|大澳|Airport|Expo|Tung Chung|Disneyland|Sunny Bay|Mui Wo|Tai O/i },
+  { id: 'border', zh: '口岸/過境', en: 'Border Checkpoints', color: '#be123c', rx: /羅湖|落馬洲|福田|香園圍|蓮塘|深圳灣|文錦渡|皇崗|高鐵|西九龍站|Lo Wu|Lok Ma Chau|Heung Yuen Wai|Shenzhen Bay|HZMB/i },
+];
+
+export function classifyDestinationArea(destStr = '') {
+  const s = String(destStr || '');
+  for (const area of HK_DEST_AREAS) {
+    if (area.id !== 'all' && area.rx && area.rx.test(s)) {
+      return area;
+    }
+  }
+  return { id: 'other', zh: '其他地區', en: 'Other Areas', color: '#64748b' };
+}
+
+/**
+ * Fetch complete stops list, coordinates, polyline, and live ETAs for any searched transit route (Req #4).
+ */
+export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang = 'zh', helpers = {}) {
+  const isZh = lang === 'zh';
+  const op = routeItem.op;
+  const rt = routeItem.route;
+
+  if (op === 'kmb') {
+    const dir = directionIndex === 0 ? 'outbound' : 'inbound';
+    const [infoRes, rsRes, stopRes, etaRes] = await Promise.all([
+      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/${rt}/${dir}/1`).then((r) => r.json()).catch(() => null),
+      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${rt}/${dir}/1`).then((r) => r.json()).catch(() => null),
+      fetch('https://data.etabus.gov.hk/v1/transport/kmb/stop').then((r) => r.json()).catch(() => null),
+      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-eta/${rt}/1`).then((r) => r.json()).catch(() => null),
+    ]);
+    const stopMap = new Map();
+    (stopRes?.data || []).forEach((s) => stopMap.set(s.stop, s));
+    const stops = (rsRes?.data || []).map((row, idx) => {
+      const m = stopMap.get(row.stop) || {};
+      return {
+        seq: Number(row.seq || idx + 1),
+        id: row.stop,
+        zh: m.name_tc || row.stop,
+        en: m.name_en || row.stop,
+        lat: Number(m.lat),
+        lng: Number(m.long),
+      };
+    }).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+
+    const now = Date.now();
+    const boundChar = directionIndex === 0 ? 'O' : 'I';
+    const etasBySeq = {};
+    (etaRes?.data || []).forEach((e) => {
+      if (e.dir !== boundChar || !e.eta || e.eta_seq > 2) return;
+      const mins = Math.max(0, Math.round((new Date(e.eta).getTime() - now) / 60000));
+      if (mins > 100) return;
+      if (!etasBySeq[e.seq]) etasBySeq[e.seq] = [];
+      etasBySeq[e.seq].push({ mins, clock: fmtHktClock(e.eta) });
+    });
+    const dInfo = infoRes?.data || {};
+    return {
+      op,
+      route: rt,
+      origZh: dInfo.orig_tc || (directionIndex === 0 ? routeItem.origZh : routeItem.destZh),
+      origEn: dInfo.orig_en || (directionIndex === 0 ? routeItem.origEn : routeItem.destEn),
+      destZh: dInfo.dest_tc || (directionIndex === 0 ? routeItem.destZh : routeItem.origZh),
+      destEn: dInfo.dest_en || (directionIndex === 0 ? routeItem.destEn : routeItem.origEn),
+      stops,
+      etasBySeq,
+      polyline: stops.map((s) => [s.lat, s.lng]),
+      color: '#dc2626',
+    };
+  }
+
+  if (op === 'ctb') {
+    const dir = directionIndex === 0 ? 'outbound' : 'inbound';
+    const [infoRes, rsRes] = await Promise.all([
+      fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${rt}`).then((r) => r.json()).catch(() => null),
+      fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${rt}/${dir}`).then((r) => r.json()).catch(() => null),
+    ]);
+    const stopIds = (rsRes?.data || []).map((r) => r.stop).slice(0, 60);
+    const metaResults = await Promise.allSettled(
+      stopIds.map((sid) => fetch(`https://rt.data.gov.hk/v2/transport/citybus/stop/${sid}`).then((r) => r.json()))
+    );
+    const stops = [];
+    metaResults.forEach((r, idx) => {
+      const m = r.status === 'fulfilled' ? r.value?.data : null;
+      if (!m) return;
+      const lat = Number(m.lat);
+      const lng = Number(m.long);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      stops.push({ seq: idx + 1, id: stopIds[idx], zh: m.name_tc || m.name_en, en: m.name_en || m.name_tc, lat, lng });
+    });
+    const dInfo = infoRes?.data || {};
+    const oZh = directionIndex === 0 ? (dInfo.orig_tc || routeItem.origZh) : (dInfo.dest_tc || routeItem.destZh);
+    const dZh = directionIndex === 0 ? (dInfo.dest_tc || routeItem.destZh) : (dInfo.orig_tc || routeItem.origZh);
+    const oEn = directionIndex === 0 ? (dInfo.orig_en || routeItem.origEn) : (dInfo.dest_en || routeItem.destEn);
+    const dEn = directionIndex === 0 ? (dInfo.dest_en || routeItem.destEn) : (dInfo.orig_en || routeItem.origEn);
+    return {
+      op,
+      route: rt,
+      origZh: oZh,
+      origEn: oEn,
+      destZh: dZh,
+      destEn: dEn,
+      stops,
+      etasBySeq: {},
+      polyline: stops.map((s) => [s.lat, s.lng]),
+      color: '#d97706',
+    };
+  }
+
+  if (op === 'gmb' && routeItem.rid) {
+    const seq = directionIndex === 0 ? 1 : 2;
+    const rsRes = await fetch(`https://data.etagmb.gov.hk/route-stop/${routeItem.rid}/${seq}`).then((r) => r.json()).catch(() => null);
+    const rsList = rsRes?.data?.route_stops || [];
+    const coordMap = helpers.gmbCoordMap || new Map();
+    const missing = rsList.filter((s) => !coordMap.has(s.stop_id)).slice(0, 35);
+    if (missing.length) {
+      const fetched = await Promise.allSettled(
+        missing.map((s) => fetch(`https://data.etagmb.gov.hk/stop/${s.stop_id}`).then((r) => r.json()))
+      );
+      fetched.forEach((f, idx) => {
+        const w = f.status === 'fulfilled' ? f.value?.data?.coordinates?.wgs84 : null;
+        if (w) coordMap.set(missing[idx].stop_id, [Number(w.latitude), Number(w.longitude)]);
+      });
+    }
+    let stops = rsList
+      .map((s, idx) => {
+        const pt = coordMap.get(s.stop_id);
+        if (!pt) return null;
+        return { seq: s.stop_seq || idx + 1, id: s.stop_id, zh: s.name_tc || '', en: s.name_en || '', lat: pt[0], lng: pt[1] };
+      })
+      .filter(Boolean);
+
+    // Resilient fallback using pre-indexed local gmbStops when etagmb is unreachable or circular direction differs
+    if (stops.length === 0 && Array.isArray(helpers.gmbStops)) {
+      const candidates = [];
+      helpers.gmbStops.forEach((st) => {
+        const matchExact = (st.routes || []).find((r) => r.rid === routeItem.rid && r.seq === seq);
+        if (matchExact) {
+          candidates.push({ seq: matchExact.sseq || 999, id: st.id, zh: st.zh, en: st.en, lat: st.lat, lng: st.lng });
+        }
+      });
+      if (candidates.length === 0) {
+        helpers.gmbStops.forEach((st) => {
+          const matchAny = (st.routes || []).find((r) => r.rid === routeItem.rid);
+          if (matchAny) {
+            candidates.push({ seq: matchAny.sseq || 999, id: st.id, zh: st.zh, en: st.en, lat: st.lat, lng: st.lng });
+          }
+        });
+      }
+      candidates.sort((a, b) => a.seq - b.seq);
+      stops = candidates.map((s, i) => ({ ...s, seq: i + 1 }));
+    }
+
+    return {
+      op,
+      route: rt,
+      reg: routeItem.reg,
+      rid: routeItem.rid,
+      origZh: directionIndex === 0 ? routeItem.origZh : routeItem.destZh,
+      origEn: directionIndex === 0 ? routeItem.origEn : routeItem.destEn,
+      destZh: directionIndex === 0 ? routeItem.destZh : routeItem.origZh,
+      destEn: directionIndex === 0 ? routeItem.destEn : routeItem.origEn,
+      stops,
+      etasBySeq: {},
+      polyline: stops.map((s) => [s.lat, s.lng]),
+      color: '#16a34a',
+    };
+  }
+
+  if (op === 'mtr' && helpers.mtrLineMap?.[rt]) {
+    const line = helpers.mtrLineMap[rt];
+    const codes = directionIndex === 0 ? line.stations : [...line.stations].reverse();
+    const stops = codes
+      .map((c, idx) => {
+        const st = helpers.mtrStations?.[c];
+        return st ? { seq: idx + 1, id: c, zh: st.name_zh, en: st.name_en, lat: st.lat, lng: st.lng } : null;
+      })
+      .filter(Boolean);
+    return {
+      op,
+      route: rt,
+      origZh: stops[0]?.zh || routeItem.origZh,
+      origEn: stops[0]?.en || routeItem.origEn,
+      destZh: stops[stops.length - 1]?.zh || routeItem.destZh,
+      destEn: stops[stops.length - 1]?.en || routeItem.destEn,
+      stops,
+      etasBySeq: {},
+      polyline: stops.map((s) => [s.lat, s.lng]),
+      color: line.color || '#0075c2',
+    };
+  }
+
+  return {
+    op,
+    route: rt,
+    origZh: routeItem.origZh || '',
+    origEn: routeItem.origEn || '',
+    destZh: routeItem.destZh || '',
+    destEn: routeItem.destEn || '',
+    stops: [],
+    etasBySeq: {},
+    polyline: [],
+    color: '#0b5cab',
+  };
+}
+

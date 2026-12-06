@@ -1,12 +1,16 @@
 import {
   AlertTriangle,
   BarChart3,
+  CloudSun,
+  Compass,
+  Fuel,
   GitCompareArrows,
   Globe,
   Map as MapIcon,
   Menu,
   Plane,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -21,11 +25,18 @@ export default function TopBar({
   liveData,
   flightsData,
   borderData,
+  weatherSuite,
+  trafficData,
+  cityLive,
   loadingLive,
   onRefreshLive,
   territorySummary,
   onToggleSidebar,
   onQuickAction,
+  onOpenWeatherDrawer,
+  onOpenAlertsDrawer,
+  onOpenRouteSearch,
+  onOpenJourneyPlanner,
 }) {
   const isZh = lang === 'zh';
   const aqhiStyle = getAqhiBadgeStyle(territorySummary.avgAqhi);
@@ -42,6 +53,26 @@ export default function TopBar({
   const totalFlights =
     (flightsData?.departures?.length || 0) + (flightsData?.arrivals?.length || 0);
   const totalBorderPax = borderData?.summary?.totalAll || 0;
+
+  const activeWarnings = weatherSuite?.warnings?.length ? weatherSuite.warnings : (liveData?.warnings || []);
+  const warningCount = activeWarnings.length;
+  const incidents = trafficData?.incidents || [];
+  const latestIncident = incidents.find((i) => i.kind === 'accident' || i.kind === 'closure') || incidents[0] || null;
+  const roadworksCount = trafficData?.roadworks?.length || 0;
+  const waterCount = cityLive?.waterSuspensions?.length || 0;
+  const powerCount = cityLive?.powerOutages?.length || 0;
+  const alertCount = incidents.length + waterCount + powerCount;
+  const topTunnel = (trafficData?.journeyTimes || [])[0] || null;
+
+  let lowestPetrol = null;
+  if (cityLive?.fuelPrices?.byBrand) {
+    Object.values(cityLive.fuelPrices.byBrand).forEach((b) => {
+      const p = Number(b?.fuels?.['Standard Petrol']?.price);
+      if (Number.isFinite(p) && p > 0 && (lowestPetrol === null || p < lowestPetrol)) {
+        lowestPetrol = p;
+      }
+    });
+  }
 
   return (
     <>
@@ -263,6 +294,48 @@ export default function TopBar({
         <button
           type="button"
           className="kpi-item kpi-btn"
+          onClick={() => onOpenWeatherDrawer?.()}
+          title={isZh ? '打開香港天文台 9 天天氣預報、警告與鏡頭' : 'Open HKO 9-Day Weather Forecast & Cams'}
+        >
+          <CloudSun size={12} color="#0284c7" />
+          <span className="kpi-label">{isZh ? '9天預報' : '9-Day'}</span>
+          <span className="kpi-value num" style={{ color: warningCount > 0 ? '#b45309' : '#0284c7' }}>
+            {warningCount > 0 ? `⚠️ ${warningCount}` : (isZh ? '查看' : 'View')}
+          </span>
+        </button>
+        <div className="kpi-divider" />
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onOpenAlertsDrawer?.()}
+          title={isZh ? '打開交通意外、道路維修、停水、停電即時監察' : 'Open Live Traffic, Water & Power Alerts'}
+        >
+          <AlertTriangle size={12} color={alertCount > 0 ? '#dc2626' : '#64748b'} />
+          <span className="kpi-label">{isZh ? '意外/停水電' : 'Alerts'}</span>
+          <span className="kpi-value num" style={{ color: alertCount > 0 ? '#dc2626' : '#0f766e' }}>
+            {alertCount}
+          </span>
+        </button>
+        <div className="kpi-divider" />
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
+          onClick={() => onQuickAction?.('energy')}
+          title={isZh ? '顯示全港油站、消委會牌價及 EV 充電站' : 'Show Petrol Stations & EV Chargers'}
+        >
+          <Fuel size={12} color="#ea580c" />
+          <span className="kpi-label">{isZh ? '無鉛油價' : 'Petrol'}</span>
+          <span className="kpi-value num" style={{ color: '#ea580c' }}>
+            {lowestPetrol ? `$${lowestPetrol.toFixed(2)}/L` : '211站'}
+          </span>
+        </button>
+        <div className="kpi-divider" />
+
+        <button
+          type="button"
+          className="kpi-item kpi-btn"
           onClick={() => onQuickAction?.('finder')}
           title={isZh ? '點擊打開買樓/租樓預算與校網選區器' : 'Open Smart Property & School Net Finder'}
         >
@@ -272,16 +345,87 @@ export default function TopBar({
           </span>
         </button>
 
-        {liveData?.warnings?.length > 0 && (
+        {activeWarnings.length > 0 && (
           <>
             <div className="kpi-divider" />
-            <div className="kpi-item">
+            <button
+              type="button"
+              className="kpi-item kpi-btn"
+              onClick={() => onOpenWeatherDrawer?.()}
+            >
               <span className="warn-chip">
                 <AlertTriangle size={12} />
-                {liveData.warnings.map((w) => w.name).join(' · ')}
+                {activeWarnings.map((w) => w.name).join(' · ')}
               </span>
-            </div>
+            </button>
           </>
+        )}
+      </div>
+
+      {/* Live City & Traffic Ticker Strip */}
+      <div className="city-ticker" aria-label="Live City Alerts & Transit Ticker">
+        <button
+          type="button"
+          className="city-ticker-item ticker-action"
+          onClick={() => onOpenRouteSearch?.()}
+        >
+          <Search size={11} />
+          <span>{isZh ? '全港搜尋路線 (2,296)' : 'Search Routes'}</span>
+        </button>
+
+        <button
+          type="button"
+          className="city-ticker-item ticker-action"
+          onClick={() => onOpenJourneyPlanner?.()}
+        >
+          <Compass size={11} />
+          <span>{isZh ? '車程/步行/車資計算' : 'Journey & Fare'}</span>
+        </button>
+
+        <button
+          type="button"
+          className="city-ticker-item"
+          onClick={() => onOpenAlertsDrawer?.()}
+          style={{ color: incidents.length > 0 ? '#dc2626' : '#0f766e' }}
+        >
+          <span>
+            {latestIncident
+              ? `🚨 ${isZh ? '特別交通：' : 'Traffic: '}${latestIncident.zh || latestIncident.en}`
+              : `🟢 ${isZh ? '全港主幹道交通消息正常' : 'Traffic News Normal'}`}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="city-ticker-item"
+          onClick={() => onOpenAlertsDrawer?.()}
+        >
+          <span>
+            🚰 {isZh ? `停水通知 ${waterCount}` : `Water Notices ${waterCount}`} · 🚧 {isZh ? `道路工程 ${roadworksCount}` : `Roadworks ${roadworksCount}`} · ⚡ {isZh ? `停電 ${powerCount}` : `Power ${powerCount}`}
+          </span>
+        </button>
+
+        {topTunnel && (
+          <button
+            type="button"
+            className="city-ticker-item num"
+            onClick={() => onOpenAlertsDrawer?.()}
+          >
+            <span>
+              🚇 {isZh ? topTunnel.labelZh : topTunnel.labelEn}: <strong>{topTunnel.mins}{isZh ? '分' : 'm'}</strong>
+            </span>
+          </button>
+        )}
+
+        {activeWarnings.length > 0 && (
+          <button
+            type="button"
+            className="city-ticker-item"
+            style={{ color: '#b45309', background: '#fffbeb', borderColor: '#fde68a' }}
+            onClick={() => onOpenWeatherDrawer?.()}
+          >
+            <span>⚠️ {activeWarnings.map((w) => w.name).join(' · ')}</span>
+          </button>
         )}
       </div>
     </>

@@ -1,20 +1,29 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, GitCompareArrows, Map as MapIcon, Sparkles } from 'lucide-react';
 import AirportDrawer from './components/AirportDrawer';
 import AnalyticsView from './components/AnalyticsView';
 import BorderDrawer from './components/BorderDrawer';
+import CityAlertsDrawer from './components/CityAlertsDrawer';
 import ComparisonView from './components/ComparisonView';
 import HKMapCanvas from './components/HKMapCanvas';
 import InspectorDrawer from './components/InspectorDrawer';
+import JourneyPlannerDrawer from './components/JourneyPlannerDrawer';
 import LeftControlPanel from './components/LeftControlPanel';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import PoiDetailDrawer from './components/PoiDetailDrawer';
+import RouteSearchDrawer from './components/RouteSearchDrawer';
 import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
 import TopBar from './components/TopBar';
+import WeatherForecastDrawer from './components/WeatherForecastDrawer';
 import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
 import { MTR_STATIONS } from './data/mtrData';
+import {
+  fetchCityLiveSnapshot,
+  fetchTrafficAndRoadworks,
+  fetchWeatherForecastSuite,
+} from './services/cityLiveApi';
 import { fetchAllRealtimeData } from './services/realtimeApi';
 
 export default function App() {
@@ -32,10 +41,15 @@ export default function App() {
     weather: true,
     light_rail: true,
     bus_stops: false,
+    gmb_stops: false,
+    live_vehicles: false,
+    traffic_incidents: false,
+    roadworks: false,
     trunk_routes: false,
     traffic_cctv: false,
     airport: false,
     ev_chargers: false,
+    petrol_stations: false,
     tram: false,
     ferry: false,
     carparks: false,
@@ -48,6 +62,9 @@ export default function App() {
     fitness_247: false,
     sports_lockers: false,
     aqhi: false,
+    water_suspensions: false,
+    power_outages: false,
+    weather_cams: false,
     green_stations: false,
     recycling: false,
     nature: false,
@@ -77,6 +94,14 @@ export default function App() {
   const [borderData, setBorderData] = useState(null);
   const [refreshingBorder, setRefreshingBorder] = useState(false);
   const [privateHospitalsData, setPrivateHospitalsData] = useState(null);
+  const [gmbStops, setGmbStops] = useState(null);
+  const [routeIndex, setRouteIndex] = useState(null);
+  const [energyStations, setEnergyStations] = useState(null);
+  const [busStopsAll, setBusStopsAll] = useState(null);
+  const [weatherSuite, setWeatherSuite] = useState(null);
+  const [trafficData, setTrafficData] = useState(null);
+  const [cityLive, setCityLive] = useState(null);
+  const [activeScenario, setActiveScenario] = useState('overview');
   const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
   const [selectedTrunkNums, setSelectedTrunkNums] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -89,11 +114,27 @@ export default function App() {
   const [showRunningDrawer, setShowRunningDrawer] = useState(false);
   const [showAirportDrawer, setShowAirportDrawer] = useState(false);
   const [showBorderDrawer, setShowBorderDrawer] = useState(false);
+  const [showRouteSearchDrawer, setShowRouteSearchDrawer] = useState(false);
+  const [showJourneyDrawer, setShowJourneyDrawer] = useState(false);
+  const [showWeatherDrawer, setShowWeatherDrawer] = useState(false);
+  const [showAlertsDrawer, setShowAlertsDrawer] = useState(false);
+  const [activeRouteOverlay, setActiveRouteOverlay] = useState(null);
+  const [activeJourneyOverlay, setActiveJourneyOverlay] = useState(null);
+  const [journeyDest, setJourneyDest] = useState(null);
   const [selectedPoi, setSelectedPoi] = useState(null);
-  const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, simulated? }
+  const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, heading?, speed?, simulated? }
   const [locLoading, setLocLoading] = useState(false);
   const [locError, setLocError] = useState(null);
+  const [gpsTracking, setGpsTracking] = useState(false);
+  const [gpsFollow, setGpsFollow] = useState(false);
   const [showNearbyDrawer, setShowNearbyDrawer] = useState(false);
+
+  const gpsWatchIdRef = useRef(null);
+  const gpsFollowRef = useRef(false);
+  const firstGpsFixRef = useRef(false);
+  const userLocationRef = useRef(null);
+  userLocationRef.current = userLocation;
+  gpsFollowRef.current = gpsFollow;
 
   const [flyTarget, setFlyTarget] = useState(null);
   const [compareIds, setCompareIds] = useState([
@@ -113,6 +154,21 @@ export default function App() {
       setLoadingLive(false);
     }
   }, []);
+
+  const loadCityIntelligence = useCallback(async () => {
+    try {
+      const [ws, td, cl] = await Promise.allSettled([
+        fetchWeatherForecastSuite(lang),
+        fetchTrafficAndRoadworks(lang),
+        fetchCityLiveSnapshot(),
+      ]);
+      if (ws.status === 'fulfilled' && ws.value) setWeatherSuite(ws.value);
+      if (td.status === 'fulfilled' && td.value) setTrafficData(td.value);
+      if (cl.status === 'fulfilled' && cl.value) setCityLive(cl.value);
+    } catch (err) {
+      console.error('City intelligence load failed:', err);
+    }
+  }, [lang]);
 
   const refreshBorderData = useCallback(async () => {
     setRefreshingBorder(true);
@@ -163,6 +219,12 @@ export default function App() {
   }, [loadLive]);
 
   useEffect(() => {
+    loadCityIntelligence();
+    const timer = setInterval(loadCityIntelligence, 3 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [loadCityIntelligence]);
+
+  useEffect(() => {
     fetch('./data/hk-fitness-running.json?v=4')
       .then((r) => r.json())
       .then((data) => setFitnessData(data))
@@ -182,6 +244,18 @@ export default function App() {
       .then((r) => r.json())
       .then((data) => setPrivateHospitalsData(data))
       .catch((err) => console.error('Failed to load private hospitals dataset:', err));
+
+    Promise.allSettled([
+      fetch('./data/hk-gmb-stops.json?v=1').then((r) => r.json()),
+      fetch('./data/hk-route-index.json?v=1').then((r) => r.json()),
+      fetch('./data/hk-energy-stations.json?v=1').then((r) => r.json()),
+      fetch('./data/hk-bus-stops.json?v=7').then((r) => r.json()),
+    ]).then(([gmbRes, idxRes, engRes, busRes]) => {
+      if (gmbRes.status === 'fulfilled') setGmbStops(gmbRes.value);
+      if (idxRes.status === 'fulfilled') setRouteIndex(idxRes.value);
+      if (engRes.status === 'fulfilled') setEnergyStations(engRes.value);
+      if (busRes.status === 'fulfilled') setBusStopsAll(busRes.value);
+    });
 
     refreshBorderData();
     refreshFlightsData();
@@ -283,14 +357,23 @@ export default function App() {
     };
   }, [enrichedDistricts]);
 
-  const handleSelectEntity = useCallback((entity) => {
-    if (!entity) return;
+  const closeAllDrawers = useCallback(() => {
     setSelectedPoi(null);
+    setSelectedKey(null);
     setSelectedMtrStation(null);
     setShowNearbyDrawer(false);
     setShowRunningDrawer(false);
     setShowAirportDrawer(false);
     setShowBorderDrawer(false);
+    setShowRouteSearchDrawer(false);
+    setShowJourneyDrawer(false);
+    setShowWeatherDrawer(false);
+    setShowAlertsDrawer(false);
+  }, []);
+
+  const handleSelectEntity = useCallback((entity) => {
+    if (!entity) return;
+    closeAllDrawers();
     setSelectedKey({ level: entity.level, id: entity.id });
     if (entity.level === 'subdistrict') {
       setGeoLevel('subdistrict');
@@ -300,16 +383,11 @@ export default function App() {
     } else if (entity.center) {
       setFlyTarget({ center: entity.center, zoom: 13, ts: Date.now() });
     }
-  }, []);
+  }, [closeAllDrawers]);
 
   const handleSelectMtrStation = useCallback((code) => {
     if (!code) return;
-    setSelectedPoi(null);
-    setSelectedKey(null);
-    setShowNearbyDrawer(false);
-    setShowRunningDrawer(false);
-    setShowAirportDrawer(false);
-    setShowBorderDrawer(false);
+    closeAllDrawers();
     setSelectedMtrStation(code);
     setActiveView('map');
     setOverlays((prev) => (prev.mtr ? prev : { ...prev, mtr: true }));
@@ -317,67 +395,99 @@ export default function App() {
     if (st) {
       setFlyTarget({ center: [st.lat, st.lng], zoom: 14, ts: Date.now() });
     }
-  }, []);
+  }, [closeAllDrawers]);
 
   const handleOpenRunningDrawer = useCallback(() => {
-    setSelectedPoi(null);
-    setSelectedKey(null);
-    setSelectedMtrStation(null);
-    setShowNearbyDrawer(false);
-    setShowAirportDrawer(false);
-    setShowBorderDrawer(false);
-    setShowRunningDrawer((v) => {
-      const next = !v;
-      if (next) {
-        setOverlays((prev) => ({ ...prev, running_routes: true }));
-      }
-      return next;
-    });
+    const next = !showRunningDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowRunningDrawer(true);
+      setOverlays((prev) => ({ ...prev, running_routes: true }));
+    }
     setActiveView('map');
-  }, []);
+  }, [showRunningDrawer, closeAllDrawers]);
 
   const handleOpenAirportDrawer = useCallback(() => {
-    setSelectedPoi(null);
-    setSelectedKey(null);
-    setSelectedMtrStation(null);
-    setShowNearbyDrawer(false);
-    setShowRunningDrawer(false);
-    setShowBorderDrawer(false);
-    setShowAirportDrawer((v) => {
-      const next = !v;
-      if (next) {
-        setOverlays((prev) => ({ ...prev, airport: true }));
-        setFlyTarget({ center: [22.3145, 113.9365], zoom: 14, ts: Date.now() });
-      }
-      return next;
-    });
+    const next = !showAirportDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowAirportDrawer(true);
+      setOverlays((prev) => ({ ...prev, airport: true }));
+      setFlyTarget({ center: [22.3145, 113.9365], zoom: 14, ts: Date.now() });
+    }
     setActiveView('map');
-  }, []);
+  }, [showAirportDrawer, closeAllDrawers]);
 
   const handleOpenBorderDrawer = useCallback(() => {
-    setSelectedPoi(null);
-    setSelectedKey(null);
-    setSelectedMtrStation(null);
-    setShowNearbyDrawer(false);
-    setShowRunningDrawer(false);
-    setShowAirportDrawer(false);
-    setShowBorderDrawer((v) => {
-      const next = !v;
-      if (next) {
-        setOverlays((prev) => ({ ...prev, border_ports: true }));
-        setFlyTarget({ center: [22.46, 114.08], zoom: 11, ts: Date.now() });
-      }
-      return next;
-    });
+    const next = !showBorderDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowBorderDrawer(true);
+      setOverlays((prev) => ({ ...prev, border_ports: true }));
+      setFlyTarget({ center: [22.46, 114.08], zoom: 11, ts: Date.now() });
+    }
     setActiveView('map');
-  }, []);
+  }, [showBorderDrawer, closeAllDrawers]);
+
+  const handleOpenRouteSearch = useCallback(() => {
+    const next = !showRouteSearchDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowRouteSearchDrawer(true);
+    } else {
+      setActiveRouteOverlay(null);
+    }
+    setActiveView('map');
+  }, [showRouteSearchDrawer, closeAllDrawers]);
+
+  const handleOpenJourneyPlanner = useCallback(() => {
+    const next = !showJourneyDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowJourneyDrawer(true);
+    } else {
+      setActiveJourneyOverlay(null);
+    }
+    setActiveView('map');
+  }, [showJourneyDrawer, closeAllDrawers]);
+
+  const handlePlanJourneyTo = useCallback((destObj) => {
+    if (!destObj) return;
+    closeAllDrawers();
+    setJourneyDest(destObj);
+    setShowJourneyDrawer(true);
+    setActiveView('map');
+  }, [closeAllDrawers]);
+
+  const handleOpenWeatherDrawer = useCallback(() => {
+    const next = !showWeatherDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowWeatherDrawer(true);
+      setOverlays((prev) => ({ ...prev, weather: true, weather_cams: true }));
+    }
+    setActiveView('map');
+  }, [showWeatherDrawer, closeAllDrawers]);
+
+  const handleOpenAlertsDrawer = useCallback(() => {
+    const next = !showAlertsDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowAlertsDrawer(true);
+      setOverlays((prev) => ({
+        ...prev,
+        traffic_incidents: true,
+        roadworks: true,
+        water_suspensions: true,
+        power_outages: true,
+      }));
+    }
+    setActiveView('map');
+  }, [showAlertsDrawer, closeAllDrawers]);
 
   const handleSelectRunRoute = useCallback((route) => {
     if (!route) return;
-    setSelectedKey(null);
-    setSelectedMtrStation(null);
-    setShowNearbyDrawer(false);
-    setShowAirportDrawer(false);
+    closeAllDrawers();
     setShowRunningDrawer(true);
     setSelectedHikeId(null);
     setSelectedHikeObj(null);
@@ -396,7 +506,7 @@ export default function App() {
       }
       return next;
     });
-  }, []);
+  }, [closeAllDrawers]);
 
   const handleSelectHike = useCallback((hike) => {
     if (!hike) {
@@ -404,10 +514,7 @@ export default function App() {
       setSelectedHikeObj(null);
       return;
     }
-    setSelectedKey(null);
-    setSelectedMtrStation(null);
-    setShowNearbyDrawer(false);
-    setShowAirportDrawer(false);
+    closeAllDrawers();
     setShowRunningDrawer(true);
     setSelectedRunRouteId(null);
     setSelectedHikeId((prev) => {
@@ -423,7 +530,7 @@ export default function App() {
       }
       return next;
     });
-  }, []);
+  }, [closeAllDrawers]);
 
   const handleEnableRunnerKit = useCallback(() => {
     setOverlays((prev) => ({
@@ -440,75 +547,224 @@ export default function App() {
     }));
   }, []);
 
-  const handleLocateMe = useCallback(
-    (justOpenIfCached = false) => {
-      setSelectedKey(null);
-      setSelectedMtrStation(null);
-      setShowRunningDrawer(false);
-      setShowAirportDrawer(false);
-      setShowBorderDrawer(false);
-      setShowNearbyDrawer(true);
-      setActiveView('map');
-      setLocError(null);
-
-      if (justOpenIfCached && userLocation) {
-        setFlyTarget({ center: [userLocation.lat, userLocation.lng], zoom: 15, ts: Date.now() });
-        return;
-      }
-
+  const startGpsWatch = useCallback(
+    ({ openDrawer = false, recenter = false } = {}) => {
       if (!navigator.geolocation) {
-        setLocError(
-          lang === 'zh'
-            ? '此瀏覽器不支援 GPS 定位，請改用下方模擬地點或更新瀏覽器。'
-            : 'Geolocation is not supported by this browser.'
-        );
+        if (openDrawer) {
+          setLocError(
+            lang === 'zh'
+              ? '此瀏覽器不支援 GPS 定位，請改用模擬地點或更新瀏覽器。'
+              : 'Geolocation is not supported by this browser.'
+          );
+        }
         return;
       }
 
-      setLocLoading(true);
-      navigator.geolocation.getCurrentPosition(
+      if (gpsWatchIdRef.current != null) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+        gpsWatchIdRef.current = null;
+      }
+
+      if (recenter) {
+        firstGpsFixRef.current = true;
+        gpsFollowRef.current = true;
+        setGpsFollow(true);
+        setLocLoading(true);
+      }
+
+      const id = navigator.geolocation.watchPosition(
         (pos) => {
           const loc = {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
             accuracy: pos.coords.accuracy,
+            heading: pos.coords.heading,
+            speed: pos.coords.speed,
+            ts: Date.now(),
             simulated: false,
           };
           setUserLocation(loc);
+          setGpsTracking(true);
           setLocLoading(false);
-          setFlyTarget({ center: [loc.lat, loc.lng], zoom: 15, ts: Date.now() });
+          setLocError(null);
+
+          if (firstGpsFixRef.current) {
+            firstGpsFixRef.current = false;
+            setFlyTarget({ center: [loc.lat, loc.lng], zoom: 15, ts: Date.now() });
+          } else if (gpsFollowRef.current) {
+            setFlyTarget({ center: [loc.lat, loc.lng], panOnly: true, ts: Date.now() });
+          }
         },
         (err) => {
           setLocLoading(false);
-          setLocError(
-            lang === 'zh'
-              ? err.code === 1
-                ? '定位權限被拒絕。請於瀏覽器設定允許位置存取，或直接點選香港熱門地點體驗附近實時數據。'
-                : '暫時未能取得 GPS 訊號，請稍後重試。'
-              : err.message || 'Unable to retrieve your location.'
-          );
-          // Provide Central fallback location if none yet so user can still explore immediately
-          setUserLocation((prev) =>
-            prev || { lat: 22.2819, lng: 114.1582, accuracy: 80, simulated: true }
-          );
+          setGpsTracking(false);
+          if (openDrawer || !userLocationRef.current) {
+            setLocError(
+              lang === 'zh'
+                ? err.code === 1
+                  ? '定位權限被拒絕。請於瀏覽器設定允許位置存取，或直接點選香港熱門地點體驗附近實時數據。'
+                  : '暫時未能取得 GPS 訊號，請稍後重試。'
+                : err.message || 'Unable to retrieve your location.'
+            );
+            setUserLocation((prev) =>
+              prev || { lat: 22.2819, lng: 114.1582, accuracy: 80, simulated: true }
+            );
+          }
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 4000 }
       );
+      gpsWatchIdRef.current = id;
     },
-    [lang, userLocation]
+    [lang]
+  );
+
+  // Automatically start continuous device GPS tracking on mount if permission is already granted
+  useEffect(() => {
+    let active = true;
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'geolocation' })
+        .then((perm) => {
+          if (active && perm.state === 'granted' && gpsWatchIdRef.current == null) {
+            startGpsWatch({ openDrawer: false, recenter: false });
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+      if (gpsWatchIdRef.current != null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+        gpsWatchIdRef.current = null;
+      }
+    };
+  }, [startGpsWatch]);
+
+  const handleLocateMe = useCallback(
+    (justOpenIfCached = false) => {
+      closeAllDrawers();
+      setShowNearbyDrawer(true);
+      setActiveView('map');
+      setLocError(null);
+      setGpsFollow(true);
+      gpsFollowRef.current = true;
+
+      if (justOpenIfCached && userLocation) {
+        setFlyTarget({ center: [userLocation.lat, userLocation.lng], zoom: 15, ts: Date.now() });
+        if (gpsWatchIdRef.current == null && !userLocation.simulated) {
+          startGpsWatch({ openDrawer: true, recenter: false });
+        }
+        return;
+      }
+
+      if (gpsWatchIdRef.current != null && userLocation && !userLocation.simulated) {
+        setFlyTarget({ center: [userLocation.lat, userLocation.lng], zoom: 15, ts: Date.now() });
+        return;
+      }
+
+      startGpsWatch({ openDrawer: true, recenter: true });
+    },
+    [closeAllDrawers, startGpsWatch, userLocation]
   );
 
   const handleSimulateLocation = useCallback((lat, lng) => {
+    if (gpsWatchIdRef.current != null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+      gpsWatchIdRef.current = null;
+    }
+    setGpsTracking(false);
+    setGpsFollow(false);
+    gpsFollowRef.current = false;
     setLocError(null);
-    setSelectedPoi(null);
-    setShowRunningDrawer(false);
-    setShowAirportDrawer(false);
-    setShowBorderDrawer(false);
+    closeAllDrawers();
     setUserLocation({ lat, lng, accuracy: 50, simulated: true });
     setShowNearbyDrawer(true);
     setActiveView('map');
     setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
-  }, []);
+  }, [closeAllDrawers]);
+
+  const applyScenarioMode = useCallback(
+    (modeId) => {
+      setActiveScenario(modeId);
+      setActiveView('map');
+      if (modeId === 'overview') {
+        closeAllDrawers();
+        setOverlays((p) => ({
+          ...p,
+          mtr: true,
+          light_rail: true,
+          weather: true,
+          traffic_incidents: false,
+          roadworks: false,
+          water_suspensions: false,
+          power_outages: false,
+          petrol_stations: false,
+          gmb_stops: false,
+          live_vehicles: false,
+        }));
+      } else if (modeId === 'transit') {
+        closeAllDrawers();
+        setOverlays((p) => ({
+          ...p,
+          mtr: true,
+          light_rail: true,
+          bus_stops: true,
+          gmb_stops: true,
+          trunk_routes: true,
+          ferry: true,
+          live_vehicles: true,
+        }));
+      } else if (modeId === 'weather') {
+        closeAllDrawers();
+        setShowWeatherDrawer(true);
+        setOverlays((p) => ({
+          ...p,
+          weather: true,
+          weather_cams: true,
+          aqhi: true,
+        }));
+      } else if (modeId === 'alerts') {
+        closeAllDrawers();
+        setShowAlertsDrawer(true);
+        setOverlays((p) => ({
+          ...p,
+          traffic_incidents: true,
+          roadworks: true,
+          water_suspensions: true,
+          power_outages: true,
+          trunk_routes: true,
+        }));
+      } else if (modeId === 'medical') {
+        closeAllDrawers();
+        setOverlays((p) => ({
+          ...p,
+          hospitals: true,
+          private_hospitals: true,
+          clinics: true,
+          aed: true,
+        }));
+      } else if (modeId === 'energy') {
+        closeAllDrawers();
+        setOverlays((p) => ({
+          ...p,
+          petrol_stations: true,
+          ev_chargers: true,
+          carparks: true,
+        }));
+      } else if (modeId === 'borders') {
+        closeAllDrawers();
+        setShowBorderDrawer(true);
+        setOverlays((p) => ({
+          ...p,
+          border_ports: true,
+          airport: true,
+          mtr: true,
+        }));
+        setFlyTarget({ center: [22.42, 114.05], zoom: 11, ts: Date.now() });
+      }
+    },
+    [closeAllDrawers]
+  );
 
   const handleToggleTrunkNum = useCallback((num) => {
     setOverlays((prev) => (prev.trunk_routes ? prev : { ...prev, trunk_routes: true }));
@@ -545,6 +801,13 @@ export default function App() {
         handleOpenAirportDrawer();
       } else if (action === 'border') {
         handleOpenBorderDrawer();
+      } else if (action === 'forecast') {
+        handleOpenWeatherDrawer();
+      } else if (action === 'alerts') {
+        handleOpenAlertsDrawer();
+      } else if (action === 'energy') {
+        setActiveView('map');
+        setOverlays((p) => ({ ...p, petrol_stations: true, ev_chargers: true }));
       } else if (action === 'finder') {
         setActiveView('finder');
       } else if (action === 'population') {
@@ -564,7 +827,7 @@ export default function App() {
         setOverlays((p) => ({ ...p, carparks: true }));
       }
     },
-    [handleOpenAirportDrawer, handleOpenBorderDrawer]
+    [handleOpenAirportDrawer, handleOpenBorderDrawer, handleOpenWeatherDrawer, handleOpenAlertsDrawer]
   );
 
   const handleSelectPoi = useCallback((poi) => {
@@ -613,11 +876,21 @@ export default function App() {
         liveData={liveData}
         flightsData={flightsData}
         borderData={borderData}
+        weatherSuite={weatherSuite}
+        trafficData={trafficData}
+        cityLive={cityLive}
         loadingLive={loadingLive}
-        onRefreshLive={loadLive}
+        onRefreshLive={() => {
+          loadLive();
+          loadCityIntelligence();
+        }}
         territorySummary={territorySummary}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
         onQuickAction={handleTopBarQuickAction}
+        onOpenWeatherDrawer={handleOpenWeatherDrawer}
+        onOpenAlertsDrawer={handleOpenAlertsDrawer}
+        onOpenRouteSearch={handleOpenRouteSearch}
+        onOpenJourneyPlanner={handleOpenJourneyPlanner}
       />
 
       {activeView === 'map' && (
@@ -654,11 +927,17 @@ export default function App() {
             privateHospitalsData={privateHospitalsData}
             clinicOpenOnly={clinicOpenOnly}
             setClinicOpenOnly={setClinicOpenOnly}
+            activeScenario={activeScenario}
+            onSelectScenarioMode={applyScenarioMode}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
             onOpenRunningDrawer={handleOpenRunningDrawer}
             onOpenAirportDrawer={handleOpenAirportDrawer}
             onOpenBorderDrawer={handleOpenBorderDrawer}
+            onOpenRouteSearch={handleOpenRouteSearch}
+            onOpenJourneyPlanner={handleOpenJourneyPlanner}
+            onOpenWeatherDrawer={handleOpenWeatherDrawer}
+            onOpenAlertsDrawer={handleOpenAlertsDrawer}
             selectedTrunkNums={selectedTrunkNums}
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
@@ -688,6 +967,12 @@ export default function App() {
             airportData={airportData}
             borderData={borderData}
             privateHospitalsData={privateHospitalsData}
+            gmbStops={gmbStops}
+            energyStations={energyStations}
+            trafficData={trafficData}
+            cityLive={cityLive}
+            activeRouteOverlay={activeRouteOverlay}
+            activeJourneyOverlay={activeJourneyOverlay}
             schoolFilters={schoolFilters}
             clinicOpenOnly={clinicOpenOnly}
             selectedEntity={selectedEntity}
@@ -697,14 +982,25 @@ export default function App() {
             selectedHikeObj={selectedHikeObj}
             userLocation={userLocation}
             locLoading={locLoading}
+            gpsTracking={gpsTracking}
+            gpsFollow={gpsFollow}
+            onPauseGpsFollow={() => setGpsFollow(false)}
             showNearbyDrawer={showNearbyDrawer}
             showRunningDrawer={showRunningDrawer}
             showAirportDrawer={showAirportDrawer}
             showBorderDrawer={showBorderDrawer}
+            showRouteSearchDrawer={showRouteSearchDrawer}
+            showJourneyDrawer={showJourneyDrawer}
+            showWeatherDrawer={showWeatherDrawer}
+            showAlertsDrawer={showAlertsDrawer}
             onLocateMe={handleLocateMe}
             onOpenRunningDrawer={handleOpenRunningDrawer}
             onOpenAirportDrawer={handleOpenAirportDrawer}
             onOpenBorderDrawer={handleOpenBorderDrawer}
+            onOpenRouteSearch={handleOpenRouteSearch}
+            onOpenJourneyPlanner={handleOpenJourneyPlanner}
+            onOpenWeatherDrawer={handleOpenWeatherDrawer}
+            onOpenAlertsDrawer={handleOpenAlertsDrawer}
             selectedTrunkNums={selectedTrunkNums}
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
@@ -722,8 +1018,13 @@ export default function App() {
               userLocation={userLocation}
               districts={enrichedDistricts}
               subdistricts={enrichedSubdistricts}
+              fuelPrices={cityLive?.fuelPrices}
               hasReturnDrawer={Boolean(
-                showBorderDrawer ||
+                showRouteSearchDrawer ||
+                  showJourneyDrawer ||
+                  showWeatherDrawer ||
+                  showAlertsDrawer ||
+                  showBorderDrawer ||
                   showAirportDrawer ||
                   showRunningDrawer ||
                   showNearbyDrawer ||
@@ -732,12 +1033,67 @@ export default function App() {
               )}
               onSelectMtrStation={handleSelectMtrStation}
               onSimulateLocation={handleSimulateLocation}
+              onPlanJourneyTo={handlePlanJourneyTo}
               onRecenter={(lat, lng) => setFlyTarget({ center: [lat, lng], zoom: 17, ts: Date.now() })}
               onClose={() => setSelectedPoi(null)}
             />
           )}
 
-          {!selectedPoi && showBorderDrawer && (
+          {!selectedPoi && showRouteSearchDrawer && (
+            <RouteSearchDrawer
+              lang={lang}
+              routeIndex={routeIndex}
+              gmbStops={gmbStops}
+              activeRouteOverlay={activeRouteOverlay}
+              onSetRouteOverlay={setActiveRouteOverlay}
+              onFocusPoi={handleFocusPoi}
+              onSelectMtrStation={handleSelectMtrStation}
+              onClose={() => {
+                setShowRouteSearchDrawer(false);
+                setActiveRouteOverlay(null);
+              }}
+            />
+          )}
+
+          {!selectedPoi && !showRouteSearchDrawer && showJourneyDrawer && (
+            <JourneyPlannerDrawer
+              lang={lang}
+              userLocation={userLocation}
+              busStops={busStopsAll}
+              gmbStops={gmbStops}
+              initialDest={journeyDest}
+              onSetJourneyOverlay={setActiveJourneyOverlay}
+              onLocateMe={() => handleLocateMe(false)}
+              onClose={() => {
+                setShowJourneyDrawer(false);
+                setActiveJourneyOverlay(null);
+              }}
+            />
+          )}
+
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && showWeatherDrawer && (
+            <WeatherForecastDrawer
+              lang={lang}
+              weatherSuite={weatherSuite}
+              weatherCams={cityLive?.weatherCams}
+              onFocusPoi={handleFocusPoi}
+              onRefreshWeather={loadCityIntelligence}
+              onClose={() => setShowWeatherDrawer(false)}
+            />
+          )}
+
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && showAlertsDrawer && (
+            <CityAlertsDrawer
+              lang={lang}
+              trafficData={trafficData}
+              cityLive={cityLive}
+              onFocusPoi={handleFocusPoi}
+              onRefreshAll={loadCityIntelligence}
+              onClose={() => setShowAlertsDrawer(false)}
+            />
+          )}
+
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && !showAlertsDrawer && showBorderDrawer && (
             <BorderDrawer
               lang={lang}
               borderData={borderData}
@@ -751,7 +1107,7 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showBorderDrawer && showAirportDrawer && (
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && !showAlertsDrawer && !showBorderDrawer && showAirportDrawer && (
             <AirportDrawer
               lang={lang}
               airportData={airportData}
@@ -766,7 +1122,7 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showBorderDrawer && !showAirportDrawer && showRunningDrawer && (
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && !showAlertsDrawer && !showBorderDrawer && !showAirportDrawer && showRunningDrawer && (
             <SmartRunningDrawer
               lang={lang}
               fitnessData={fitnessData}
@@ -784,14 +1140,18 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && showNearbyDrawer && (
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && !showAlertsDrawer && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && showNearbyDrawer && (
             <NearbyLocationDrawer
               lang={lang}
               userLocation={userLocation}
               locLoading={locLoading}
               locError={locError}
+              gpsTracking={gpsTracking}
+              gpsFollow={gpsFollow}
+              onToggleGpsFollow={() => setGpsFollow((v) => !v)}
               onLocateMe={() => handleLocateMe(false)}
               onSimulateLocation={handleSimulateLocation}
+              onPlanJourneyTo={handlePlanJourneyTo}
               districts={enrichedDistricts}
               subdistricts={enrichedSubdistricts}
               liveData={liveData}
@@ -799,6 +1159,9 @@ export default function App() {
               supportData={supportData}
               schoolsData={schoolsData}
               privateHospitalsData={privateHospitalsData}
+              gmbStops={gmbStops}
+              energyStations={energyStations}
+              cityLive={cityLive}
               onSelectEntity={handleSelectEntity}
               onSelectMtrStation={handleSelectMtrStation}
               onSelectRunRoute={handleSelectRunRoute}
@@ -807,7 +1170,7 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && !showAlertsDrawer && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
             <MtrLiveDrawer
               lang={lang}
               stationCode={selectedMtrStation}
@@ -816,7 +1179,7 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && !showAlertsDrawer && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && !selectedMtrStation && selectedEntity && (
             <InspectorDrawer
               lang={lang}
               entity={selectedEntity}

@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Building2,
   ChevronDown,
   ChevronUp,
   Clock,
+  CloudSun,
+  Compass,
   Footprints,
   GraduationCap,
   HeartPulse,
@@ -38,24 +41,29 @@ const TRUNK_ROUTE_META = [
 ];
 
 const HUB_TABS = [
-  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers'] },
+  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
-  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'aqhi', 'green_stations', 'recycling', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
+  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
 
 const HUB_LAYERS = {
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
-    { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (2,963)', en: 'KMB · CTB · NLB · MTR Bus Live (2,963)', dot: '#dc2626', live: true },
+    { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (5,586)', en: 'KMB · CTB · NLB · MTR Bus Live (5,586)', dot: '#dc2626', live: true },
+    { key: 'gmb_stops', zh: '綠色專線小巴 實時站 (4,776)', en: 'Green Minibus Stops Live (4,776)', dot: '#059669', live: true },
+    { key: 'live_vehicles', zh: '全港交通工具 實時推算位置', en: 'Estimated Live Vehicle Positions', dot: '#4f46e5', live: true },
+    { key: 'traffic_incidents', zh: '交通意外及特別交通消息', en: 'Traffic Accidents & Special News', dot: '#ef4444', live: true },
+    { key: 'roadworks', zh: '運輸署道路工程 / 封路維修', en: 'TD Roadworks & Lane Closures', dot: '#f59e0b', live: true },
     { key: 'trunk_routes', zh: '1–10號公路幹線 + 實時擠塞路況', en: 'Routes 1–10 + Live Traffic Speed', dot: '#16a34a', live: true },
     { key: 'traffic_cctv', zh: '運輸署實時交通快拍 CCTV (1,013)', en: 'TD Live Traffic CCTV (1,013)', dot: '#0284c7', live: true },
     { key: 'border_ports', zh: '全港出入境口岸 實時輪候與人流 (12)', en: 'Border Control Points Live Flow (12)', dot: '#0f766e', live: true },
     { key: 'airport', zh: '香港國際機場 (實時航班 + 65巴士線)', en: 'HK Intl Airport (Live Flights + 65 Buses)', dot: '#0369a1', live: true },
     { key: 'carparks', zh: '實時停車場空位 (576+)', en: 'Live Carparks (576+)', dot: '#0ea5e9', live: true },
-    { key: 'ev_chargers', zh: '全港電動車充電站 快/中充 (52)', en: 'EV Charging Stations (52)', dot: '#10b981' },
+    { key: 'petrol_stations', zh: '全港油站 / LPG 加氣站 (211 · 消委會油價)', en: 'Petrol & LPG Stations (211 · Pump Prices)', dot: '#ea580c', live: true },
+    { key: 'ev_chargers', zh: '全港電動車充電站 快/中充 (60 · 含收費)', en: 'EV Charging Stations (60 · Tariffs)', dot: '#10b981' },
     { key: 'tram', zh: '香港電車路線 + 115 站 ($3.3)', en: 'HK Tramways (6 Lines / $3.3)', dot: '#047857' },
     { key: 'ferry', zh: '渡輪航線 + 77 碼頭 (含船費)', en: 'Ferry Routes & 77 Piers (Fares)', dot: '#0284c7' },
   ],
@@ -79,7 +87,10 @@ const HUB_LAYERS = {
   ],
   civic: [
     { key: 'weather', zh: '天文台實時氣溫站 (25)', en: 'HKO Live Weather (25)', dot: '#0b5cab', live: true },
+    { key: 'weather_cams', zh: '天文台實時天氣鏡頭 (13)', en: 'HKO Live Weather Webcams (13)', dot: '#0891b2', live: true },
     { key: 'aqhi', zh: '環保署實時空氣 AQHI (18)', en: 'EPD Live AQHI (18)', dot: '#10b981', live: true },
+    { key: 'water_suspensions', zh: '水務署停水位置 (實時)', en: 'WSD Water Suspensions (Live)', dot: '#0284c7', live: true },
+    { key: 'power_outages', zh: '停電 / 電力事故監察', en: 'Power Outage Monitor', dot: '#eab308', live: true },
     { key: 'green_stations', zh: '綠在區區 回收環保站 (95)', en: 'GREEN@COMMUNITY (95)', dot: '#16a34a' },
     { key: 'recycling', zh: '社區回收點 (174)', en: 'Recycling Points (174)', dot: '#65a30d' },
     { key: 'banks', zh: '金管局全港銀行分行 (1,051)', en: 'All HKMA Bank Branches (1,051)', dot: '#b45309' },
@@ -115,11 +126,17 @@ export default function LeftControlPanel({
   privateHospitalsData,
   clinicOpenOnly,
   setClinicOpenOnly,
+  activeScenario,
+  onSelectScenarioMode,
   onSelectEntity,
   onSelectMtrStation,
   onOpenRunningDrawer,
   onOpenAirportDrawer,
   onOpenBorderDrawer,
+  onOpenRouteSearch,
+  onOpenJourneyPlanner,
+  onOpenWeatherDrawer,
+  onOpenAlertsDrawer,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -364,6 +381,38 @@ export default function LeftControlPanel({
           </div>
         )}
       </div>
+
+      {/* Scenario Mode Presets Strip (Req #1/#2) */}
+      {onSelectScenarioMode && (
+        <div className="sidebar-section">
+          <div className="section-title">
+            <span>{isZh ? '快捷情境模式 (一鍵圖層預設)' : 'Quick Scenario Presets'}</span>
+          </div>
+          <div className="scenario-strip">
+            {[
+              { id: 'overview', zh: '🗺️ 總覽', en: '🗺️ Overview' },
+              { id: 'transit', zh: '🚆 交通實時', en: '🚆 Transit' },
+              { id: 'weather', zh: '🌦️ 天氣預報', en: '🌦️ Weather' },
+              { id: 'alerts', zh: '🚨 意外/停水電', en: '🚨 Alerts' },
+              { id: 'medical', zh: '🏥 醫療急症', en: '🏥 Medical' },
+              { id: 'energy', zh: '⛽ 油站/充電', en: '⛽ Energy' },
+              { id: 'borders', zh: '🛂 口岸機場', en: '🛂 Borders' },
+            ].map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                className={`scenario-chip ${activeScenario === sc.id ? 'active' : ''}`}
+                onClick={() => {
+                  onSelectScenarioMode(sc.id);
+                  onCloseSidebar();
+                }}
+              >
+                {isZh ? sc.zh : sc.en}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Geographic Granularity: Regional + 18 Districts + 54 Sub-Districts */}
       <div className="sidebar-section">
@@ -868,11 +917,39 @@ export default function LeftControlPanel({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {activeHub === 'transport' && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
-                {onOpenAirportDrawer && (
+                {onOpenRouteSearch && (
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
                     style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.5 }}
+                    onClick={() => {
+                      onOpenRouteSearch();
+                      onCloseSidebar();
+                    }}
+                  >
+                    <Search size={12} />
+                    <span>{isZh ? '搜尋全港路線' : 'Route Search'}</span>
+                  </button>
+                )}
+                {onOpenJourneyPlanner && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.5, background: '#ecfdf5', borderColor: '#6ee7b7', color: '#047857', fontWeight: 700 }}
+                    onClick={() => {
+                      onOpenJourneyPlanner();
+                      onCloseSidebar();
+                    }}
+                  >
+                    <Compass size={12} />
+                    <span>{isZh ? '車程/步行/車資' : 'Journey & Fare'}</span>
+                  </button>
+                )}
+                {onOpenAirportDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.5, borderColor: '#0369a1', color: '#0369a1', fontWeight: 700 }}
                     onClick={() => {
                       onOpenAirportDrawer();
                       onCloseSidebar();
@@ -894,6 +971,39 @@ export default function LeftControlPanel({
                   >
                     <ShieldCheck size={12} />
                     <span>{isZh ? '口岸實時人流' : 'Border Live'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {activeHub === 'civic' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                {onOpenWeatherDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.5 }}
+                    onClick={() => {
+                      onOpenWeatherDrawer();
+                      onCloseSidebar();
+                    }}
+                  >
+                    <CloudSun size={12} />
+                    <span>{isZh ? '9天預報/鏡頭' : 'Weather/Cams'}</span>
+                  </button>
+                )}
+                {onOpenAlertsDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.5, background: '#fef2f2', borderColor: '#fca5a5', color: '#dc2626', fontWeight: 700 }}
+                    onClick={() => {
+                      onOpenAlertsDrawer();
+                      onCloseSidebar();
+                    }}
+                  >
+                    <AlertTriangle size={12} />
+                    <span>{isZh ? '意外/停水電' : 'City Alerts'}</span>
                   </button>
                 )}
               </div>

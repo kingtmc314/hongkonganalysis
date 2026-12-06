@@ -21,7 +21,9 @@ import { formatHaWait } from '../services/realtimeApi';
 import { getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import {
   BUS_OP_META,
+  classifyDestinationArea,
   fetchBusStopLiveEtas,
+  fetchGmbStopLiveEtas,
   fetchLightRailLiveEtas,
   formatBearingDir,
   getFerryServiceSummary,
@@ -60,8 +62,12 @@ export default function NearbyLocationDrawer({
   userLocation,
   locLoading,
   locError,
+  gpsTracking,
+  gpsFollow,
+  onToggleGpsFollow,
   onLocateMe,
   onSimulateLocation,
+  onPlanJourneyTo,
   districts,
   subdistricts,
   liveData,
@@ -69,6 +75,9 @@ export default function NearbyLocationDrawer({
   supportData,
   schoolsData,
   privateHospitalsData,
+  gmbStops,
+  energyStations,
+  cityLive,
   onSelectEntity,
   onSelectMtrStation,
   onSelectRunRoute,
@@ -93,8 +102,8 @@ export default function NearbyLocationDrawer({
     Promise.allSettled([
       fetch('./data/hk-civic-pois.json').then((r) => r.json()),
       fetch('./data/hk-banks.json').then((r) => r.json()),
-      fetch('./data/hk-light-rail.json').then((r) => r.json()),
-      fetch('./data/hk-tram-ferry.json').then((r) => r.json()),
+      fetch('./data/hk-light-rail.json?v=2').then((r) => r.json()),
+      fetch('./data/hk-tram-ferry.json?v=2').then((r) => r.json()),
       fetch('./data/hk-bus-stops.json?v=7').then((r) => r.json()),
       fetch('./data/hk-traffic-cctv.json').then((r) => r.json()),
       fetch('./data/hk-extra-pois.json').then((r) => r.json()),
@@ -163,15 +172,26 @@ export default function NearbyLocationDrawer({
       pt,
       4
     );
+    const nearestGmb = topNearest(
+      (gmbStops || []).map((g) => ({ ...g, name_zh: g.zh, name_en: g.en })),
+      pt,
+      4
+    );
     const nearestCctv = topNearest(
       (extraData.cctv || []).map((c) => ({ ...c, name_zh: c.zh, name_en: c.en })),
       pt,
       2
     );
+    const evList = energyStations?.ev_chargers?.length ? energyStations.ev_chargers : extraData.extraPois?.ev_chargers || [];
     const nearestEv = topNearest(
-      (extraData.extraPois?.ev_chargers || []).map((p) => ({ ...p, name_zh: p.zh, name_en: p.en })),
+      evList.map((p) => ({ ...p, name_zh: p.zh, name_en: p.en })),
       pt,
-      2
+      3
+    );
+    const nearestPetrol = topNearest(
+      (energyStations?.petrol_stations || []).map((p) => ({ ...p, name_zh: p.zh, name_en: p.en })),
+      pt,
+      3
     );
     const nearestAed = topNearest(
       (extraData.extraPois?.aed || []).map((p) => ({ ...p, name_zh: p.zh, name_en: p.en })),
@@ -242,8 +262,10 @@ export default function NearbyLocationDrawer({
       nearestMtr,
       nearestLrt,
       nearestBus,
+      nearestGmb,
       nearestCctv,
       nearestEv,
+      nearestPetrol,
       nearestTram,
       nearestFerry,
       nearestCarparks,
@@ -270,19 +292,21 @@ export default function NearbyLocationDrawer({
       nearestSchools,
       nearestNature,
     };
-  }, [userLocation, districts, subdistricts, liveData, fitnessData, supportData, schoolsData, privateHospitalsData, extraData]);
+  }, [userLocation, districts, subdistricts, liveData, fitnessData, supportData, schoolsData, privateHospitalsData, extraData, gmbStops, energyStations]);
 
   const aqhiStyle = getAqhiBadgeStyle(nearby?.nearestAqhi?.aqhi);
 
-  // Live Transport ETAs (MTR + Bus + Light Rail) directly inside "My Location"
+  // Live Transport ETAs (MTR + Bus + GMB + Light Rail) directly inside "My Location"
   const [liveTransport, setLiveTransport] = useState({
     loading: false,
     updatedAt: '',
     mtr: {},
     bus: {},
+    gmb: {},
     lrt: {},
   });
   const [expandedBusStops, setExpandedBusStops] = useState({});
+  const [destAreaFilter, setDestAreaFilter] = useState('all');
   const [transportRefreshTick, setTransportRefreshTick] = useState(0);
 
   const visibleMtr = useMemo(() => {
@@ -295,24 +319,45 @@ export default function NearbyLocationDrawer({
     return tab === 'all' ? nearby.nearestBus.slice(0, 2) : nearby.nearestBus;
   }, [nearby, tab]);
 
+  const visibleGmb = useMemo(() => {
+    if (!nearby?.nearestGmb?.length) return [];
+    return tab === 'all' ? nearby.nearestGmb.slice(0, 2) : nearby.nearestGmb;
+  }, [nearby, tab]);
+
   const visibleLrt = useMemo(() => {
     if (!nearby?.nearestLrt?.length) return [];
     return tab === 'all' ? nearby.nearestLrt.slice(0, 2) : nearby.nearestLrt;
   }, [nearby, tab]);
 
+  const busDestAreas = useMemo(() => {
+    const counts = new Map();
+    visibleBus.forEach((st) => {
+      const cards = liveTransport.bus[st.id]?.cards || [];
+      cards.forEach((c) => {
+        const ar = classifyDestinationArea(c.dest);
+        if (ar.id === 'other') return;
+        const prev = counts.get(ar.id);
+        if (prev) prev.count += 1;
+        else counts.set(ar.id, { ...ar, count: 1 });
+      });
+    });
+    return Array.from(counts.values()).sort((a, b) => b.count - a.count);
+  }, [visibleBus, liveTransport.bus]);
+
   const transportTargetKey = useMemo(() => {
     const mKey = visibleMtr.map((s) => s.code).join(',');
     const bKey = visibleBus.map((s) => s.id).join(',');
+    const gKey = visibleGmb.map((s) => s.id).join(',');
     const lKey = visibleLrt.map((s) => s.id).join(',');
-    return `${mKey}|${bKey}|${lKey}|${lang}`;
-  }, [visibleMtr, visibleBus, visibleLrt, lang]);
+    return `${mKey}|${bKey}|${gKey}|${lKey}|${lang}`;
+  }, [visibleMtr, visibleBus, visibleGmb, visibleLrt, lang]);
 
   const fetchAllNearbyTransport = useCallback(async () => {
     if (tab !== 'all' && tab !== 'transport') return;
-    if (!visibleMtr.length && !visibleBus.length && !visibleLrt.length) return;
+    if (!visibleMtr.length && !visibleBus.length && !visibleGmb.length && !visibleLrt.length) return;
     setLiveTransport((prev) => ({ ...prev, loading: true }));
 
-    const [mtrResults, busResults, lrtResults] = await Promise.all([
+    const [mtrResults, busResults, gmbResults, lrtResults] = await Promise.all([
       Promise.allSettled(
         visibleMtr.map(async (st) => ({
           code: st.code,
@@ -323,6 +368,12 @@ export default function NearbyLocationDrawer({
         visibleBus.map(async (stop) => ({
           id: stop.id,
           data: await fetchBusStopLiveEtas(stop, lang),
+        }))
+      ),
+      Promise.allSettled(
+        visibleGmb.map(async (stop) => ({
+          id: stop.id,
+          data: await fetchGmbStopLiveEtas(stop, lang),
         }))
       ),
       Promise.allSettled(
@@ -340,6 +391,10 @@ export default function NearbyLocationDrawer({
     const nextBus = {};
     busResults.forEach((r) => {
       if (r.status === 'fulfilled') nextBus[r.value.id] = r.value.data;
+    });
+    const nextGmb = {};
+    gmbResults.forEach((r) => {
+      if (r.status === 'fulfilled') nextGmb[r.value.id] = r.value.data;
     });
     const nextLrt = {};
     lrtResults.forEach((r) => {
@@ -359,9 +414,10 @@ export default function NearbyLocationDrawer({
       updatedAt: nowStr,
       mtr: nextMtr,
       bus: nextBus,
+      gmb: nextGmb,
       lrt: nextLrt,
     });
-  }, [tab, visibleMtr, visibleBus, visibleLrt, lang]);
+  }, [tab, visibleMtr, visibleBus, visibleGmb, visibleLrt, lang]);
 
   useEffect(() => {
     if (tab !== 'all' && tab !== 'transport') return;
@@ -379,7 +435,7 @@ export default function NearbyLocationDrawer({
   const renderPoiGroup = (titleZh, titleEn, emoji, color, overlayKey, items, subtitleFn) => {
     if (!items?.length) return null;
     const displayItems = tab === 'all' ? items.slice(0, 2) : items;
-    const showHours = !['light_rail', 'tram', 'ferry', 'bus_stops', 'traffic_cctv'].includes(overlayKey);
+    const showHours = !['light_rail', 'tram', 'ferry', 'bus_stops', 'gmb_stops', 'petrol_stations', 'traffic_cctv'].includes(overlayKey);
     return (
       <div>
         <div className="section-title" style={{ marginBottom: 5 }}>
@@ -462,7 +518,7 @@ export default function NearbyLocationDrawer({
         </div>
 
         <div className="inspector-title-row">
-          <div>
+          <div style={{ minWidth: 0, flex: 1 }}>
             <h2 className="inspector-title">
               {nearby?.nearestSub
                 ? isZh
@@ -472,24 +528,45 @@ export default function NearbyLocationDrawer({
                 ? '我的實時位置'
                 : 'My Live Location'}
             </h2>
-            <div className="inspector-subtitle num">
-              {userLocation
-                ? `${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}${
-                    userLocation.accuracy ? ` (±${Math.round(userLocation.accuracy)}m)` : ''
-                  }${userLocation.simulated ? (isZh ? ' · 模擬位置' : ' · Simulated') : ''}`
-                : isZh
-                ? '點擊右方按鈕啟用 GPS 定位'
-                : 'Tap Locate to enable GPS'}
+            <div className="inspector-subtitle num" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              {gpsTracking && !userLocation?.simulated && (
+                <span className="gps-live-badge">
+                  ● {isZh ? '即時自動追蹤' : 'Live GPS'}
+                </span>
+              )}
+              <span>
+                {userLocation
+                  ? `${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}${
+                      userLocation.accuracy ? ` (±${Math.round(userLocation.accuracy)}m)` : ''
+                    }${userLocation.speed > 0.5 ? ` · ${(userLocation.speed * 3.6).toFixed(0)} km/h` : ''}${
+                      userLocation.simulated ? (isZh ? ' · 模擬位置' : ' · Simulated') : ''
+                    }`
+                  : isZh
+                  ? '點擊右方按鈕啟用自動追蹤定位'
+                  : 'Tap Locate for live GPS'}
+              </span>
             </div>
           </div>
-          <button
-            className="btn btn-sm btn-primary"
-            onClick={onLocateMe}
-            disabled={locLoading}
-          >
-            <LocateFixed size={13} className={locLoading ? 'spin' : ''} />
-            <span>{isZh ? '重新定位' : 'Locate'}</span>
-          </button>
+          <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+            {gpsTracking && !userLocation?.simulated && onToggleGpsFollow && (
+              <button
+                className={`btn btn-sm ${gpsFollow ? 'btn-active' : ''}`}
+                onClick={onToggleGpsFollow}
+                title={isZh ? '自動跟隨裝置移動地圖' : 'Auto-follow map'}
+                style={{ fontSize: 11, padding: '4px 7px' }}
+              >
+                <span>{gpsFollow ? (isZh ? '跟隨中' : 'Following') : (isZh ? '跟隨地圖' : 'Follow')}</span>
+              </button>
+            )}
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => onLocateMe(false)}
+              disabled={locLoading}
+            >
+              <LocateFixed size={13} className={locLoading ? 'spin' : ''} />
+              <span>{isZh ? '重新定位' : 'Locate'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Category Filter Tabs */}
@@ -836,22 +913,64 @@ export default function NearbyLocationDrawer({
                   </div>
                 )}
 
-                {/* 2. Nearest Bus Stops (KMB / CTB / NLB / MTR Bus) with Direct Inline All Routes & Live ETAs */}
+                {/* 2. Nearest Bus Stops (KMB / CTB / NLB / MTR Bus) with HK Area Classification Pills & Direct Inline All Routes & Live ETAs */}
                 {visibleBus.length > 0 && (
                   <div>
                     <div className="section-title">
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#dc2626' }}>
                         <span>🚌</span>
-                        <span>{isZh ? '最近巴士站 · 全部路線與實時班次' : 'Nearest Bus Stops · All Routes & Live ETAs'}</span>
+                        <span>{isZh ? '最近巴士站 · 目的地地區分類與實時班次' : 'Nearest Bus Stops · Area Filter & Live ETAs'}</span>
                       </span>
                     </div>
+
+                    {busDestAreas.length > 0 && (
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
+                        <button
+                          type="button"
+                          onClick={() => setDestAreaFilter('all')}
+                          className={`pill-btn ${destAreaFilter === 'all' ? 'active' : ''}`}
+                          style={{ fontSize: 10.5, padding: '2px 7px' }}
+                        >
+                          {isZh ? '全部方向' : 'All Areas'}
+                        </button>
+                        {busDestAreas.map((ar) => {
+                          const isSel = destAreaFilter === ar.id;
+                          return (
+                            <button
+                              key={ar.id}
+                              type="button"
+                              onClick={() => setDestAreaFilter(isSel ? 'all' : ar.id)}
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                padding: '2px 7px',
+                                borderRadius: 999,
+                                border: `1px solid ${ar.color}`,
+                                background: isSel ? ar.color : 'var(--bg-surface)',
+                                color: isSel ? '#fff' : ar.color,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {isZh ? ar.zh : ar.en} ({ar.count})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {visibleBus.map((stop) => {
                         const ops = stop.ops?.length ? stop.ops : [stop.op || 'kmb'];
                         const busData = liveTransport.bus[stop.id];
-                        const cards = busData?.cards || [];
-                        const inactiveRoutes = busData?.inactiveRoutes || [];
-                        const isExpanded = tab === 'transport' || !!expandedBusStops[stop.id];
+                        const allCards = busData?.cards || [];
+                        const cards = destAreaFilter === 'all'
+                          ? allCards
+                          : allCards.filter((c) => classifyDestinationArea(c.dest).id === destAreaFilter);
+                        const allInactive = busData?.inactiveRoutes || [];
+                        const inactiveRoutes = destAreaFilter === 'all'
+                          ? allInactive
+                          : allInactive.filter((ir) => !ir.dest || classifyDestinationArea(ir.dest).id === destAreaFilter);
+                        const isExpanded = tab === 'transport' || destAreaFilter !== 'all' || !!expandedBusStops[stop.id];
                         const shownCards = isExpanded ? cards : cards.slice(0, 5);
                         const hiddenCount = cards.length - shownCards.length;
 
@@ -946,6 +1065,7 @@ export default function NearbyLocationDrawer({
                                   const meta = BUS_OP_META[c.op] || BUS_OP_META.kmb;
                                   const fare = getBusRouteFare(c.route, c.op.toUpperCase(), lang);
                                   const rmkText = c.arrivals[0]?.rmk;
+                                  const areaInfo = classifyDestinationArea(c.dest);
                                   return (
                                     <div
                                       key={`${stop.id}-${c.op}-${c.route}-${c.dest}-${idx}`}
@@ -983,6 +1103,22 @@ export default function NearbyLocationDrawer({
                                           >
                                             → {c.dest}
                                           </span>
+                                          {areaInfo.id !== 'other' && (
+                                            <span
+                                              style={{
+                                                fontSize: 9,
+                                                fontWeight: 700,
+                                                color: areaInfo.color,
+                                                background: '#fff',
+                                                border: `1px solid ${areaInfo.color}44`,
+                                                padding: '0 4px',
+                                                borderRadius: 4,
+                                                flexShrink: 0,
+                                              }}
+                                            >
+                                              {isZh ? areaInfo.zh : areaInfo.en}
+                                            </span>
+                                          )}
                                         </div>
                                         <span
                                           style={{
@@ -1058,6 +1194,8 @@ export default function NearbyLocationDrawer({
                               <div style={{ fontSize: 11, color: 'var(--text-muted)', padding: '4px 0' }}>
                                 {liveTransport.loading || !busData
                                   ? isZh ? '正在載入此站所有巴士路線及實時班次…' : 'Loading all routes & live ETAs…'
+                                  : destAreaFilter !== 'all'
+                                  ? isZh ? '此分站暫無該區方向的實時班次' : 'No live ETAs for selected destination area'
                                   : isZh ? '暫無實時班次（或非服務時段）' : 'No live arrivals right now'}
                               </div>
                             )}
@@ -1091,6 +1229,84 @@ export default function NearbyLocationDrawer({
                                     );
                                   })}
                                 </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 2b. Nearest Green Minibus (GMB) Stops with Direct Inline Live ETAs */}
+                {visibleGmb.length > 0 && (
+                  <div>
+                    <div className="section-title">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#059669' }}>
+                        <span>🚐</span>
+                        <span>{isZh ? '最近綠色專線小巴站 · 實時班次' : 'Nearest Green Minibus (GMB) · Live ETA'}</span>
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      {visibleGmb.map((stop) => {
+                        const gData = liveTransport.gmb[stop.id];
+                        const cards = gData?.cards || [];
+                        return (
+                          <div
+                            key={`gmb-${stop.id}`}
+                            style={{
+                              borderRadius: 10,
+                              border: '1px solid #a7f3d0',
+                              background: '#f0fdf4',
+                              padding: '8px 10px',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                  <strong style={{ fontSize: 12.5, color: '#065f46' }}>{isZh ? stop.name_zh : stop.name_en}</strong>
+                                  <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#059669' }}>
+                                    {formatDist(stop.distKm)}
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => onFocusPoi(stop.lat, stop.lng, 'gmb_stops', stop)}
+                                style={{ padding: '2px 7px', fontSize: 10.5, flexShrink: 0 }}
+                              >
+                                {isZh ? '詳情 ›' : 'Info ›'}
+                              </button>
+                            </div>
+                            {cards.length > 0 ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                {cards.slice(0, 4).map((c, idx) => (
+                                  <div key={`${stop.id}-gmb-${c.route}-${idx}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, background: '#fff', borderRadius: 6, padding: '4px 7px', border: '1px solid #bbf7d0' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                                      <span style={{ background: '#059669', color: '#fff', padding: '0 6px', borderRadius: 4, fontWeight: 800, fontSize: 11, flexShrink: 0 }}>
+                                        {c.route}
+                                      </span>
+                                      <span style={{ fontSize: 11, fontWeight: 600, color: '#065f46', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        → {c.dest}
+                                      </span>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: 3, flexShrink: 0 }}>
+                                      {c.arrivals.slice(0, 2).map((a, aIdx) => (
+                                        <span key={aIdx} className="num" style={{ fontSize: 10.5, fontWeight: 700, padding: '0 5px', borderRadius: 5, background: aIdx === 0 ? '#059669' : '#ecfdf5', color: aIdx === 0 ? '#fff' : '#065f46' }}>
+                                          {a.mins === 0 ? (isZh ? '即將' : 'Now') : `${a.mins}${isZh ? '分' : 'm'}`}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                                {(stop.routes || []).slice(0, 6).map((r, i) => (
+                                  <span key={`${r.rid}-${i}`} style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 4, background: '#fff', color: '#059669', border: '1px solid #86efac' }}>
+                                    {r.rno} → {isZh ? r.destZh : r.destEn}
+                                  </span>
+                                ))}
                               </div>
                             )}
                           </div>
@@ -1286,7 +1502,16 @@ export default function NearbyLocationDrawer({
                   nearby.nearestCctv,
                   (it) => `${it.reg || ''} · ${isZh ? '點擊睇實時路況圖' : 'Tap for live snapshot'}`
                 )}
-                {renderPoiGroup('最近電動車充電站 (快充/中充)', 'Nearest EV Chargers', '⚡', '#10b981', 'ev_chargers', nearby.nearestEv, (it) => it.sub || '')}
+                {renderPoiGroup('最近電動車充電站 (快充/中充)', 'Nearest EV Chargers', '⚡', '#10b981', 'ev_chargers', nearby.nearestEv, (it) => [it.speed, isZh ? it.tariffZh : it.tariffEn].filter(Boolean).join(' · ') || it.sub || '')}
+                {renderPoiGroup('最近油站 / LPG 加氣站', 'Nearest Petrol / LPG Stations', '⛽', '#ea580c', 'petrol_stations', nearby.nearestPetrol, (it) => {
+                  const brandInfo = cityLive?.fuelPrices?.byBrand?.[it.brand];
+                  const stdPrice = brandInfo?.fuels?.['Standard Petrol']?.price;
+                  const tags = [];
+                  if (stdPrice) tags.push(`${isZh ? '無鉛' : 'Std'} HK$${Number(stdPrice).toFixed(2)}/L`);
+                  if (it.lpg) tags.push('LPG');
+                  if (it.is24) tags.push('24H');
+                  return tags.join(' · ') || (isZh ? it.brandZh || it.brand : it.brand);
+                })}
               </>
             )}
 

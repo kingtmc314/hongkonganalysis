@@ -17,6 +17,7 @@ import { getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours
 import {
   BUS_OP_META,
   fetchBusStopLiveEtas,
+  fetchGmbStopLiveEtas,
   fetchLightRailLiveEtas,
   formatBearingDir,
   getFerryServiceSummary,
@@ -32,12 +33,19 @@ import {
 
 const CATEGORY_META = {
   bus_stops: { emoji: '🚌', zh: '巴士站', en: 'Bus Stop', color: '#dc2626' },
+  gmb_stops: { emoji: '🚐', zh: '綠色專線小巴站', en: 'Green Minibus Stop', color: '#059669' },
   light_rail: { emoji: '🚊', zh: '輕鐵站', en: 'Light Rail', color: '#d97706' },
   tram: { emoji: '🚃', zh: '電車站', en: 'Tram Stop', color: '#047857' },
   ferry: { emoji: '⛴️', zh: '渡輪碼頭', en: 'Ferry Pier', color: '#0284c7' },
   carparks: { emoji: '🅿️', zh: '實時空位停車場', en: 'Live Carpark', color: '#0284c7' },
   traffic_cctv: { emoji: '📹', zh: '運輸署實時交通快拍', en: 'Live Traffic CCTV', color: '#0284c7' },
   ev_chargers: { emoji: '⚡', zh: '電動車充電站', en: 'EV Charger', color: '#10b981' },
+  petrol_stations: { emoji: '⛽', zh: '油站 / LPG 加氣站', en: 'Petrol / LPG Station', color: '#ea580c' },
+  traffic_incidents: { emoji: '🚨', zh: '特別交通消息 / 意外', en: 'Traffic Incident / News', color: '#dc2626' },
+  roadworks: { emoji: '🚧', zh: '道路工程 / 封路維修', en: 'TD Roadworks', color: '#d97706' },
+  water_suspensions: { emoji: '🚰', zh: '水務署暫停供水通知', en: 'WSD Water Suspension', color: '#0284c7' },
+  power_outages: { emoji: '⚡', zh: '電力供應事故警報', en: 'Power Outage Alert', color: '#ca8a04' },
+  weather_cams: { emoji: '📷', zh: '天文台實時天氣鏡頭', en: 'HKO Live Weather Cam', color: '#0891b2' },
   hospitals: { emoji: '🏥', zh: '公立醫院急症室', en: 'Public Hospital A&E', color: '#b91c1c' },
   private_hospitals: { emoji: '🏥', zh: '私家醫院', en: 'Private Hospital', color: '#7e22ce' },
   clinics: { emoji: '🩺', zh: '診所 / 門診', en: 'Clinic', color: '#16a34a' },
@@ -78,14 +86,17 @@ export default function PoiDetailDrawer({
   userLocation,
   districts,
   subdistricts,
+  fuelPrices,
   hasReturnDrawer,
   onSelectMtrStation,
   onSimulateLocation,
+  onPlanJourneyTo,
   onRecenter,
   onClose,
 }) {
   const isZh = lang === 'zh';
   const [busLive, setBusLive] = useState({ loading: false, cards: [], inactiveRoutes: [], updatedAt: '' });
+  const [gmbLive, setGmbLive] = useState({ loading: false, cards: [], updatedAt: '' });
   const [lrtLive, setLrtLive] = useState({ loading: false, trains: [], updatedAt: '' });
   const [cctvTick, setCctvTick] = useState(0);
 
@@ -131,7 +142,26 @@ export default function PoiDetailDrawer({
   const openStatus = useMemo(() => {
     if (!poi) return null;
     if (key === 'clinics') return getClinicLiveStatus(poi, lang);
-    if (['bus_stops', 'light_rail', 'tram', 'ferry', 'traffic_cctv', 'weather', 'aqhi', 'trunk_routes', 'border_ports'].includes(key)) {
+    if (
+      [
+        'bus_stops',
+        'gmb_stops',
+        'light_rail',
+        'tram',
+        'ferry',
+        'traffic_cctv',
+        'weather',
+        'aqhi',
+        'trunk_routes',
+        'border_ports',
+        'petrol_stations',
+        'traffic_incidents',
+        'roadworks',
+        'water_suspensions',
+        'power_outages',
+        'weather_cams',
+      ].includes(key)
+    ) {
       return null;
     }
     return getFacilityOpenStatus(key, poi, lang);
@@ -150,6 +180,21 @@ export default function PoiDetailDrawer({
       timeZone: 'Asia/Hong_Kong',
     });
     setBusLive({ loading: false, cards: res.cards, inactiveRoutes: res.inactiveRoutes, updatedAt: nowStr });
+  }, [key, poi, lang]);
+
+  // Fetch live GMB ETAs if this POI is a Green Minibus stop
+  const loadGmbEtas = useCallback(async () => {
+    if (key !== 'gmb_stops' || !poi?.id) return;
+    setGmbLive((p) => ({ ...p, loading: true }));
+    const res = await fetchGmbStopLiveEtas(poi, lang);
+    const nowStr = new Date().toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Hong_Kong',
+    });
+    setGmbLive({ loading: false, cards: res.cards, updatedAt: nowStr });
   }, [key, poi, lang]);
 
   // Fetch live Light Rail ETAs if this POI is a Light Rail stop
@@ -173,12 +218,17 @@ export default function PoiDetailDrawer({
       const t = setInterval(loadBusEtas, 30000);
       return () => clearInterval(t);
     }
+    if (key === 'gmb_stops') {
+      loadGmbEtas();
+      const t = setInterval(loadGmbEtas, 20000);
+      return () => clearInterval(t);
+    }
     if (key === 'light_rail') {
       loadLrtEtas();
       const t = setInterval(loadLrtEtas, 20000);
       return () => clearInterval(t);
     }
-  }, [key, poi?.id, loadBusEtas, loadLrtEtas]);
+  }, [key, poi?.id, loadBusEtas, loadGmbEtas, loadLrtEtas]);
 
   if (!poi) return null;
 
@@ -303,6 +353,15 @@ export default function PoiDetailDrawer({
               <Navigation size={12} />
               <span>{isZh ? 'Google Maps 導航' : 'Directions'}</span>
             </a>
+            {onPlanJourneyTo && (
+              <button
+                className="btn btn-sm"
+                onClick={() => onPlanJourneyTo({ lat, lng, zh: titleZh || primaryTitle, en: titleEn || primaryTitle })}
+                style={{ fontSize: 11, background: '#ecfdf5', color: '#047857', borderColor: '#a7f3d0', fontWeight: 700 }}
+              >
+                <span>🧭 {isZh ? '計算車程/車資' : 'Journey & Fare'}</span>
+              </button>
+            )}
             {onSimulateLocation && (
               <button
                 className="btn btn-sm"
@@ -753,6 +812,288 @@ export default function PoiDetailDrawer({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* 9. GREEN MINIBUS (GMB) LIVE ETAS */}
+        {key === 'gmb_stops' && (
+          <div>
+            <div className="section-title">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#059669' }}>
+                <span>🚐</span>
+                <span>{isZh ? '專線小巴路線及實時到站' : 'Green Minibus Routes & Live ETA'}</span>
+              </span>
+              <button
+                className="btn btn-sm"
+                onClick={loadGmbEtas}
+                disabled={gmbLive.loading}
+                style={{ padding: '1px 6px', fontSize: 10 }}
+              >
+                <RefreshCw size={10} className={gmbLive.loading ? 'spin' : ''} />
+                <span>{gmbLive.updatedAt || (isZh ? '刷新' : 'Refresh')}</span>
+              </button>
+            </div>
+            {gmbLive.cards.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {gmbLive.cards.map((c, idx) => (
+                  <div
+                    key={`${c.route}-${c.dest}-${idx}`}
+                    style={{
+                      padding: '7px 9px',
+                      borderRadius: 8,
+                      background: '#ecfdf5',
+                      border: '1px solid #a7f3d0',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                        <span style={{ background: '#059669', color: '#fff', padding: '1px 7px', borderRadius: 5, fontWeight: 800, fontSize: 12, flexShrink: 0 }}>
+                          {c.route}
+                        </span>
+                        <span style={{ fontWeight: 700, fontSize: 12, color: '#065f46', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          → {c.dest}
+                        </span>
+                      </div>
+                      {c.reg && (
+                        <span style={{ fontSize: 9.5, fontWeight: 700, color: '#047857', background: '#fff', padding: '1px 6px', borderRadius: 999 }}>
+                          {c.reg}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                      {c.arrivals.map((a, aIdx) => (
+                        <div
+                          key={aIdx}
+                          className="num"
+                          style={{
+                            padding: '3px 7px',
+                            borderRadius: 6,
+                            background: aIdx === 0 ? '#059669' : '#fff',
+                            color: aIdx === 0 ? '#fff' : '#064e3b',
+                            border: '1px solid #6ee7b7',
+                            fontSize: 11,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {a.mins === 0 ? (isZh ? '即將到站' : 'Arriving') : `${a.mins} ${isZh ? '分' : 'm'}`}
+                          {a.clock && <span style={{ opacity: 0.85, fontSize: 9.5, marginLeft: 4 }}>({a.clock})</span>}
+                        </div>
+                      ))}
+                    </div>
+                    {c.arrivals[0]?.rmk && (
+                      <div style={{ fontSize: 10, color: '#047857', marginTop: 4 }}>{c.arrivals[0].rmk}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', padding: '8px 0' }}>
+                {gmbLive.loading ? (isZh ? '正在載入小巴實時到站…' : 'Loading GMB ETAs…') : (isZh ? '暫未有實時小巴班次資料，以下為途經路線：' : 'No live GMB arrivals available right now. Routes serving stop:')}
+              </div>
+            )}
+            {poi.routes?.length > 0 && (
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
+                {poi.routes.map((r, i) => (
+                  <span key={`${r.rid}-${r.seq}-${i}`} style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0' }}>
+                    {r.rno} → {isZh ? r.destZh : r.destEn}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 10. PETROL / LPG STATION & CONSUMER COUNCIL FUEL PRICES */}
+        {key === 'petrol_stations' && (
+          <div className="stat-card" style={{ borderColor: '#fdba74', background: '#fff7ed' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#9a3412' }}>
+                ⛽ {isZh ? (poi.brandZh || poi.brand || '油站資料 & 消委會牌價') : `${poi.brand || 'Petrol Station'} · Fuel Prices`}
+              </span>
+              <div style={{ display: 'flex', gap: 4 }}>
+                {poi.lpg && (
+                  <span style={{ fontSize: 9.5, fontWeight: 700, background: '#dbeafe', color: '#1d4ed8', padding: '1px 6px', borderRadius: 999 }}>LPG 加氣</span>
+                )}
+                {poi.is24 && (
+                  <span style={{ fontSize: 9.5, fontWeight: 700, background: '#dcfce7', color: '#15803d', padding: '1px 6px', borderRadius: 999 }}>24H</span>
+                )}
+                {poi.hasEv && (
+                  <span style={{ fontSize: 9.5, fontWeight: 700, background: '#fef3c7', color: '#92400e', padding: '1px 6px', borderRadius: 999 }}>⚡ EV</span>
+                )}
+              </div>
+            </div>
+
+            {fuelPrices?.byBrand ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {(() => {
+                  const brandKey = Object.keys(fuelPrices.byBrand).find(
+                    (k) => poi.brand && (k.toLowerCase() === String(poi.brand).toLowerCase() || String(poi.brand).toLowerCase().includes(k.toLowerCase()))
+                  );
+                  const brandInfo = brandKey ? fuelPrices.byBrand[brandKey] : null;
+                  return (
+                    <>
+                      {brandInfo && (
+                        <div style={{ background: '#fff', border: '1.5px solid #fb923c', borderRadius: 8, padding: '7px 9px' }}>
+                          <div style={{ fontSize: 11, fontWeight: 800, color: '#c2410c', marginBottom: 5 }}>
+                            {isZh ? `${brandInfo.vendorZh} (${brandInfo.vendorEn}) 今日官方牌價` : `${brandInfo.vendorEn} Today's Official Pump Price`}
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                            {Object.entries(brandInfo.fuels || {}).map(([fKey, fObj]) => (
+                              <div key={fKey} style={{ background: '#fff7ed', borderRadius: 6, padding: '5px 6px', textAlign: 'center' }}>
+                                <div style={{ fontSize: 9.5, color: '#7c2d12', fontWeight: 600 }}>{isZh ? fObj.zh : fKey}</div>
+                                <div className="num" style={{ fontSize: 13.5, fontWeight: 800, color: '#ea580c', marginTop: 2 }}>
+                                  ${Number(fObj.price).toFixed(2)}
+                                </div>
+                                <div style={{ fontSize: 8.5, color: 'var(--text-muted)' }}>/ L</div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <div style={{ background: '#fff', borderRadius: 8, border: '1px solid #fed7aa', padding: '6px 8px' }}>
+                        <div style={{ fontSize: 10, fontWeight: 700, color: '#9a3412', marginBottom: 4 }}>
+                          {isZh ? '消委會全港五大油公司參考價目表 (HK$/L)' : 'Consumer Council Benchmark (HK$/L)'}
+                        </div>
+                        {Object.entries(fuelPrices.byBrand).map(([bName, bVal]) => (
+                          <div key={bName} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, padding: '3px 0', borderBottom: '1px dashed #ffedd5' }}>
+                            <strong style={{ color: brandKey === bName ? '#ea580c' : 'var(--text-primary)' }}>
+                              {isZh ? `${bVal.vendorZh}` : bVal.vendorEn}
+                            </strong>
+                            <span className="num" style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
+                              {isZh ? '無鉛' : 'Std'} ${bVal.fuels?.['Standard Petrol']?.price ?? '—'} · {isZh ? '柴油' : 'Dsl'} ${bVal.fuels?.['Diesel']?.price ?? '—'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            ) : (
+              <div style={{ fontSize: 11.5, color: '#9a3412' }}>
+                {isZh ? '請查看左側「意外/停水電 & 油價」面板取得最新消委會油價。' : 'Check City Alerts drawer for Consumer Council benchmark prices.'}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 11. EV CHARGING STATION SPECIFICATIONS & TARIFF */}
+        {key === 'ev_chargers' && (
+          <div className="stat-card" style={{ borderColor: '#6ee7b7', background: '#ecfdf5' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#065f46' }}>
+                ⚡ {isZh ? '電動車充電站規格及收費參考' : 'EV Charging Specs & Tariff'}
+              </span>
+              {poi.is24 && (
+                <span style={{ fontSize: 9.5, fontWeight: 700, background: '#059669', color: '#fff', padding: '1px 6px', borderRadius: 999 }}>24H</span>
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
+              <div style={{ background: '#fff', borderRadius: 7, padding: '6px 8px', border: '1px solid #a7f3d0' }}>
+                <div style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>{isZh ? '營運商 / 網絡' : 'Operator'}</div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#065f46' }}>{poi.operator || poi.network || 'EV Network'}</div>
+              </div>
+              <div style={{ background: '#fff', borderRadius: 7, padding: '6px 8px', border: '1px solid #a7f3d0' }}>
+                <div style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>{isZh ? '輸出功率' : 'Power / Speed'}</div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#047857' }}>{poi.speed || 'AC / DC'}</div>
+              </div>
+            </div>
+            <div style={{ background: '#fff', borderRadius: 7, padding: '6px 8px', border: '1px solid #a7f3d0', fontSize: 11 }}>
+              <div><strong>{isZh ? '插頭制式：' : 'Connectors: '}</strong>{poi.connectors || 'CCS2 / Type 2'}</div>
+              <div style={{ marginTop: 3 }}>
+                <strong>{isZh ? '收費價目：' : 'Tariff: '}</strong>
+                <span style={{ color: '#047857', fontWeight: 700 }}>
+                  {(isZh ? poi.tariffZh : poi.tariffEn) || poi.fee || (isZh ? '按營運商 App 實時電費計算' : 'See operator app for tariff')}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 12. TRAFFIC INCIDENTS / SPECIAL TRAFFIC NEWS */}
+        {key === 'traffic_incidents' && (
+          <div className="stat-card" style={{ borderColor: '#fca5a5', background: '#fef2f2' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#991b1b' }}>
+                🚨 {poi.kind === 'accident' ? (isZh ? '交通意外警報' : 'Traffic Accident') : poi.kind === 'water_burst' ? (isZh ? '爆水管影響交通' : 'Water Main Burst') : poi.kind === 'closure' ? (isZh ? '封路 / 改道通知' : 'Road Closure') : (isZh ? '特別交通消息' : 'Special Traffic News')}
+              </span>
+              {poi.refDate && <span className="num" style={{ fontSize: 10, color: '#7f1d1d' }}>{poi.refDate}</span>}
+            </div>
+            <div style={{ fontSize: 12, lineHeight: 1.55, color: '#7f1d1d', whiteSpace: 'pre-wrap' }}>
+              {poi.desc || primaryTitle}
+            </div>
+          </div>
+        )}
+
+        {/* 13. TD ROADWORKS LOCATION */}
+        {key === 'roadworks' && (
+          <div className="stat-card" style={{ borderColor: '#fcd34d', background: '#fffbeb' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#92400e', marginBottom: 6 }}>
+              🚧 {isZh ? '運輸署道路工程詳情' : 'TD Roadworks Details'}
+            </div>
+            <div style={{ fontSize: 11.5, color: '#78350f', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div><strong>{isZh ? '路段：' : 'Location: '}</strong>{isZh ? (poi.locDetailZh || poi.roadZh) : (poi.locDetailEn || poi.roadEn)}</div>
+              <div><strong>{isZh ? '工程類別：' : 'Works Type: '}</strong>{isZh ? poi.worksTypeZh : poi.worksTypeEn}</div>
+              {(poi.start || poi.end) && (
+                <div className="num"><strong>{isZh ? '施工期：' : 'Duration: '}</strong>{poi.start} → {poi.end || '—'}</div>
+              )}
+              {poi.statusZh && <div><strong>{isZh ? '狀態：' : 'Status: '}</strong>{poi.statusZh}</div>}
+            </div>
+          </div>
+        )}
+
+        {/* 14. WSD WATER SUSPENSION NOTICE */}
+        {key === 'water_suspensions' && (
+          <div className="stat-card" style={{ borderColor: '#7dd3fc', background: '#f0f9ff' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#0369a1' }}>
+                🚰 {isZh ? `${poi.waterTypeZh || '食水/鹹水'} · ${poi.natureZh || '停水通知'}` : `${poi.waterTypeEn || 'Water'} · ${poi.natureEn || 'Suspension'}`}
+              </span>
+              <span style={{ fontSize: 9.5, fontWeight: 700, background: poi.natureEn === 'Emergency' ? '#dc2626' : '#0284c7', color: '#fff', padding: '1px 6px', borderRadius: 999 }}>
+                {isZh ? poi.statusZh : poi.statusEn}
+              </span>
+            </div>
+            <div style={{ fontSize: 11.5, color: '#0c4a6e', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div><strong>{isZh ? '受影響地址：' : 'Affected Area: '}</strong>{isZh ? poi.addrZh : poi.addrEn}</div>
+              <div><strong>{isZh ? '原因：' : 'Cause: '}</strong>{isZh ? poi.causeZh : poi.causeEn}</div>
+              <div className="num"><strong>{isZh ? '時間：' : 'Window: '}</strong>{poi.startTime || '—'} → {poi.resumeTime || (isZh ? '待更新' : 'TBA')}</div>
+              <div style={{ fontSize: 10.5, marginTop: 2 }}>
+                ☎️ {isZh ? '水務署 24 小時熱線：' : 'WSD 24h Hotline: '}<a href="tel:28245000" style={{ fontWeight: 700, color: '#0284c7' }}>2824 5000</a>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 15. POWER OUTAGE ALERT */}
+        {key === 'power_outages' && (
+          <div className="stat-card" style={{ borderColor: '#fde047', background: '#fefce8' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#854d0e', marginBottom: 6 }}>
+              ⚡ {isZh ? '電力供應異常 / 停電通知' : 'Power Outage Notice'}
+            </div>
+            <div style={{ fontSize: 11.5, color: '#713f12', marginBottom: 6 }}>{poi.desc || primaryTitle}</div>
+            <div style={{ fontSize: 10.5, color: '#854d0e' }}>
+              ☎️ {isZh ? '中電 (九龍/新界) ' : 'CLP '}<a href="tel:27288333" style={{ fontWeight: 700 }}>2728 8333</a> · {isZh ? '港燈 (港島) ' : 'HKE '}<a href="tel:25554999" style={{ fontWeight: 700 }}>2555 4999</a>
+            </div>
+          </div>
+        )}
+
+        {/* 16. HKO LIVE WEATHER CAM */}
+        {key === 'weather_cams' && poi.url && (
+          <div>
+            <div className="section-title">
+              <span>📷 {isZh ? '天文台實時天氣鏡頭' : 'HKO Live Weather Cam'}</span>
+              <button className="btn btn-sm" onClick={() => setCctvTick((t) => t + 1)} style={{ padding: '1px 6px', fontSize: 10 }}>
+                <RefreshCw size={10} />
+                <span>{isZh ? '更新畫面' : 'Reload'}</span>
+              </button>
+            </div>
+            <div style={{ borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border-subtle)', background: '#0f172a' }}>
+              <img
+                src={`${poi.url}?t=${cctvTick}`}
+                alt={primaryTitle}
+                style={{ width: '100%', display: 'block', minHeight: 160, objectFit: 'cover' }}
+              />
+            </div>
           </div>
         )}
 
