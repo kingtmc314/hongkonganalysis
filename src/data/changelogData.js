@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.1.10';
+export const APP_VERSION = 'v4.1.11';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.10',
+    version: 'v4.1.11',
     date: '2026-12-06',
     latest: true,
+    titleZh: '輕鐵三大總站完整掉頭迴圈與真實月台停泊走線（屯門碼頭 1–6 號月台 · 天逸北端迴圈 · 元朗東端水滴形迴圈與 1–5 號月台）',
+    titleEn: 'Complete Closed Terminus Turning Loops & Real Platform Tracks at Tuen Mun Ferry Pier (P1–P6), Tin Yat (North Loop + P1/P4/P5) & Yuen Long (East Teardrop Loop + P1–P5)',
+    highlightsZh: '徹底消除屯門碼頭、天逸及元朗三大總站的斷頭路軌，依官方時刻表月台分配繪製完整閉合掉頭迴圈：(1) 屯門碼頭全部 6 線（507 1 號、614P 2 號、615P 3 號、614 4 號、610 5 號、615 6 號）完整逆時針繞行海濱迴圈並分流各自月台；(2) 天逸 751／761P 經東側 1 號落客月台繞行北端迴圈再由西側 4／5 號月台開出；(3) 元朗 761P／610／614／615 經北側 5 號落客月台完整繞行東端水滴形掉頭迴圈並精準分流 1、2、3、4 號上客月台。',
+    highlightsEn: 'Eliminated all dead-end stubs at the three major Light Rail termini with complete closed turning loops & official platform tracks: (1) Tuen Mun Ferry Pier full CCW seafront loop across Platforms 1–6 (507/614P/615P/614/610/615); (2) Tin Yat 751/761P full CCW north turning loop from east Platform 1 to west Platforms 4/5; (3) Yuen Long 761P/610/614/615 full CW east teardrop loop from Platform 5 arrival to distinct Platforms 1/2/3/4 departure.',
+    items: [
+      {
+        type: 'fix',
+        zh: '屯門碼頭總站閉合逆時針迴圈：507（1 號）、614P（2 號）、615P（3 號）、614（4 號）、610（5 號）、615（6 號）全數完整連接海濱掉頭迴圈與真實月台軌，0 斷頭。',
+        en: 'Closed CCW seafront turning loop & exact Platforms 1–6 at Tuen Mun Ferry Pier for 507/614P/615P/614/610/615.',
+      },
+      {
+        type: 'fix',
+        zh: '天逸總站北端掉頭迴圈：751（4 號）及 761P（5 號）完整由東側 1 號落客月台繞行北端迴圈至西側上客月台開出。',
+        en: 'Closed Tin Yat north turning loop for 751 (P4) & 761P (P5) from east arrival Platform 1 to west departure platforms.',
+      },
+      {
+        type: 'fix',
+        zh: '元朗總站東端水滴形迴圈與 1–5 號月台分流：761P（1 號）、610（2 號）、614（3 號）、615（4 號）經 5 號落客月台完整繞行東端迴圈後分流四條獨立上客月台軌西行。',
+        en: 'Closed Yuen Long east teardrop loop from Platform 5 arrival into 4 distinct departure tracks: 761P (P1), 610 (P2), 614 (P3), 615 (P4).',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.10',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵精細走線三項修正：鳴琴直軌消除凸彎 · 兆康 614P/615P 無縫直通運行 · 天榮 6 號直軌（706/751）及 4 號基座月台（705/751）完全並行',
     titleEn: 'Light Rail Precision Polish: Dead-Straight Ming Kum Approach (610/615/615P), Seamless Siu Hong 614P↔615P Through-Running & Tin Wing Platform 4/6 Parallel Alignment',
     highlightsZh: '根據實地月台走線精準修正三處關鍵路口：(1) 青雲至鳴琴分叉口 610/615/615P 改行直線主軌，徹底消除向右凸彎；(2) 兆康站 614P（粉紅）與 615P（深藍）於 3–6 號月台曲線 0.00m 無縫銜接直通運行，消除突出尾段；(3) 天榮站（YOHO WEST）消除 751 舊西側繞道，往天水圍方向（706/751）並行 6 號月台直路軌、往天逸／天悅方向（705/751）完全並行 4 號月台基座總站。',
