@@ -186,6 +186,7 @@ export default function HKMapCanvas({
   const powerLayerRef = useRef(null);
   const camsLayerRef = useRef(null);
   const routeOverlayLayerRef = useRef(null);
+  const lastFitRouteKeyRef = useRef('');
   const journeyOverlayLayerRef = useRef(null);
   const liveVehiclesLayerRef = useRef(null);
   const liveVehiclesStateRef = useRef({ vehicles: [], markerMap: new Map() });
@@ -2581,20 +2582,30 @@ export default function HKMapCanvas({
       map.removeLayer(routeOverlayLayerRef.current);
       routeOverlayLayerRef.current = null;
     }
-    if (!activeRouteOverlay?.polyline?.length) return;
+    if (!activeRouteOverlay?.polyline?.length) {
+      lastFitRouteKeyRef.current = '';
+      return;
+    }
 
     const group = L.layerGroup();
     const color = activeRouteOverlay.color || '#0b5cab';
-    L.polyline(activeRouteOverlay.polyline, {
+    const lineGeom = activeRouteOverlay.polylines?.length
+      ? activeRouteOverlay.polylines
+      : activeRouteOverlay.polyline;
+    L.polyline(lineGeom, {
       color: '#ffffff',
       weight: 8,
       opacity: 0.9,
+      lineCap: 'round',
+      lineJoin: 'round',
       pane: 'mtrTrackPane',
     }).addTo(group);
-    const poly = L.polyline(activeRouteOverlay.polyline, {
+    const poly = L.polyline(lineGeom, {
       color,
       weight: 4.5,
       opacity: 0.95,
+      lineCap: 'round',
+      lineJoin: 'round',
       pane: 'mtrTrackPane',
     }).addTo(group);
 
@@ -2636,10 +2647,15 @@ export default function HKMapCanvas({
 
     group.addTo(map);
     routeOverlayLayerRef.current = group;
-    try {
-      map.fitBounds(poly.getBounds(), { padding: [55, 55], maxZoom: 15 });
-    } catch {
-      // ignore invalid bounds
+
+    const routeKey = `${activeRouteOverlay.op}|${activeRouteOverlay.route}|${activeRouteOverlay.directionIndex ?? 0}`;
+    if (lastFitRouteKeyRef.current !== routeKey) {
+      lastFitRouteKeyRef.current = routeKey;
+      try {
+        map.fitBounds(poly.getBounds(), { padding: [55, 55], maxZoom: 15 });
+      } catch {
+        // ignore invalid bounds
+      }
     }
   }, [activeRouteOverlay, isZh]);
 

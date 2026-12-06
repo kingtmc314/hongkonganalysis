@@ -2,6 +2,7 @@
 import { ALL_MTR_LINES, MTR_STATION_LIST, fetchMtrStationSchedule } from '../data/mtrData';
 import { clipLrtSegmentToTracks } from './journeyPlanner';
 import { clipMtrTrackSegment } from './vehicleEstimator';
+import { fetchCsdiRouteFeatures, resolveRoadRoutePolyline } from './roadRouteGeometry';
 
 export const MTR_BUS_DESTS = {
   '506': { U: ['兆麟', 'Siu Lun'], D: ['屯門碼頭', 'Tuen Mun Ferry Pier'] },
@@ -417,16 +418,63 @@ const MTR_STATION_META_BY_CODE = Object.fromEntries(
 );
 let NLB_ROUTES_CACHE = null;
 
+async function fetchJsonRetry(url, opts = {}, retries = 2, timeoutMs = 8000) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const r = await fetch(url, { ...opts, signal: ctrl.signal });
+      clearTimeout(timer);
+      if (r.ok) {
+        return await r.json().catch(() => null);
+      }
+      if (r.status !== 429 && r.status < 500) {
+        return null;
+      }
+    } catch {
+      clearTimeout(timer);
+    }
+    if (attempt < retries) {
+      await new Promise((res) => setTimeout(res, 350 * (attempt + 1)));
+    }
+  }
+  return null;
+}
+
+const LOCAL_BUS_STOP_INDEX_CACHE = new WeakMap();
+
+function getLocalBusStopIndex(busStops) {
+  if (!Array.isArray(busStops) || busStops.length === 0) {
+    return { kmb: new Map(), ctb: new Map() };
+  }
+  if (LOCAL_BUS_STOP_INDEX_CACHE.has(busStops)) {
+    return LOCAL_BUS_STOP_INDEX_CACHE.get(busStops);
+  }
+  const kmb = new Map();
+  const ctb = new Map();
+  busStops.forEach((st) => {
+    const ops = st.ops || (st.op ? [st.op] : []);
+    if (st.op === 'kmb' || ops.includes('kmb')) kmb.set(st.id, st);
+    if (st.op === 'ctb' || ops.includes('ctb')) ctb.set(st.id, st);
+    (st.subStops || []).forEach((sub) => {
+      if (sub.op === 'kmb' && sub.id && !kmb.has(sub.id)) kmb.set(sub.id, st);
+      if (sub.op === 'ctb' && sub.id && !ctb.has(sub.id)) ctb.set(sub.id, st);
+    });
+  });
+  const idx = { kmb, ctb };
+  LOCAL_BUS_STOP_INDEX_CACHE.set(busStops, idx);
+  return idx;
+}
+
+const KMB_SINGLE_STOP_CACHE = new Map();
+const CTB_SINGLE_STOP_CACHE = new Map();
+
 async function getNlbRoutesCached() {
   if (NLB_ROUTES_CACHE) return NLB_ROUTES_CACHE;
-  try {
-    const res = await fetch('https://rt.data.gov.hk/v2/transport/nlb/route.php?action=list').then((r) => r.json());
-    if (Array.isArray(res?.routes) && res.routes.length) {
-      NLB_ROUTES_CACHE = res.routes;
-      return NLB_ROUTES_CACHE;
-    }
-  } catch {
-    // ignore fetch error
+  const res = await fetchJsonRetry('https://rt.data.gov.hk/v2/transport/nlb/route.php?action=list');
+  if (Array.isArray(res?.routes) && res.routes.length) {
+    NLB_ROUTES_CACHE = res.routes;
+    return NLB_ROUTES_CACHE;
   }
   return [];
 }
@@ -441,6 +489,9 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
   const rt = String(routeItem.route || '').trim();
   const wantAuto = directionIndex === 'auto';
   const baseDirIdx = wantAuto ? 0 : Number(directionIndex) || 0;
+  const csdiPromise = ['kmb', 'ctb', 'nlb', 'gmb'].includes(op)
+    ? fetchCsdiRouteFeatures(op, rt, routeItem.rid)
+    : null;
 
   const highlightSet = new Set(
     [routeItem.highlightStopId, ...(routeItem.highlightStopIds || [])]
@@ -466,14 +517,15 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     return out;
   };
 
+  const localIdx = getLocalBusStopIndex(helpers.busStops);
+
   if (op === 'kmb') {
-    const [outInfo, outRs, inInfo, inRs, stopRes, etaRes] = await Promise.all([
-      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/${rt}/outbound/1`).then((r) => r.json()).catch(() => null),
-      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${rt}/outbound/1`).then((r) => r.json()).catch(() => null),
-      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/${rt}/inbound/1`).then((r) => r.json()).catch(() => null),
-      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${rt}/inbound/1`).then((r) => r.json()).catch(() => null),
-      fetch('https://data.etabus.gov.hk/v1/transport/kmb/stop').then((r) => r.json()).catch(() => null),
-      fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-eta/${rt}/1`).then((r) => r.json()).catch(() => null),
+    const [outInfo, outRs, inInfo, inRs, etaRes] = await Promise.all([
+      fetchJsonRetry(`https://data.etabus.gov.hk/v1/transport/kmb/route/${rt}/outbound/1`),
+      fetchJsonRetry(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${rt}/outbound/1`),
+      fetchJsonRetry(`https://data.etabus.gov.hk/v1/transport/kmb/route/${rt}/inbound/1`),
+      fetchJsonRetry(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${rt}/inbound/1`),
+      fetchJsonRetry(`https://data.etabus.gov.hk/v1/transport/kmb/route-eta/${rt}/1`),
     ]);
 
     const outList = outRs?.data || [];
@@ -504,18 +556,39 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     const rsList = resolvedDirIdx === 0 ? outList : inList;
     const dInfo = (resolvedDirIdx === 0 ? outInfo?.data : inInfo?.data) || {};
 
-    const stopMap = new Map();
-    (stopRes?.data || []).forEach((s) => stopMap.set(s.stop, s));
+    const resolveLocalOrCached = (sid) => localIdx.kmb.get(sid) || KMB_SINGLE_STOP_CACHE.get(sid);
+    const missingIds = [...new Set(rsList.map((row) => row.stop).filter((sid) => sid && !resolveLocalOrCached(sid)))];
+    for (let i = 0; i < missingIds.length && i < 80; i += 6) {
+      const batch = missingIds.slice(i, i + 6);
+      const resList = await Promise.all(
+        batch.map((sid) => fetchJsonRetry(`https://data.etabus.gov.hk/v1/transport/kmb/stop/${sid}`))
+      );
+      resList.forEach((res, idx) => {
+        const d = res?.data;
+        if (d?.lat && d?.long) {
+          KMB_SINGLE_STOP_CACHE.set(batch[idx], {
+            id: batch[idx],
+            zh: d.name_tc || d.name_en,
+            en: d.name_en || d.name_tc,
+            lat: Number(d.lat),
+            lng: Number(d.long),
+          });
+        }
+      });
+    }
+
     const stops = rsList
       .map((row, idx) => {
-        const m = stopMap.get(row.stop) || {};
+        const m = resolveLocalOrCached(row.stop);
+        const lat = m ? Number(m.lat) : NaN;
+        const lng = m ? Number(m.lng) : NaN;
         return {
           seq: Number(row.seq || idx + 1),
           id: row.stop,
-          zh: m.name_tc || row.stop,
-          en: m.name_en || row.stop,
-          lat: Number(m.lat),
-          lng: Number(m.long),
+          zh: m?.zh || m?.name_tc || row.stop,
+          en: m?.en || m?.name_en || row.stop,
+          lat,
+          lng,
         };
       })
       .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
@@ -532,6 +605,7 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     });
 
     const matchedStop = stops.find((s) => highlightSet.has(String(s.id)));
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise });
     return {
       op,
       route: rt,
@@ -544,16 +618,18 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
       destEn: dInfo.dest_en || (resolvedDirIdx === 0 ? routeItem.destEn : routeItem.origEn),
       stops,
       etasBySeq,
-      polyline: stops.map((s) => [s.lat, s.lng]),
+      polyline: roadGeom.polyline,
+      polylines: roadGeom.polylines,
+      geometrySource: roadGeom.geometrySource,
       color: '#dc2626',
     };
   }
 
   if (op === 'ctb') {
     const [infoRes, outRs, inRs] = await Promise.all([
-      fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${rt}`).then((r) => r.json()).catch(() => null),
-      fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${rt}/outbound`).then((r) => r.json()).catch(() => null),
-      fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${rt}/inbound`).then((r) => r.json()).catch(() => null),
+      fetchJsonRetry(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${rt}`),
+      fetchJsonRetry(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${rt}/outbound`),
+      fetchJsonRetry(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${rt}/inbound`),
     ]);
 
     const outList = outRs?.data || [];
@@ -586,17 +662,35 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
 
     const chosenRows = resolvedDirIdx === 0 ? outList : inList;
     const stopIds = chosenRows.map((r) => r.stop).slice(0, 75);
-    const metaResults = await Promise.allSettled(
-      stopIds.map((sid) => fetch(`https://rt.data.gov.hk/v2/transport/citybus/stop/${sid}`).then((r) => r.json()))
-    );
+    const resolveCtbMeta = (sid) => localIdx.ctb.get(sid) || CTB_SINGLE_STOP_CACHE.get(sid);
+    const missingCtbIds = [...new Set(stopIds.filter((sid) => sid && !resolveCtbMeta(sid)))];
+    for (let i = 0; i < missingCtbIds.length; i += 6) {
+      const batch = missingCtbIds.slice(i, i + 6);
+      const resList = await Promise.all(
+        batch.map((sid) => fetchJsonRetry(`https://rt.data.gov.hk/v2/transport/citybus/stop/${sid}`))
+      );
+      resList.forEach((res, idx) => {
+        const d = res?.data;
+        if (d?.lat && d?.long) {
+          CTB_SINGLE_STOP_CACHE.set(batch[idx], {
+            id: batch[idx],
+            zh: d.name_tc || d.name_en,
+            en: d.name_en || d.name_tc,
+            lat: Number(d.lat),
+            lng: Number(d.long),
+          });
+        }
+      });
+    }
+
     const stops = [];
-    metaResults.forEach((r, idx) => {
-      const m = r.status === 'fulfilled' ? r.value?.data : null;
+    stopIds.forEach((sid, idx) => {
+      const m = resolveCtbMeta(sid);
       if (!m) return;
       const lat = Number(m.lat);
-      const lng = Number(m.long);
+      const lng = Number(m.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-      stops.push({ seq: idx + 1, id: stopIds[idx], zh: m.name_tc || m.name_en, en: m.name_en || m.name_tc, lat, lng });
+      stops.push({ seq: idx + 1, id: sid, zh: m.zh || m.name_tc, en: m.en || m.name_en, lat, lng });
     });
 
     const matchedIdx = stops.findIndex((s) => highlightSet.has(String(s.id)));
@@ -639,6 +733,7 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     const oEn = resolvedDirIdx === 0 ? (outOrigEn || stops[0]?.en) : (outDestEn || stops[0]?.en);
     const dEn = resolvedDirIdx === 0 ? (outDestEn || stops[stops.length - 1]?.en) : (outOrigEn || stops[stops.length - 1]?.en);
 
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise });
     return {
       op,
       route: rt,
@@ -651,7 +746,9 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
       destEn: dEn,
       stops,
       etasBySeq,
-      polyline: stops.map((s) => [s.lat, s.lng]),
+      polyline: roadGeom.polyline,
+      polylines: roadGeom.polylines,
+      geometrySource: roadGeom.geometrySource,
       color: '#d97706',
     };
   }
@@ -754,6 +851,7 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     const fwdOrigEn = sameBase ? baseDestEn : baseOrigEn;
     const fwdDestEn = sameBase ? baseOrigEn : baseDestEn;
 
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, rid: routeItem.rid, stops, csdiPromise });
     return {
       op,
       route: rt,
@@ -768,7 +866,9 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
       destEn: resolvedDirIdx === 0 ? fwdDestEn : fwdOrigEn,
       stops,
       etasBySeq,
-      polyline: stops.map((s) => [s.lat, s.lng]),
+      polyline: roadGeom.polyline,
+      polylines: roadGeom.polylines,
+      geometrySource: roadGeom.geometrySource,
       color: '#16a34a',
     };
   }
@@ -844,7 +944,6 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
           const sch = schList?.[0];
           if (sch) {
             const targetEnd = stops[stops.length - 1]?.id;
-            const targetPrev = stops[Math.max(0, matchedStop.seq - 2)]?.id;
             const candidates = [...(sch.up || []), ...(sch.down || [])];
             const preferred = candidates.filter(
               (t) => t.dest === targetEnd || codes.slice(matchedStop.seq).includes(t.dest)
@@ -881,6 +980,7 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
         branches: line.branches || [],
         etasBySeq,
         polyline,
+        geometrySource: 'track',
         color: line.color || '#0075c2',
       };
     }
@@ -980,6 +1080,7 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     const destPair = MTR_BUS_DESTS[rt]?.[resolvedDirIdx === 0 ? 'U' : 'D'];
     const matchedStop = stops.find((s) => highlightSet.has(String(s.id)) || highlightSet.has(String(s.parentStopId)));
 
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops });
     return {
       op,
       route: rt,
@@ -992,7 +1093,9 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
       destEn: destPair?.[1] || stops[stops.length - 1]?.en || routeItem.destEn || '',
       stops,
       etasBySeq,
-      polyline: stops.map((s) => [s.lat, s.lng]),
+      polyline: roadGeom.polyline,
+      polylines: roadGeom.polylines,
+      geometrySource: roadGeom.geometrySource,
       color: '#0284c7',
     };
   }
@@ -1020,35 +1123,34 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
     const targetRid = target ? String(target.routeId) : routeItem.rid ? String(routeItem.rid) : '';
     let stops = [];
     if (targetRid) {
-      try {
-        const rsRes = await fetch(`https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=list&routeId=${targetRid}`).then((r) => r.json());
-        stops = (rsRes?.stops || [])
-          .map((s, idx) => ({
-            seq: idx + 1,
-            id: String(s.stopId),
-            zh: s.stopName_c || s.stopName_e || '',
-            en: s.stopName_e || s.stopName_c || '',
-            lat: Number(s.latitude),
-            lng: Number(s.longitude),
-            fare: s.fare,
-            fareHoliday: s.fareHoliday,
-          }))
-          .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
-      } catch {
-        // ignore NLB fetch error
-      }
+      const rsRes = await fetchJsonRetry(`https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=list&routeId=${targetRid}`);
+      stops = (rsRes?.stops || [])
+        .map((s, idx) => ({
+          seq: idx + 1,
+          id: String(s.stopId),
+          zh: s.stopName_c || s.stopName_e || '',
+          en: s.stopName_e || s.stopName_c || '',
+          lat: Number(s.latitude),
+          lng: Number(s.longitude),
+          fare: s.fare,
+          fareHoliday: s.fareHoliday,
+        }))
+        .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
     }
 
     const matchedStop = stops.find((s) => highlightSet.has(String(s.id))) || stops[0];
     const etasBySeq = {};
     if (targetRid && matchedStop?.id) {
-      try {
-        const etaRes = await fetch(
-          `https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${targetRid}&stopId=${matchedStop.id}&language=${isZh ? 'zh' : 'en'}`
-        ).then((r) => r.json());
+      const etaRes = await fetchJsonRetry(
+        `https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${targetRid}&stopId=${matchedStop.id}&language=${isZh ? 'zh' : 'en'}`,
+        {},
+        1,
+        5000
+      );
+      if (etaRes?.estimatedArrivals) {
         const now = Date.now();
         const list = [];
-        (etaRes?.estimatedArrivals || []).slice(0, 3).forEach((e) => {
+        etaRes.estimatedArrivals.slice(0, 3).forEach((e) => {
           if (!e.estimatedArrivalTime) return;
           const iso = e.estimatedArrivalTime.replace(' ', 'T') + '+08:00';
           const mins = Math.max(0, Math.round((new Date(iso).getTime() - now) / 60000));
@@ -1057,14 +1159,13 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
           }
         });
         if (list.length) etasBySeq[matchedStop.seq] = list;
-      } catch {
-        // ignore NLB ETA error
       }
     }
 
     const partsZh = (target?.routeName_c || '').split('>').map((s) => s.trim());
     const partsEn = (target?.routeName_e || '').split('>').map((s) => s.trim());
 
+    const roadGeom = await resolveRoadRoutePolyline({ op, route: rt, stops, csdiPromise });
     return {
       op,
       route: rt,
@@ -1079,7 +1180,9 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
       destEn: partsEn[1] || stops[stops.length - 1]?.en || routeItem.destEn || '',
       stops,
       etasBySeq,
-      polyline: stops.map((s) => [s.lat, s.lng]),
+      polyline: roadGeom.polyline,
+      polylines: roadGeom.polylines,
+      geometrySource: roadGeom.geometrySource,
       color: '#059669',
     };
   }
@@ -1193,6 +1296,7 @@ export async function fetchRouteFullDetails(routeItem, directionIndex = 0, lang 
       stops,
       etasBySeq,
       polyline,
+      geometrySource: 'track',
       color: '#d97706',
     };
   }

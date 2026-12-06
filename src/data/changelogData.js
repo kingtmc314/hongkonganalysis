@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v3.4.0';
+export const APP_VERSION = 'v3.4.1';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.4.0',
+    version: 'v3.4.1',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全港巴士／小巴路線真正按官方路面中心線繪製',
+    titleEn: 'Official Hong Kong Road-Aligned Polylines for All Bus & Minibus Routes',
+    highlightsZh: '修正搜尋或於站內點擊巴士／小巴路線時只連線相鄰站點的直線問題，全面接入香港政府 CSDI 運輸署官方巴士及專線小巴路面中心線幾何，並為港鐵巴士及後備路線加上方向導引與繞路防護的 OSRM 真實道路貼合。',
+    highlightsEn: 'Upgraded bus & minibus route overlays from straight stop-to-stop chords to official HK CSDI Transport Department road-centerline geometries (KMB/LWB/CTB/NLB/GMB), plus bearing-guided detour-guarded OSRM road snapping for MTR Bus and fallbacks.',
+    items: [
+      {
+        type: 'feat',
+        zh: '九巴／龍運／城巴／嶼巴及綠色專線小巴路線全面接入政府 CSDI 運輸署官方路面中心線 GeoJSON，按方向、首尾站與沿途分站順序自動配對並描繪真實街道彎曲走線（含 `MultiLineString` 分段圓滑接合）。',
+        en: 'Integrated official HK CSDI Transport Department Bus & GMB FeatureServer road-centerline geometries with directional & ordered-stop scoring and smooth multi-segment rendering.',
+      },
+      {
+        type: 'feat',
+        zh: '全港 26 條港鐵巴士路線及後備路線加入羅盤方向導引（Bearings）與單段繞路偵測防護的 OSRM 真實街道貼合，避免雙程分隔行車道誤判掉頭。',
+        en: 'Added compass-bearing-guided, per-leg detour-guarded OSRM road snapping for MTR Bus routes and fallback routes, preventing median U-turn detours.',
+      },
+    ],
+  },
+  {
+    version: 'v3.4.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '站內點擊路線繼續瀏覽 · 官方新鮮巴士座標重建 · 非圓點特色圖層標示 · 10 線港鐵精確走線',
     titleEn: 'Clickable Station Route Drill-Down, Fresh Official Bus Stops, Themed Layer Pins & Exact 10-Line Rail Tracks',
     highlightsZh: '全面升級地圖與互動體驗：全部 10 條港鐵（含港島線複線迴圈）與 11 條輕鐵完全貼合彎曲路軌並升級跨站交匯膠囊圖示；點擊任何巴士/小巴/輕鐵/港鐵站內的路線即開啟完整沿線分站與地圖走線；由四大官方 API/CSV 新鮮重建 5,041 個方向準確巴士站；地圖各圖層換上非圓點特色幾何與主題圖標。',

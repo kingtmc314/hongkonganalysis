@@ -1972,12 +1972,45 @@ export async function fetchOsrmLeg(profile, waypoints) {
   const cacheKey = `${profile}|${coordStr}`;
   if (OSRM_CACHE.has(cacheKey)) return OSRM_CACHE.get(cacheKey);
 
-  const primaryUrl =
-    profile === 'foot'
-      ? `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${coordStr}?overview=full&geometries=geojson`
-      : `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
+  const compassDeg = (a, b) => {
+    const p1 = (a[0] * Math.PI) / 180;
+    const p2 = (b[0] * Math.PI) / 180;
+    const dl = ((b[1] - a[1]) * Math.PI) / 180;
+    const y = Math.sin(dl) * Math.cos(p2);
+    const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+    return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  };
 
-  let hit = await fetchSingleOsrmUrl(primaryUrl);
+  let hit = null;
+  if (profile === 'driving' && clean.length >= 3) {
+    let straightSumM = 0;
+    for (let i = 1; i < clean.length; i++) {
+      straightSumM += haversineKm(clean[i - 1], clean[i]) * 1000;
+    }
+    const bearings = clean.map((_, i) => {
+      const b =
+        i === 0
+          ? compassDeg(clean[0], clean[1])
+          : i === clean.length - 1
+          ? compassDeg(clean[clean.length - 2], clean[clean.length - 1])
+          : compassDeg(clean[i - 1], clean[i + 1]);
+      return `${Math.round(b) % 360},70`;
+    });
+    const radiuses = clean.map(() => '65').join(';');
+    const guidedUrl = `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordStr}?overview=full&geometries=geojson&bearings=${bearings.join(';')}&radiuses=${radiuses}`;
+    const candidate = await fetchSingleOsrmUrl(guidedUrl);
+    if (candidate && (!straightSumM || candidate.distanceM <= Math.max(2000, straightSumM * 3.5))) {
+      hit = candidate;
+    }
+  }
+
+  if (!hit) {
+    const primaryUrl =
+      profile === 'foot'
+        ? `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${coordStr}?overview=full&geometries=geojson`
+        : `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
+    hit = await fetchSingleOsrmUrl(primaryUrl);
+  }
   if (!hit && profile !== 'foot') {
     const fallbackUrl = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
     hit = await fetchSingleOsrmUrl(fallbackUrl);

@@ -519,7 +519,20 @@ export default function RouteSearchDrawer({
                 <div className="section-title">
                   <span>
                     <MapPin size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
-                    {isZh ? `沿線共 ${details.stops.length} 個站（已於地圖繪製路線）` : `${details.stops.length} Stops (Shown on Map)`}
+                    {(() => {
+                      const n = details.stops.length;
+                      const src = details.geometrySource;
+                      if (src === 'csdi') {
+                        return isZh ? `沿線共 ${n} 個站（已按官方路面走線繪製）` : `${n} Stops (Official Road Alignment)`;
+                      }
+                      if (src === 'osrm') {
+                        return isZh ? `沿線共 ${n} 個站（已按真實路面繪製）` : `${n} Stops (Real Road Alignment)`;
+                      }
+                      if (src === 'track') {
+                        return isZh ? `沿線共 ${n} 個站（已按真實軌道繪製）` : `${n} Stops (Real Rail Alignment)`;
+                      }
+                      return isZh ? `沿線共 ${n} 個站（已於地圖繪製路線）` : `${n} Stops (Shown on Map)`;
+                    })()}
                   </span>
                 </div>
                 <div className="child-list">
