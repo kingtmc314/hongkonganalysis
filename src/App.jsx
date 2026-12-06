@@ -100,6 +100,10 @@ export default function App() {
     events: true,
     tunnels_bridges: true,
     refuse_stations: false,
+    protected_areas: false,
+    hk_peaks: false,
+    hk_attractions: false,
+    bbq_sites: false,
   });
 
   const [cityPlacesData, setCityPlacesData] = useState({
@@ -130,6 +134,12 @@ export default function App() {
   const [greenCatFilter, setGreenCatFilter] = useState('all');
   const [greenTodayOnly, setGreenTodayOnly] = useState(false);
   const [sopcData, setSopcData] = useState(null);
+  const [protectedAreasGeo, setProtectedAreasGeo] = useState(null);
+  const [protectedCatFilter, setProtectedCatFilter] = useState('all');
+  const [peaksAttractionsData, setPeaksAttractionsData] = useState(null);
+  const [attractionCatFilter, setAttractionCatFilter] = useState('all');
+  const [bbqSitesData, setBbqSitesData] = useState(null);
+  const [bbqCatFilter, setBbqCatFilter] = useState('all');
 
   const [liveData, setLiveData] = useState(null);
   const [loadingLive, setLoadingLive] = useState(true);
@@ -420,6 +430,16 @@ export default function App() {
       .then((r) => r.json())
       .then((d) => setSopcData(d))
       .catch(() => {});
+
+    Promise.allSettled([
+      fetch('./data/hk-protected-areas.geojson?v=1').then((r) => r.json()),
+      fetch('./data/hk-peaks-attractions.json?v=1').then((r) => r.json()),
+      fetch('./data/hk-bbq-sites.json?v=1').then((r) => r.json()),
+    ]).then(([paRes, pkRes, bbqRes]) => {
+      if (paRes.status === 'fulfilled') setProtectedAreasGeo(paRes.value);
+      if (pkRes.status === 'fulfilled') setPeaksAttractionsData(pkRes.value);
+      if (bbqRes.status === 'fulfilled') setBbqSitesData(bbqRes.value);
+    });
   }, []);
 
   useEffect(() => {
@@ -1298,6 +1318,15 @@ export default function App() {
             onOpenWeatherDrawer={handleOpenWeatherDrawer}
             onOpenSopcDrawer={handleOpenSopcDrawer}
             sopcData={sopcData}
+            protectedAreasGeo={protectedAreasGeo}
+            protectedCatFilter={protectedCatFilter}
+            setProtectedCatFilter={setProtectedCatFilter}
+            peaksAttractionsData={peaksAttractionsData}
+            attractionCatFilter={attractionCatFilter}
+            setAttractionCatFilter={setAttractionCatFilter}
+            bbqSitesData={bbqSitesData}
+            bbqCatFilter={bbqCatFilter}
+            setBbqCatFilter={setBbqCatFilter}
             onOpenAlertsDrawer={handleOpenAlertsDrawer}
             onOpenEventsDrawer={handleOpenEventsDrawer}
             onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
@@ -1367,6 +1396,12 @@ export default function App() {
             greenCatFilter={greenCatFilter}
             greenTodayOnly={greenTodayOnly}
             sopcData={sopcData}
+            protectedAreasGeo={protectedAreasGeo}
+            protectedCatFilter={protectedCatFilter}
+            peaksAttractionsData={peaksAttractionsData}
+            attractionCatFilter={attractionCatFilter}
+            bbqSitesData={bbqSitesData}
+            bbqCatFilter={bbqCatFilter}
             activeRouteOverlay={activeRouteOverlay}
             activeJourneyOverlay={activeJourneyOverlay}
             schoolFilters={schoolFilters}

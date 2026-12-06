@@ -29,6 +29,11 @@ import {
   computeLiveToll,
   evaluateTunnelBridgeLive,
 } from '../data/tunnelsBridgesData';
+import {
+  ATTRACTION_CATS,
+  PROTECTED_AREA_CATS,
+  getPeakElevationMeta,
+} from '../data/exploreMeta';
 import { DISTRICT_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -108,6 +113,10 @@ const CATEGORY_META = {
   tunnels_bridges: { emoji: '🌉', zh: '隧道 / 行車大橋', en: 'Tunnel / Road Bridge', color: '#0b5cab' },
   sports_facilities: { emoji: '🏊', zh: '全港運動設施 / 泳池', en: 'HK Sports Facility / Pool', color: '#0284c7' },
   refuse_stations: { emoji: '🗑️', zh: '食環署垃圾收集站 (垃圾站)', en: 'FEHD Refuse Collection Point', color: '#475569' },
+  protected_areas: { emoji: '🗺️', zh: '受保護範圍 / 地質公園 / 法定古蹟', en: 'Protected Area / Geopark / Monument', color: '#15803d' },
+  hk_peaks: { emoji: '⛰️', zh: '香港山峰', en: 'HK Mountain Peak', color: '#ea580c' },
+  hk_attractions: { emoji: '🌟', zh: '香港特色景點', en: 'HK Featured Attraction', color: '#2563eb' },
+  bbq_sites: { emoji: '🔥', zh: '香港燒烤場（實時開放狀況）', en: 'HK BBQ Site (Live Status)', color: '#ea580c' },
 };
 
 function formatDist(km) {
@@ -331,6 +340,10 @@ export default function PoiDetailDrawer({
         'recycling',
         'refuse_stations',
         'sopc_clinics',
+        'protected_areas',
+        'hk_peaks',
+        'hk_attractions',
+        'bbq_sites',
       ].includes(key)
     ) {
       return null;
@@ -1563,6 +1576,151 @@ export default function PoiDetailDrawer({
                 >
                   📊 {isZh ? '比較全港 7 聯網專科／物理治療／手術輪候 →' : 'Compare All 7 Clusters · Physio · Surgery →'}
                 </button>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* 0H. PROTECTED AREAS (POLYGON BOUNDARY FRAMES), HK PEAKS, FEATURED ATTRACTIONS & BBQ SITES */}
+        {key === 'protected_areas' && (() => {
+          const pMeta = PROTECTED_AREA_CATS[poi.cat] || PROTECTED_AREA_CATS.country_park;
+          return (
+            <div className="stat-card" style={{ borderColor: pMeta.color, background: `${pMeta.color}0d`, display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: pMeta.color, color: '#ffffff' }}>
+                  {pMeta.emoji} {isZh ? pMeta.shortZh : pMeta.shortEn}
+                </span>
+                {poi.year && (
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#ffffff', border: `1px solid ${pMeta.color}55`, color: pMeta.color }}>
+                    📅 {isZh ? `${poi.year} 年劃定/宣布` : `Designated ${poi.year}`}
+                  </span>
+                )}
+                {poi.areaHa && (
+                  <span className="num" style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}>
+                    📐 {Number(poi.areaHa).toLocaleString()} {isZh ? '公頃' : 'ha'}
+                  </span>
+                )}
+              </div>
+              <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.5, lineHeight: 1.5, color: '#1e293b' }}>
+                {isZh ? (poi.descZh || poi.descEn) : (poi.descEn || poi.descZh)}
+              </div>
+              <div style={{ fontSize: 10.5, color: '#475569', display: 'flex', alignItems: 'center', gap: 5 }}>
+                <span>🗺️</span>
+                <span>
+                  {isZh
+                    ? '地圖上彩色框線即為此受保護區域之範圍界線（資料來源：香港地理數據站 CSDI / 漁護署 / 古物古蹟辦事處）。'
+                    : 'Colored map boundary frame delineates this protected area (Source: HK CSDI / AFCD / AMO).'}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {key === 'hk_peaks' && (() => {
+          const elevMeta = getPeakElevationMeta(poi.ele);
+          return (
+            <div className="stat-card" style={{ borderColor: elevMeta.color, background: `${elevMeta.color}0d`, display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="num" style={{ fontSize: 13, fontWeight: 900, padding: '2px 9px', borderRadius: 999, background: elevMeta.color, color: '#ffffff' }}>
+                  ⛰️ {poi.ele} m
+                </span>
+                <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#ffffff', border: `1px solid ${elevMeta.color}55`, color: elevMeta.color }}>
+                  {isZh ? elevMeta.tierZh : elevMeta.tierEn}
+                </span>
+                {poi.diffZh && (
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#f8fafc', border: '1px solid #cbd5e1', color: '#334155' }}>
+                    🥾 {isZh ? `難度：${poi.diffZh}` : `Level: ${poi.diffZh}`}
+                  </span>
+                )}
+              </div>
+              <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.4, lineHeight: 1.5, color: '#1e293b' }}>
+                {poi.parkZh && (
+                  <div style={{ marginBottom: 4 }}>
+                    <strong>🏞️ {isZh ? '所屬郊野公園／區域：' : 'Country Park / Area: '}</strong>
+                    {poi.parkZh}{poi.districtZh ? `（${poi.districtZh}）` : ''}
+                  </div>
+                )}
+                {poi.descZh && <div>{poi.descZh}</div>}
+              </div>
+            </div>
+          );
+        })()}
+
+        {key === 'hk_attractions' && (() => {
+          const aMeta = ATTRACTION_CATS[poi.cat] || ATTRACTION_CATS.landmark;
+          return (
+            <div className="stat-card" style={{ borderColor: aMeta.color, background: `${aMeta.color}0d`, display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: aMeta.color, color: '#ffffff' }}>
+                  {aMeta.emoji} {isZh ? aMeta.zh : aMeta.en}
+                </span>
+                {poi.addrZh && (
+                  <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155' }}>
+                    📍 {poi.addrZh}
+                  </span>
+                )}
+              </div>
+              {poi.descZh && (
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.4, lineHeight: 1.5, color: '#1e293b' }}>
+                  {poi.descZh}
+                </div>
+              )}
+              {poi.url && (
+                <a
+                  href={poi.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm"
+                  style={{ justifyContent: 'center', background: aMeta.color, borderColor: aMeta.color, color: '#ffffff', fontWeight: 800, textDecoration: 'none' }}
+                >
+                  <ExternalLink size={12} />
+                  <span>{isZh ? '開啟官方景點介紹網頁' : 'Open Official Attraction Page'}</span>
+                </a>
+              )}
+            </div>
+          );
+        })()}
+
+        {key === 'bbq_sites' && (() => {
+          const isClosed = poi.status === 'closed';
+          const isAfcd = poi.cat === 'afcd';
+          const accent = isClosed ? '#dc2626' : isAfcd ? '#15803d' : '#0284c7';
+          return (
+            <div className="stat-card" style={{ borderColor: accent, background: isClosed ? '#fef2f2' : isAfcd ? '#f0fdf4' : '#f0f9ff', display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: 11, fontWeight: 900, padding: '3px 9px', borderRadius: 999, background: isClosed ? '#dc2626' : '#16a34a', color: '#ffffff' }}>
+                  {isClosed ? '🔴' : '🟢'} {isZh ? (poi.statusZh || (isClosed ? '暫時封閉' : '正常開放')) : (poi.statusEn || (isClosed ? 'Temporarily Closed' : 'Open'))}
+                </span>
+                <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#ffffff', border: `1px solid ${accent}66`, color: accent }}>
+                  {isAfcd ? (isZh ? '🏕️ 漁護署郊野公園' : '🏕️ AFCD Country Park') : (isZh ? '🏖️ 康文署泳灘/公園' : '🏖️ LCSD Beach/Park')}
+                </span>
+                {poi.wheelchair && (
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#dbeafe', color: '#1d4ed8' }}>
+                    ♿ {isZh ? '設無障礙燒烤爐' : 'Wheelchair Accessible'}
+                  </span>
+                )}
+              </div>
+              <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.4, lineHeight: 1.5, color: '#1e293b', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {poi.parkZh && (
+                  <div><strong>🏞️ {isZh ? '所屬場地：' : 'Park / Beach: '}</strong>{isZh ? poi.parkZh : poi.parkEn || poi.parkZh}</div>
+                )}
+                {poi.hoursZh && (
+                  <div><strong>🕒 {isZh ? '開放時間：' : 'Hours: '}</strong>{isZh ? poi.hoursZh : poi.hoursEn || poi.hoursZh}</div>
+                )}
+                {poi.phone && (
+                  <div>
+                    <strong>📞 {isZh ? '查詢電話：' : 'Tel: '}</strong>
+                    <a href={`tel:${String(poi.phone).split('/')[0].replace(/[^0-9+]/g, '')}`} style={{ color: '#0b5cab', fontWeight: 800, textDecoration: 'none' }}>
+                      {poi.phone}
+                    </a>
+                  </div>
+                )}
+                {poi.noteZh && <div style={{ color: '#475569', marginTop: 2 }}>{isZh ? poi.noteZh : poi.noteEn || poi.noteZh}</div>}
+              </div>
+              {isClosed && (
+                <div style={{ fontSize: 10.8, fontWeight: 700, color: '#991b1b', background: '#fee2e2', borderRadius: 7, padding: '6px 8px' }}>
+                  ⚠️ {isZh ? '根據漁護署最新封閉設施清單，此燒烤場現正暫停開放，出發前請改選附近綠色「正常開放」場地。' : 'Listed as temporarily closed on AFCD official feed. Please choose a nearby open site.'}
+                </div>
               )}
             </div>
           );

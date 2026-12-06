@@ -35,6 +35,11 @@ import {
   computeLiveToll,
   evaluateTunnelBridgeLive,
 } from '../data/tunnelsBridgesData';
+import {
+  ATTRACTION_CATS,
+  PROTECTED_AREA_CATS,
+  getPeakElevationMeta,
+} from '../data/exploreMeta';
 import { REGION_BY_ID } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -212,6 +217,12 @@ export default function HKMapCanvas({
   greenCatFilter,
   greenTodayOnly,
   sopcData,
+  protectedAreasGeo,
+  protectedCatFilter,
+  peaksAttractionsData,
+  attractionCatFilter,
+  bbqSitesData,
+  bbqCatFilter,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -264,6 +275,10 @@ export default function HKMapCanvas({
   const tunnelsBridgesLayerRef = useRef(null);
   const greenRecyclingLayerRef = useRef(null);
   const sopcLayerRef = useRef(null);
+  const protectedAreasLayerRef = useRef(null);
+  const peaksLayerRef = useRef(null);
+  const attractionsLayerRef = useRef(null);
+  const bbqSitesLayerRef = useRef(null);
   const searchPinLayerRef = useRef(null);
   const liveVehiclesStateRef = useRef({ vehicles: [], markerMap: new Map() });
   const cctvLayerRef = useRef(null);
@@ -3863,6 +3878,254 @@ export default function HKMapCanvas({
       }
     };
   }, [overlays.sopc_clinics, sopcData, isZh]);
+
+  // Protected Areas with Real Polygon Boundary Frames (25 Country Parks, 8 Geopark, 9 Marine Parks, 12 Conservation, 174 Declared Monuments)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (protectedAreasLayerRef.current) {
+      map.removeLayer(protectedAreasLayerRef.current);
+      protectedAreasLayerRef.current = null;
+    }
+    if (!overlays.protected_areas || !protectedAreasGeo?.features?.length) return;
+
+    const filteredFeatures = protectedAreasGeo.features.filter((f) => {
+      if (protectedCatFilter && protectedCatFilter !== 'all') {
+        return f.properties?.cat === protectedCatFilter;
+      }
+      return true;
+    });
+
+    const geoLayer = L.geoJSON(
+      { type: 'FeatureCollection', features: filteredFeatures },
+      {
+        style: (feature) => {
+          const meta = PROTECTED_AREA_CATS[feature.properties?.cat] || PROTECTED_AREA_CATS.country_park;
+          return {
+            color: meta.color,
+            weight: meta.weight,
+            opacity: 0.92,
+            fillColor: meta.color,
+            fillOpacity: meta.fillOpacity,
+            dashArray: meta.dashArray || undefined,
+          };
+        },
+        onEachFeature: (feature, layer) => {
+          const p = feature.properties || {};
+          const meta = PROTECTED_AREA_CATS[p.cat] || PROTECTED_AREA_CATS.country_park;
+          const title = isZh ? p.zh : p.en || p.zh;
+          const typeLabel = isZh ? meta.shortZh : meta.shortEn;
+          const extra = p.areaHa
+            ? `${Number(p.areaHa).toLocaleString()} ${isZh ? '公頃' : 'ha'}`
+            : p.year
+              ? `${p.year}`
+              : '';
+          layer.bindTooltip(
+            `<strong>${meta.emoji} ${title}</strong><br/><span style="color:${meta.color};font-weight:700;font-size:10.5px">${typeLabel}${extra ? ` · ${extra}` : ''}</span>`,
+            { sticky: true, direction: 'top', opacity: 0.96 }
+          );
+          layer.on({
+            mouseover: (e) => {
+              e.target.setStyle({
+                weight: (meta.weight || 2.2) + 1.4,
+                fillOpacity: Math.min(0.42, (meta.fillOpacity || 0.16) + 0.14),
+              });
+            },
+            mouseout: (e) => {
+              geoLayer.resetStyle(e.target);
+            },
+            click: (e) => {
+              L.DomEvent.stopPropagation(e);
+              const center = layer.getBounds ? layer.getBounds().getCenter() : null;
+              onSelectPoiRef.current?.({
+                ...p,
+                lat: p.lat ?? center?.lat,
+                lng: p.lng ?? center?.lng,
+                name_zh: p.zh,
+                name_en: p.en || p.zh,
+                address_zh: p.addrZh || (isZh ? meta.shortZh : meta.shortEn),
+                address_en: p.addrEn || meta.shortEn,
+                overlayKey: 'protected_areas',
+              });
+            },
+          });
+        },
+      }
+    ).addTo(map);
+
+    protectedAreasLayerRef.current = geoLayer;
+
+    return () => {
+      if (protectedAreasLayerRef.current) {
+        map.removeLayer(protectedAreasLayerRef.current);
+        protectedAreasLayerRef.current = null;
+      }
+    };
+  }, [overlays.protected_areas, protectedAreasGeo, protectedCatFilter, isZh]);
+
+  // All HK Mountains & Peaks (75 Survey & Mapping Peaks)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (peaksLayerRef.current) {
+      map.removeLayer(peaksLayerRef.current);
+      peaksLayerRef.current = null;
+    }
+    if (!overlays.hk_peaks || !peaksAttractionsData?.peaks?.length) return;
+
+    const group = L.layerGroup().addTo(map);
+    peaksLayerRef.current = group;
+
+    peaksAttractionsData.peaks.forEach((pk) => {
+      if (!Number.isFinite(pk.lat) || !Number.isFinite(pk.lng)) return;
+      const elevMeta = getPeakElevationMeta(pk.ele);
+      const radius = pk.ele >= 700 ? 7.5 : pk.ele >= 450 ? 6.2 : 5.4;
+      const m = L.circleMarker([pk.lat, pk.lng], {
+        pane: 'poiPane',
+        radius,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: elevMeta.color,
+        fillOpacity: 0.94,
+      });
+      m.bindPopup(
+        `<strong>⛰️ ${isZh ? pk.zh : pk.en}</strong><br/>` +
+          `<span style="color:${elevMeta.color};font-weight:800;font-size:11px">${pk.ele} m · ${pk.diffZh || ''}</span><br/>` +
+          `<div style="font-size:10.5px;color:#475569;margin-top:2px">${pk.parkZh || pk.districtZh || ''}</div>`
+      );
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...pk,
+          name_zh: pk.zh,
+          name_en: pk.en || pk.zh,
+          address_zh: pk.parkZh || pk.districtZh || '',
+          address_en: pk.en || '',
+          overlayKey: 'hk_peaks',
+        });
+      });
+      m.addTo(group);
+    });
+
+    return () => {
+      if (peaksLayerRef.current) {
+        map.removeLayer(peaksLayerRef.current);
+        peaksLayerRef.current = null;
+      }
+    };
+  }, [overlays.hk_peaks, peaksAttractionsData, isZh]);
+
+  // All HK Featured Attractions (306 Iconic Landmarks, Theme Parks, Museums, Viewpoints, Geopark & Heritage)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (attractionsLayerRef.current) {
+      map.removeLayer(attractionsLayerRef.current);
+      attractionsLayerRef.current = null;
+    }
+    if (!overlays.hk_attractions || !peaksAttractionsData?.attractions?.length) return;
+
+    const group = L.layerGroup().addTo(map);
+    attractionsLayerRef.current = group;
+
+    peaksAttractionsData.attractions.forEach((at) => {
+      if (!Number.isFinite(at.lat) || !Number.isFinite(at.lng)) return;
+      if (attractionCatFilter && attractionCatFilter !== 'all' && at.cat !== attractionCatFilter) return;
+      const cm = ATTRACTION_CATS[at.cat] || ATTRACTION_CATS.landmark;
+      const m = L.circleMarker([at.lat, at.lng], {
+        pane: 'poiPane',
+        radius: at.cat === 'theme' || at.cat === 'landmark' ? 7 : 5.6,
+        color: '#ffffff',
+        weight: 1.8,
+        fillColor: cm.color,
+        fillOpacity: 0.92,
+      });
+      m.bindPopup(
+        `<strong>${cm.emoji} ${isZh ? at.zh : at.en || at.zh}</strong><br/>` +
+          `<span style="color:${cm.color};font-weight:700;font-size:10.5px">${isZh ? cm.zh : cm.en}</span><br/>` +
+          `<div style="font-size:10.5px;color:#475569;margin-top:2px">${at.addrZh || ''}</div>`
+      );
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...at,
+          name_zh: at.zh,
+          name_en: at.en || at.zh,
+          address_zh: at.addrZh || '',
+          address_en: at.en || '',
+          overlayKey: 'hk_attractions',
+        });
+      });
+      m.addTo(group);
+    });
+
+    return () => {
+      if (attractionsLayerRef.current) {
+        map.removeLayer(attractionsLayerRef.current);
+        attractionsLayerRef.current = null;
+      }
+    };
+  }, [overlays.hk_attractions, peaksAttractionsData, attractionCatFilter, isZh]);
+
+  // All HK BBQ Sites & Live Open/Closed Status (198 Official AFCD & LCSD BBQ Sites)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (bbqSitesLayerRef.current) {
+      map.removeLayer(bbqSitesLayerRef.current);
+      bbqSitesLayerRef.current = null;
+    }
+    if (!overlays.bbq_sites || !bbqSitesData?.items?.length) return;
+
+    const group = L.layerGroup().addTo(map);
+    bbqSitesLayerRef.current = group;
+
+    bbqSitesData.items.forEach((site) => {
+      if (!Number.isFinite(site.lat) || !Number.isFinite(site.lng)) return;
+      if (bbqCatFilter === 'open' && site.status !== 'open') return;
+      if (bbqCatFilter === 'closed' && site.status !== 'closed') return;
+      if (bbqCatFilter === 'afcd' && site.cat !== 'afcd') return;
+      if (bbqCatFilter === 'lcsd' && site.cat !== 'lcsd') return;
+
+      const isClosed = site.status === 'closed';
+      const fillColor = isClosed ? '#dc2626' : site.cat === 'lcsd' ? '#0284c7' : '#16a34a';
+      const m = L.circleMarker([site.lat, site.lng], {
+        pane: 'poiPane',
+        radius: isClosed ? 6.8 : 5.8,
+        color: '#ffffff',
+        weight: 1.8,
+        fillColor,
+        fillOpacity: 0.94,
+      });
+      const stBadge = isClosed
+        ? `<span style="color:#dc2626;font-weight:800">🔴 ${isZh ? site.statusZh || '暫時封閉' : site.statusEn || 'Closed'}</span>`
+        : `<span style="color:#16a34a;font-weight:800">🟢 ${isZh ? site.statusZh || '正常開放' : site.statusEn || 'Open'}</span>`;
+      m.bindPopup(
+        `<strong>🔥 ${isZh ? site.zh : site.en}</strong><br/>` +
+          `${stBadge} · <span style="font-size:10.5px;color:#475569">${site.cat === 'afcd' ? (isZh ? '漁護署郊野公園' : 'AFCD Country Park') : (isZh ? '康文署泳灘/公園' : 'LCSD Beach/Park')}</span><br/>` +
+          `<div style="font-size:10.5px;color:#475569;margin-top:2px">${isZh ? site.addrZh : site.addrEn}</div>`
+      );
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...site,
+          name_zh: site.zh,
+          name_en: site.en,
+          address_zh: site.addrZh,
+          address_en: site.addrEn,
+          overlayKey: 'bbq_sites',
+        });
+      });
+      m.addTo(group);
+    });
+
+    return () => {
+      if (bbqSitesLayerRef.current) {
+        map.removeLayer(bbqSitesLayerRef.current);
+        bbqSitesLayerRef.current = null;
+      }
+    };
+  }, [overlays.bbq_sites, bbqSitesData, bbqCatFilter, isZh]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo(HK_DEFAULT_CENTER, HK_DEFAULT_ZOOM, { duration: 0.65 });

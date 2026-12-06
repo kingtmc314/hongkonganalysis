@@ -1,11 +1,47 @@
-export const APP_VERSION = 'v3.11.0';
+export const APP_VERSION = 'v4.0.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.11.0',
+    version: 'v4.0.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全港受保護範圍真實邊界框線（228 區）· 75 座山峰 · 306 個特色景點 · 198 個燒烤場實時狀況 · 已恢復供水供電自動消警及系統排版優化',
+    titleEn: 'HK Protected Area Boundary Frames (228) · 75 Peaks · 306 Attractions · 198 BBQ Sites Live Status · Auto-Clear Restored Water/Power Alerts & Layout Polish',
+    highlightsZh: '全新引入 4 大全港郊野與旅遊圖層：228 個附帶真實彩色邊界框線的受保護範圍（25 個郊野公園、8 個聯合國世界地質公園景區、9 個海岸公園／保護區、12 個加強保育地點、174 個法定古蹟官方多邊形範圍）、75 座香港山峰海拔及難度、306 個全港特色景點（7 大分類）及 198 個漁護署／康文署燒烤場實時開放／封閉狀況；同步過濾已恢復供水供電的過期警報，並全面理順手機頂欄標題截斷、圖例大小與介面排版。',
+    highlightsEn: 'Added 4 major outdoors & tourism layers: 228 real polygon-framed protected areas (25 Country Parks, 8 UNESCO Global Geopark geo-areas, 9 Marine Parks & Reserve, 12 Conservation Sites, 174 Declared Monuments), 75 HK mountain peaks, 306 featured attractions (7 categories), and 198 AFCD/LCSD BBQ sites with live open/closed status; filtered out already-restored water/power alerts; polished mobile TopBar truncation, legend sizing, and overall layout.',
+    items: [
+      {
+        type: 'feat',
+        zh: '全港受保護範圍真實多邊形框線（228 區）：整合香港地理數據站 CSDI 官方多邊形及漁護署／古物古蹟辦事處界線，涵蓋 25 個郊野公園（含 2024 紅花嶺）、8 個世界地質公園景區、9 個海岸公園／海岸保護區、12 個加強保育地點及 174 個法定古蹟保護範圍，支援 5 類即時篩選與懸停高亮。',
+        en: '228 real polygon boundary frames for Country Parks (25), UNESCO Global Geopark (8), Marine Parks/Reserve (9), Priority Conservation Sites (12), and Declared Monuments (174) with 5-category filtering.',
+      },
+      {
+        type: 'feat',
+        zh: '全港山峰（75 座）及特色景點（306 個）：涵蓋大帽山 (957m) 至嘉頓山 (90m) 官方測繪高度與難度分級，以及 306 個主題樂園、地標名勝、博物館、觀景台、郊野地質奇觀、古蹟文化街區及離島漁村景點，全部支援全站即時搜尋。',
+        en: '75 HK mountain peaks with Survey & Mapping elevations and 306 featured attractions across 7 categories, all indexed in Universal Search.',
+      },
+      {
+        type: 'feat',
+        zh: '全港燒烤場位置及實時狀況（198 個）：整合漁護署郊野公園（155 個）及康文署泳灘／公園（43 個）燒烤場，實時比對漁護署封閉設施清單，地圖清晰區分 🟢 正常開放 (192) 與 🔴 暫時封閉 (6)，並標示無障礙燒烤爐與查詢電話。',
+        en: '198 official AFCD (155) & LCSD (43) BBQ sites cross-matched with AFCD live closed facilities feed (192 open, 6 closed) plus wheelchair accessibility tags.',
+      },
+      {
+        type: 'fix',
+        zh: '已恢復供水／供電不再提醒：後端抓取與前端實時監察雙重過濾「供水已恢復 / Supply resumed / 已取消 / 已完成」等已完成紀錄，頂欄紅點及城市警報抽屜只保留真正受影響之區域。',
+        en: 'Dual-layer filtering in both data ingestion and live frontend removes already-restored water suspensions and power outages from alerts and TopBar counters.',
+      },
+      {
+        type: 'perf',
+        zh: '全系統排版與手機體驗優化：修正手機頂欄標題於窄屏與版本膠囊碰撞截斷問題、精簡手機地圖圖例尺寸、重整「城建/景點」與「郊野/運動」分頁結構。',
+        en: 'Fixed mobile TopBar brand title clipping, tightened mobile map legend sizing, and reorganized Places/Sights & Nature/Sport hub tabs.',
+      },
+    ],
+  },
+  {
+    version: 'v3.11.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '擴充 12 大專職醫療門診（物理治療／職業治療／言語治療／營養／足病／臨床心理等 · 56 院）及 2 項預約手術輪候時間（白內障／全關節置換）',
     titleEn: '12 HA Allied Health Outpatient Services (Physiotherapy, OT, Speech, etc. · 56 Clinics) + Elective Cataract & Joint Replacement Surgery Waits',
     highlightsZh: '於醫院專科輪候專頁及每間公立醫院資訊卡新增醫管局官方 12 大專職醫療門診名錄（物理治療、職業治療、言語治療、營養服務、足病診療、臨床心理、義肢及矯形、聽力學、視光學、視覺矯正、遺傳輔導、醫務社會工作，涵蓋 56 間醫院／門診、2025-26 年度求診人次及 HA Go 預約通支援標記），同時加入官方白內障及全關節置換預約手術 7 大聯網輪候月數與輪候宗數對比。',

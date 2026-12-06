@@ -34,6 +34,11 @@ import {
   WELFARE_CATS,
 } from '../data/cityPlacesMeta';
 import { EVENT_CATS } from '../data/eventsMeta';
+import {
+  ATTRACTION_CATS,
+  BBQ_FILTER_OPTS,
+  PROTECTED_AREA_CATS,
+} from '../data/exploreMeta';
 import { GREEN_CATS } from '../data/greenRecyclingMeta';
 import { REGIONS } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
@@ -59,8 +64,8 @@ const TRUNK_ROUTE_META = [
 
 const HUB_TABS = [
   { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'tunnels_bridges', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
-  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/盛事', en: 'Places/Events', keys: ['events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
-  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
+  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/景點', en: 'Sights/Places', keys: ['hk_attractions', 'events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
+  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '郊野/運動', en: 'Nature/Sport', keys: ['protected_areas', 'hk_peaks', 'bbq_sites', 'sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'sopc_clinics', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
   { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
@@ -68,6 +73,7 @@ const HUB_TABS = [
 
 const HUB_LAYERS = {
   places: [
+    { key: 'hk_attractions', zh: '全港特色景點（306 · 主題樂園/地標/博物館/觀景台/地質）', en: 'All HK Featured Attractions (306 · 7 Categories)', dot: '#2563eb' },
     { key: 'events', zh: '全港大型活動（演唱會／跑賽／越野／體育）', en: 'HK Major Events (Concerts / Races / Sports)', dot: '#db2777', live: true },
     { key: 'gov_orgs', zh: '全港政府部門及公營機構 (999 · 7 類 · 電話/職能/時間)', en: 'HK Gov Depts & Public Bodies (999 · 7 Types)', dot: '#1e3a8a' },
     { key: 'buildings', zh: '全港樓宇大廈 (49,415 · 含業主立案法團)', en: 'All HK Buildings (49,415 · OC Status)', dot: '#4f46e5' },
@@ -97,6 +103,9 @@ const HUB_LAYERS = {
     { key: 'ferry', zh: '渡輪航線 + 77 碼頭 (含船費)', en: 'Ferry Routes & 77 Piers (Fares)', dot: '#0284c7' },
   ],
   fitness: [
+    { key: 'protected_areas', zh: '全港受保護範圍框線（郊野公園/地質公園/海岸/法定古蹟 · 228）', en: 'Protected Area Boundaries (Parks/Geopark/Monuments · 228)', dot: '#15803d' },
+    { key: 'hk_peaks', zh: '全港主要山峰高度與難度 (75 座名峰)', en: 'All HK Mountain Peaks & Elevations (75)', dot: '#ea580c' },
+    { key: 'bbq_sites', zh: '全港燒烤場位置及開放狀況 (198 · 漁護署/康文署)', en: 'All HK BBQ Sites & Live Status (198 · AFCD/LCSD)', dot: '#16a34a', live: true },
     { key: 'sports_facilities', zh: '全港所有運動設施及泳池 (1,929 · 7 類)', en: 'All HK Sports Facilities & Pools (1,929 · 7 Types)', dot: '#0284c7' },
     { key: 'running_routes', zh: '已選智能跑步 / 行山路線 (支援全段)', en: 'Selected Running / Hiking Trail', dot: '#ea580c' },
     { key: 'toilets', zh: '全港公廁 / 跑步洗手間 (1,621)', en: 'Public Toilets & Restrooms (1,621)', dot: '#0d9488' },
@@ -174,6 +183,15 @@ export default function LeftControlPanel({
   onOpenSopcDrawer,
   onOpenChangelog,
   sopcData,
+  protectedAreasGeo,
+  protectedCatFilter,
+  setProtectedCatFilter,
+  peaksAttractionsData,
+  attractionCatFilter,
+  setAttractionCatFilter,
+  bbqSitesData,
+  bbqCatFilter,
+  setBbqCatFilter,
   eventsData,
   eventCatFilter,
   setEventCatFilter,
@@ -323,6 +341,30 @@ export default function LeftControlPanel({
     }
 
     // 3. Gov Depts/Public Bodies, Malls, Commercial Buildings, Religious Places, Social Welfare, Sports Facilities, Buildings, Restaurants
+    scanPois(peaksAttractionsData?.peaks, 'hk_peaks', '⛰️ 山峰', '⛰️ Peak', 4);
+    scanPois(peaksAttractionsData?.attractions, 'hk_attractions', '🌟 景點', '🌟 Sight', 4);
+    scanPois(bbqSitesData?.items, 'bbq_sites', '🔥 燒烤場', '🔥 BBQ', 4);
+    if (protectedAreasGeo?.features?.length && q.length >= 2) {
+      let paCnt = 0;
+      for (let i = 0; i < protectedAreasGeo.features.length && paCnt < 4; i++) {
+        const p = protectedAreasGeo.features[i].properties || {};
+        const hay = `${p.zh || ''} ${p.en || ''} ${p.addrZh || ''}`.toLowerCase();
+        if (hay.includes(q)) {
+          const pm = PROTECTED_AREA_CATS[p.cat] || PROTECTED_AREA_CATS.country_park;
+          results.push({
+            ...p,
+            name_zh: p.zh,
+            name_en: p.en || p.zh,
+            level: 'poi',
+            overlayKey: 'protected_areas',
+            tagZh: `${pm.emoji} ${pm.shortZh}`,
+            tagEn: `${pm.emoji} ${pm.shortEn}`,
+            subInfo: p.areaHa ? `${Number(p.areaHa).toLocaleString()} 公頃` : p.year || '',
+          });
+          paCnt++;
+        }
+      }
+    }
     scanPois(HK_TUNNELS_BRIDGES, 'tunnels_bridges', '🌉 隧道/橋', '🌉 Tunnel/Bridge', 4);
     scanPois(cityPlacesData?.sports_facilities, 'sports_facilities', '🏊 運動設施', '🏊 Sports', 4);
     scanPois(greenRecyclingData?.green_items, 'green_stations', '🌿 綠在區區', '🌿 GREEN@', 4);
@@ -378,6 +420,9 @@ export default function LeftControlPanel({
     query,
     allSearchableItems,
     eventsData,
+    peaksAttractionsData,
+    bbqSitesData,
+    protectedAreasGeo,
     cityPlacesData,
     greenRecyclingData,
     sopcData,
@@ -1536,6 +1581,153 @@ export default function LeftControlPanel({
                               }}
                             >
                               {cm.icon} {isZh ? cm.zh : cm.en} ({cnt})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Inline Category Filter for Protected Areas Polygon Frames */}
+                  {item.key === 'protected_areas' && overlays.protected_areas && (
+                    <div
+                      style={{
+                        margin: '2px 2px 6px',
+                        padding: '6px 7px',
+                        borderRadius: 8,
+                        border: '1px solid #bbf7d0',
+                        background: '#f0fdf4',
+                      }}
+                    >
+                      <div style={{ fontSize: 10.2, fontWeight: 700, color: '#15803d', marginBottom: 4 }}>
+                        🗺️ {isZh ? '受保護範圍框線分類（點擊篩選）' : 'Protected Area Boundary Filter'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
+                        <button
+                          type="button"
+                          onClick={() => setProtectedCatFilter?.('all')}
+                          className={`chip-pill ${(protectedCatFilter || 'all') === 'all' ? 'active' : ''}`}
+                          style={{ padding: '1px 6px', fontSize: 10 }}
+                        >
+                          {isZh ? `全部 (${protectedAreasGeo?.features?.length || 228})` : `All (${protectedAreasGeo?.features?.length || 228})`}
+                        </button>
+                        {Object.entries(PROTECTED_AREA_CATS).map(([ck, cm]) => {
+                          const active = protectedCatFilter === ck;
+                          return (
+                            <button
+                              key={ck}
+                              type="button"
+                              onClick={() => setProtectedCatFilter?.(active ? 'all' : ck)}
+                              style={{
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                fontSize: 10,
+                                fontWeight: active ? 800 : 600,
+                                border: `1px solid ${active ? cm.color : '#cbd5e1'}`,
+                                background: active ? cm.color : '#ffffff',
+                                color: active ? '#ffffff' : '#334155',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {cm.emoji} {isZh ? cm.zh : cm.en}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Inline Category Filter for HK Featured Attractions */}
+                  {item.key === 'hk_attractions' && overlays.hk_attractions && (
+                    <div
+                      style={{
+                        margin: '2px 2px 6px',
+                        padding: '6px 7px',
+                        borderRadius: 8,
+                        border: '1px solid #bfdbfe',
+                        background: '#eff6ff',
+                      }}
+                    >
+                      <div style={{ fontSize: 10.2, fontWeight: 700, color: '#1d4ed8', marginBottom: 4 }}>
+                        🌟 {isZh ? '特色景點分類（地圖即時篩選）' : 'Featured Attraction Filter'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
+                        <button
+                          type="button"
+                          onClick={() => setAttractionCatFilter?.('all')}
+                          className={`chip-pill ${(attractionCatFilter || 'all') === 'all' ? 'active' : ''}`}
+                          style={{ padding: '1px 6px', fontSize: 10 }}
+                        >
+                          {isZh ? `全部 (${peaksAttractionsData?.attractionsCount || 306})` : `All (${peaksAttractionsData?.attractionsCount || 306})`}
+                        </button>
+                        {Object.entries(ATTRACTION_CATS).map(([ck, cm]) => {
+                          const active = attractionCatFilter === ck;
+                          const cnt = peaksAttractionsData?.attractionCounts?.[ck] || 0;
+                          return (
+                            <button
+                              key={ck}
+                              type="button"
+                              onClick={() => setAttractionCatFilter?.(active ? 'all' : ck)}
+                              style={{
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                fontSize: 10,
+                                fontWeight: active ? 800 : 600,
+                                border: `1px solid ${active ? cm.color : '#bfdbfe'}`,
+                                background: active ? cm.color : '#ffffff',
+                                color: active ? '#ffffff' : '#334155',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {cm.emoji} {isZh ? cm.zh : cm.en} ({cnt})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Inline Status & Operator Filter for HK BBQ Sites */}
+                  {item.key === 'bbq_sites' && overlays.bbq_sites && (
+                    <div
+                      style={{
+                        margin: '2px 2px 6px',
+                        padding: '6px 7px',
+                        borderRadius: 8,
+                        border: '1px solid #fed7aa',
+                        background: '#fff7ed',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <span style={{ fontSize: 10.2, fontWeight: 700, color: '#c2410c' }}>
+                          🔥 {isZh ? '燒烤場開放狀況 / 營辦機構篩選' : 'BBQ Site Status & Operator Filter'}
+                        </span>
+                        {bbqSitesData?.counts && (
+                          <span className="num" style={{ fontSize: 9.5, color: '#15803d', fontWeight: 700 }}>
+                            🟢 {bbqSitesData.counts.open} · 🔴 {bbqSitesData.counts.closed}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
+                        {BBQ_FILTER_OPTS.map((opt) => {
+                          const active = (bbqCatFilter || 'all') === opt.key;
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => setBbqCatFilter?.(opt.key)}
+                              style={{
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                fontSize: 10,
+                                fontWeight: active ? 800 : 600,
+                                border: `1px solid ${active ? opt.color : '#fdba74'}`,
+                                background: active ? opt.color : '#ffffff',
+                                color: active ? '#ffffff' : '#334155',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {isZh ? opt.zh : opt.en}
                             </button>
                           );
                         })}

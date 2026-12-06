@@ -746,11 +746,27 @@ export async function fetchTrafficAndRoadworks(lang = 'zh') {
   return { incidents, roadworks, journeyTimes };
 }
 
+const RESTORED_RE = /供水已恢復|恢復供水|電力已恢復|供電已恢復|恢復供電|已恢復正常|已取消|已完結|已結束|supply\s*resumed|power\s*restored|restored|resumed|cancelled|canceled|resolved|completed/i;
+
+function filterActiveWater(list) {
+  return (list || []).filter((w) => {
+    const text = `${w?.statusZh || ''} ${w?.statusEn || ''}`;
+    return !RESTORED_RE.test(text);
+  });
+}
+
+function filterActivePower(list) {
+  return (list || []).filter((p) => {
+    const text = `${p?.statusZh || ''} ${p?.statusEn || ''} ${p?.titleZh || ''} ${p?.titleEn || ''} ${p?.descZh || ''} ${p?.descEn || ''}`;
+    return !RESTORED_RE.test(text);
+  });
+}
+
 export async function fetchCityLiveSnapshot() {
   // Prefer Vercel dynamic serverless endpoint (/api/city-live), gracefully fall back to build-time static feed on GitHub Pages
   let staticSnap = { waterSuspensions: [], powerOutages: [], fuelPrices: null, weatherCams: [] };
   try {
-    staticSnap = await fetch('./data/hk-city-live.json?v=1').then((r) => r.json());
+    staticSnap = await fetch('./data/hk-city-live.json?v=2').then((r) => r.json());
   } catch {
     // ignore missing static bundle
   }
@@ -766,8 +782,8 @@ export async function fetchCityLiveSnapshot() {
         return {
           ...staticSnap,
           ...d,
-          waterSuspensions: d.waterSuspensions?.length ? d.waterSuspensions : (staticSnap.waterSuspensions || []),
-          powerOutages: d.powerOutages?.length ? d.powerOutages : (staticSnap.powerOutages || []),
+          waterSuspensions: filterActiveWater(d.waterSuspensions?.length ? d.waterSuspensions : (staticSnap.waterSuspensions || [])),
+          powerOutages: filterActivePower(d.powerOutages?.length ? d.powerOutages : (staticSnap.powerOutages || [])),
           fuelPrices: d.fuelPrices || staticSnap.fuelPrices || null,
           weatherCams: staticSnap.weatherCams || [],
         };
@@ -777,7 +793,11 @@ export async function fetchCityLiveSnapshot() {
     // Fallback cleanly to staticSnap
   }
 
-  return staticSnap;
+  return {
+    ...staticSnap,
+    waterSuspensions: filterActiveWater(staticSnap.waterSuspensions || []),
+    powerOutages: filterActivePower(staticSnap.powerOutages || []),
+  };
 }
 
 /**

@@ -75,6 +75,11 @@ def fetch_wsd():
         parts = ln.split("|")
         if len(parts) < 15:
             continue
+        status_en = parts[13].strip()
+        status_zh = parts[14].strip()
+        combined_status = f"{status_en} {status_zh}".lower()
+        if any(k in combined_status for k in ["resumed", "restored", "cancel", "complet", "恢復", "已取消", "完結", "結束"]):
+            continue
         sid = parts[0].strip()
         lat, lng = geocode_text(f"{parts[4]} {parts[3]} {parts[10]} {parts[9]}", sid)
         notices.append({
@@ -91,8 +96,8 @@ def fetch_wsd():
             "addrZh": parts[10].strip(),
             "causeEn": parts[11].strip(),
             "causeZh": parts[12].strip(),
-            "statusEn": parts[13].strip(),
-            "statusZh": parts[14].strip(),
+            "statusEn": status_en,
+            "statusZh": status_zh,
             "lat": lat,
             "lng": lng,
         })
