@@ -12,6 +12,7 @@ import {
   BUILDING_CATS,
   BUILDING_OC_META,
   COMMERCIAL_CATS,
+  GOV_ORG_CATS,
   MALL_CATS,
   RELIGIOUS_CATS,
   RESTAURANT_CATS,
@@ -275,7 +276,7 @@ export default function HKMapCanvas({
   }, [geoLevel, regions, districts, subdistricts, activeMetric]);
 
   useEffect(() => {
-    fetch('./data/hk-18-districts.geojson?v=2')
+    fetch('./data/hk-18-districts.geojson?v=3')
       .then((r) => r.json())
       .then((data) => setGeoJson(data))
       .catch((err) => console.error('Failed to load HK GeoJSON:', err));
@@ -3223,6 +3224,7 @@ export default function HKMapCanvas({
       'restaurants',
       'religious',
       'welfare',
+      'gov_orgs',
     ].filter((k) => overlays[k] && cityPlacesData?.[k]?.length);
 
     if (!activeLayers.length) return;
@@ -3272,6 +3274,13 @@ export default function HKMapCanvas({
         catFilterKey: 'welfareCat',
         shape: 'house',
         r: 5.4,
+        viewportBound: false,
+      },
+      gov_orgs: {
+        cats: GOV_ORG_CATS,
+        catFilterKey: 'govOrgsCat',
+        shape: 'square',
+        r: 5.8,
         viewportBound: false,
       },
     };
@@ -3331,17 +3340,31 @@ export default function HKMapCanvas({
             layerKey === 'restaurants' && it.lic
               ? `<div style="font-size:10.5px;color:#0f766e;font-weight:700;margin-top:2px">${it.lt === 'RR' ? (isZh ? '小食食肆牌照' : 'Light Refreshment') : (isZh ? '普通食肆牌照' : 'General Restaurant')} · #${it.lic}</div>`
               : '';
+          const govHtml =
+            layerKey === 'gov_orgs'
+              ? `<div style="font-size:10.5px;color:#1e3a8a;margin-top:3px">⏰ ${isZh ? it.hoursZh : it.hoursEn}</div>` +
+                (it.tel ? `<div style="font-size:10.5px;color:#0f766e;font-weight:700">📞 ${it.tel}</div>` : '')
+              : '';
+          const addrText = isZh ? (it.addrZh || it.addr || '') : (it.addrEn || it.addr || '');
 
           m.bindPopup(
             `<strong>${meta.emoji} ${isZh ? it.zh : it.en}</strong><br/>` +
               `<span style="color:${meta.color};font-weight:700;font-size:11px">${isZh ? meta.zh : meta.en}${it.st ? ` · ${it.st}${isZh ? '層' : 'F'}` : ''}</span><br/>` +
               ocBadgeHtml +
               licHtml +
-              (it.addr ? `<div style="font-size:10.5px;color:#475569;margin-top:2px">${it.addr}</div>` : '')
+              govHtml +
+              (addrText ? `<div style="font-size:10.5px;color:#475569;margin-top:2px">${addrText}</div>` : '')
           );
           m.on('click', (e) => {
             L.DomEvent.stopPropagation(e);
-            onSelectPoiRef.current?.({ ...it, name_zh: it.zh, name_en: it.en, overlayKey: layerKey });
+            onSelectPoiRef.current?.({
+              ...it,
+              name_zh: it.zh,
+              name_en: it.en,
+              address_zh: it.addrZh || it.addr,
+              address_en: it.addrEn || it.addr,
+              overlayKey: layerKey,
+            });
           });
           m.addTo(group);
         }
@@ -3374,6 +3397,7 @@ export default function HKMapCanvas({
     overlays.restaurants,
     overlays.religious,
     overlays.welfare,
+    overlays.gov_orgs,
     cityPlacesData,
     cityPlaceFilters,
     isZh,

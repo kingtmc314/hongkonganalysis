@@ -90,6 +90,7 @@ const CATEGORY_META = {
   restaurants: { emoji: '🍜', zh: '持牌食肆 (食環署)', en: 'Licensed Restaurant (FEHD)', color: '#dc2626' },
   religious: { emoji: '⛪', zh: '教會 / 教堂 / 宗教地方', en: 'Church / Religious Place', color: '#7c3aed' },
   welfare: { emoji: '🤝', zh: '社福設施 / 社工支援', en: 'Social Welfare Facility', color: '#e11d48' },
+  gov_orgs: { emoji: '🏛️', zh: '政府部門 / 公營機構', en: 'HK Gov Dept / Public Body', color: '#1e3a8a' },
   als_place: { emoji: '📍', zh: '香港政府地址 (ALS)', en: 'HK Gov Address (ALS)', color: '#0b5cab' },
   events: { emoji: '🎪', zh: '全港大型活動 / 盛事', en: 'HK Major Event', color: '#db2777' },
 };
@@ -702,8 +703,8 @@ export default function PoiDetailDrawer({
           );
         })()}
 
-        {/* 0B. HK CITY PLACES (BUILDINGS w/ OC, COMMERCIAL, MALLS, FEHD RESTAURANTS, RELIGIOUS, WELFARE, ALS) */}
-        {['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'].includes(key) && (() => {
+        {/* 0B. HK CITY PLACES (BUILDINGS w/ OC, COMMERCIAL, MALLS, FEHD RESTAURANTS, RELIGIOUS, WELFARE, GOV ORGS) */}
+        {['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare', 'gov_orgs'].includes(key) && (() => {
           const catMap = CITY_PLACE_LAYER_CATS[key] || {};
           const catInfo = catMap[poi.cat];
           const ocMeta =
@@ -739,6 +740,11 @@ export default function PoiDetailDrawer({
                 {poi.st && (
                   <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#334155' }}>
                     {isZh ? `樓高約 ${poi.st} 層` : `${poi.st} Storeys`}
+                  </span>
+                )}
+                {key === 'gov_orgs' && poi.dist && (
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#475569' }}>
+                    📍 {poi.dist}
                   </span>
                 )}
               </div>
@@ -791,11 +797,63 @@ export default function PoiDetailDrawer({
                 </div>
               )}
 
+              {key === 'gov_orgs' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 6 }}>
+                  {(poi.funcZh || poi.funcEn) && (
+                    <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '7px 9px', fontSize: 11.4, lineHeight: 1.48, color: '#1e3a8a' }}>
+                      <div style={{ fontWeight: 800, marginBottom: 2 }}>📋 {isZh ? '主要職能 / 服務範圍' : 'Core Functions & Services'}</div>
+                      <div>{isZh ? poi.funcZh : poi.funcEn || poi.funcZh}</div>
+                    </div>
+                  )}
+                  {(poi.hoursZh || poi.hoursEn) && (
+                    <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, padding: '7px 9px', fontSize: 11.3, lineHeight: 1.45, color: '#166534' }}>
+                      <div style={{ fontWeight: 800, marginBottom: 2 }}>⏰ {isZh ? '開放 / 辦公時間' : 'Opening / Office Hours'}</div>
+                      <div>{isZh ? poi.hoursZh : poi.hoursEn || poi.hoursZh}</div>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.3 }}>
+                    {(poi.addrZh || poi.addrEn) && (
+                      <div>
+                        <strong>📍 {isZh ? '地址：' : 'Address: '}</strong>
+                        {isZh ? (poi.addrZh || poi.addrEn) : (poi.addrEn || poi.addrZh)}
+                      </div>
+                    )}
+                    {poi.tel && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <strong>📞 {isZh ? '查詢電話：' : 'Tel: '}</strong>
+                        <a href={`tel:${String(poi.tel).replace(/[^0-9+]/g, '')}`} style={{ color: '#0b5cab', fontWeight: 800, textDecoration: 'none' }}>
+                          {poi.tel}
+                        </a>
+                        {poi.fax && (
+                          <span style={{ color: '#64748b', fontSize: 10.5 }}>
+                            · {isZh ? '傳真：' : 'Fax: '}{poi.fax}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {poi.url && (
+                    <a
+                      href={poi.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-sm"
+                      style={{ justifyContent: 'center', background: '#1e3a8a', color: '#ffffff', borderColor: '#1e3a8a', textDecoration: 'none', fontWeight: 700 }}
+                    >
+                      <ExternalLink size={12} />
+                      <span>{isZh ? '開啟部門 / 機構官方網頁' : 'Open Official Website'}</span>
+                    </a>
+                  )}
+                </div>
+              )}
+
               <div style={{ fontSize: 10, color: '#64748b' }}>
                 {key === 'buildings' || key === 'commercial_buildings'
                   ? (isZh ? '資料來源：地政總署樓宇數據、土地註冊處法團名冊及民政事務總署' : 'Source: LandsD Buildings, Land Registry OC Index & HAD')
                   : key === 'restaurants'
                   ? (isZh ? '資料來源：食物環境衞生署 (FEHD) 持牌食肆開放數據' : 'Source: FEHD Licensed Restaurants Open Data')
+                  : key === 'gov_orgs'
+                  ? (isZh ? '資料來源：地政總署 iGeoCom 官方政府及公營機構名錄' : 'Source: LandsD Official iGeoCom HK Gov & Public Bodies Directory')
                   : (isZh ? '資料來源：地政總署 iGeoCom 官方地理社區資料庫' : 'Source: LandsD Official iGeoCom Geo-Community DB')}
               </div>
             </div>

@@ -63,4 +63,18 @@ export const CITY_PLACE_LAYER_CATS = {
   restaurants: RESTAURANT_CATS,
   religious: RELIGIOUS_CATS,
   welfare: WELFARE_CATS,
+  gov_orgs: null,
 };
+
+export const GOV_ORG_CATS = {
+  dept: { zh: '政府部門/合署', en: 'Gov Dept / Offices', color: '#1e3a8a', emoji: '🏛️' },
+  civic_service: { zh: '民政/入境/牌照/勞工', en: 'Civic / ImmD / TD / Labour', color: '#0369a1', emoji: '🪪' },
+  statutory: { zh: '法定/公營機構', en: 'Statutory / Public Body', color: '#6d28d9', emoji: '⚖️' },
+  judiciary: { zh: '法院/司法機構', en: 'Courts & Judiciary', color: '#991b1b', emoji: '👩‍⚖️' },
+  disciplined: { zh: '警署/消防/救護/懲教', en: 'Police / Fire / CSD', color: '#b45309', emoji: '🛡️' },
+  post: { zh: '香港郵政局', en: 'Post Office', color: '#047857', emoji: '📮' },
+  consulate: { zh: '駐港領事館/代表處', en: 'Consulate / Trade Office', color: '#be185d', emoji: '🌐' },
+};
+
+CITY_PLACE_LAYER_CATS.gov_orgs = GOV_ORG_CATS;
+

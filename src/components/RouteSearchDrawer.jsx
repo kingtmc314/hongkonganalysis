@@ -371,7 +371,7 @@ export default function RouteSearchDrawer({
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
                 <span
                   style={{
-                    background: OP_BADGES[selectedRoute.op]?.bg || '#0f172a',
+                    background: details?.color || OP_BADGE[selectedRoute.op]?.bg || '#0f172a',
                     color: '#fff',
                     fontWeight: 800,
                     fontSize: 11,

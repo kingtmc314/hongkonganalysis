@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v3.7.0';
+export const APP_VERSION = 'v3.8.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.7.0',
+    version: 'v3.8.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全港 999 個政府部門及公營機構資料庫（地址／電話／職能／開放時間）· 完善赤鱲角機場三跑道系統界線',
+    titleEn: '999 Official HK Gov Departments & Public Bodies Directory + Complete HKIA Third Runway System (3RS) Coastline',
+    highlightsZh: '接入地政總署 iGeoCom 官方政府及公營機構名錄，加入全港 999 個政府部門、法定機構、法院、民政／入境／運輸署牌照／勞工處辦事處、警署／消防／救護／懲教設施、郵政局及駐港領事館，逐一提供中英文地址、一按直撥電話、核心職能、開放時間及官網連結；同時修正離島區赤鱲角機場邊界，完整涵蓋香港國際機場三跑道系統（3RS）填海陸地與港珠澳大橋香港口岸。',
+    highlightsEn: 'Integrated 999 official HK Government Departments, Statutory Bodies, Courts, Civic Service Offices (HAD/ImmD/TD/Labour), Disciplined Services, Post Offices & Consulates with bilingual addresses, clickable phone numbers, core functions, opening hours & official websites; updated Islands District coastline to include the complete HKIA Third Runway System (3RS) reclamation and HZMB HK Port.',
+    items: [
+      {
+        type: 'feat',
+        zh: '全港 999 個政府部門及公營機構（細分 7 類）：政府部門／合署 (130)、民政／入境／牌照／勞工 (125)、法定及公營機構如廉署／金管局／證監會／消委會／平機會／私隱署／申訴專員／積金局／醫管局 (82)、法院及司法機構 (20)、紀律部隊警署／消防／救護／懲教 (401)、郵政局 (119)、駐港領事館及代表處 (122)。',
+        en: '999 HK Gov & Public Bodies across 7 sub-categories: Gov Depts/Offices (130), Civic/ImmD/TD/Labour (125), Statutory/Public Bodies (82), Courts (20), Police/Fire/Ambulance/CSD (401), Post Offices (119) & Consulates (122).',
+      },
+      {
+        type: 'feat',
+        zh: '完整部門詳情與萬能搜尋整合：點擊任何政府部門或機構圖示，即時顯示主要職能、開放／辦公時間、詳細地址、一按致電熱線、傳真及官網連結，並已納入左側全港萬能搜尋。',
+        en: 'Rich detail cards with core functions, opening hours, bilingual address, clickable tel: hotline, fax & official website, fully searchable via the Left Panel universal search bar.',
+      },
+      {
+        type: 'fix',
+        zh: '完善香港國際機場（赤鱲角）三跑道系統界線：更新 `hk-18-districts.geojson` 離島區機場海岸線多邊形，完整包覆北跑道（07L/25R）三跑填海區、一號客運大樓及港珠澳大橋香港口岸，與地政總署底圖精準吻合。',
+        en: 'Completed HKIA Third Runway System (3RS) boundary in hk-18-districts.geojson so Islands District coastline accurately encompasses the North Runway (07L/25R) reclamation, Terminal 1 & HZMB HK Port.',
+      },
+    ],
+  },
+  {
+    version: 'v3.7.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全港大型活動自動化引擎（演唱會／跑賽／越野／體育）· 場地同步顯示活動 · 路線搜尋版面一鍵縮細睇地圖',
     titleEn: 'Automated HK Major Events Hub (Concerts, Running, Trail & Sports), Venue Event Cards & Shrinkable Route Drawer',
     highlightsZh: '全新全港大型活動自動化系統每 30 分鐘同步康文署開放數據、國際體育賽事、Fitz、HOSIN 及 Timable，一次過收錄當刻至未來 470 項演唱會、跑步比賽、越野賽、其他體育及文化盛事，詳列日期、時間、地點、交通、封路（配對運輸署實時交通消息）及人流預測；點選任何舉行場地亦自動顯示該處近期及未來活動；同時新增路線／車程／活動抽屜一鍵「縮細睇路線」功能，手機上可清晰飽覽地圖真實走線。',

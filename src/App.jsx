@@ -91,6 +91,7 @@ export default function App() {
     restaurants: false,
     religious: false,
     welfare: false,
+    gov_orgs: false,
     events: true,
   });
 
@@ -101,6 +102,7 @@ export default function App() {
     restaurants: null,
     religious: null,
     welfare: null,
+    gov_orgs: null,
   });
   const cityPlacesLoadingRef = useRef({});
   const [cityPlaceFilters, setCityPlaceFilters] = useState({
@@ -111,6 +113,7 @@ export default function App() {
     restaurantsCat: 'all',
     religiousCat: 'all',
     welfareCat: 'all',
+    govOrgsCat: 'all',
   });
   const [eventsData, setEventsData] = useState(null);
   const [eventCatFilter, setEventCatFilter] = useState('all');
@@ -340,6 +343,7 @@ export default function App() {
       restaurants: './data/hk-restaurants.json?v=1',
       religious: './data/hk-religious.json?v=1',
       welfare: './data/hk-welfare.json?v=1',
+      gov_orgs: './data/hk-gov-orgs.json?v=1',
     };
     (keys || []).forEach((k) => {
       const url = fileMap[k];
@@ -358,7 +362,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const activeKeys = ['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'].filter(
+    const activeKeys = ['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare', 'gov_orgs'].filter(
       (k) => overlays[k] && !cityPlacesData[k]
     );
     if (activeKeys.length) {
@@ -371,6 +375,7 @@ export default function App() {
     overlays.restaurants,
     overlays.religious,
     overlays.welfare,
+    overlays.gov_orgs,
     cityPlacesData,
     ensureCityPlacesLoaded,
   ]);
