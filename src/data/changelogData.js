@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.13';
+export const APP_VERSION = 'v4.1.14';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.13',
+    version: 'v4.1.14',
     date: '2026-12-06',
     latest: true,
+    titleZh: '元朗總站官方月台圖校準（逆時針東端迴圈 · 2 號 614、3 號 610、4 號 615、5 號 761P）',
+    titleEn: 'Yuen Long Terminus Official Track Diagram Alignment (CCW East Teardrop Loop · P2=614, P3=610, P4=615, P5=761P)',
+    highlightsZh: '依官方元朗輕鐵站月台配置圖精準修正：列車由南側落客軌逆時針繞行東端水滴形迴圈後，順滑分流至 2 號（614）、3 號（610）、4 號（615）及最北側 5 號（761P）月台西行開出，1 號月台保留給輕鐵發現號專線。',
+    highlightsEn: 'Aligned Yuen Long terminus strictly to official platform layout: trains arrive via south track, loop counter-clockwise around the east teardrop, and depart smoothly via P2 (614), P3 (610), P4 (615), and northmost P5 (761P), keeping P1 reserved.',
+    items: [
+      {
+        type: 'fix',
+        zh: '元朗總站逆時針掉頭與官方 2–5 號月台對應：2 號月台（614）、3 號月台（610）、4 號月台（615）、5 號月台（761P 貼近屯馬綫元朗站），全線平滑貼合 OSM 彎道、0 折角。',
+        en: 'Matched Yuen Long official CCW teardrop loop and Platforms 2 (614), 3 (610), 4 (615), and 5 (761P) with smooth OSM curves.',
+      },
+      {
+        type: 'fix',
+        zh: '天逸總站官方月台圖校準：西側天瑞路直軌對應 5 號月台（706 往天恒及 751／761P 落客）與 4 號月台（705 往天富）；751／761P 順時針繞行北端迴圈後於東側天逸邨 1 號（751）／2 號（761P）月台開出。',
+        en: 'Matched Tin Yat official diagram: west Tin Shui Rd straight tracks for P5 (706 + 751/761P drop-off) & P4 (705); CW north turning loop to east P1 (751) & P2 (761P) departure.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.13',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全圖層「細資訊卡 → 點擊詳情展開」兩段式體驗 · 輕鐵天水圍站 1／2 號月台及方向分流校準',
     titleEn: 'Universal 2-Stage Compact Mini Info Card -> Details Drawer Across All Layers · Tin Shui Wai Light Rail Platform 1/2 & Direction Separation',
     highlightsZh: '全面升級地圖點選體驗：點擊任何圖層（輕鐵、港鐵、巴士／小巴、停車場、急症室、天氣／AQHI、運動場、燒烤場、山峰景點、公廁、學校、保護區等 50+ 圖層）先於底部顯示精簡「細資訊卡」（不遮擋地圖，附路線色徽／關鍵實時數據），點擊「詳情 ›」才展開完整資訊抽屜；同步校準輕鐵天水圍站 1 號月台（705／751 往天慈）與 2 號月台（706／751 往天耀／友愛）分軌及方向箭嘴。',
