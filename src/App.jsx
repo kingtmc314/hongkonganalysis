@@ -15,6 +15,7 @@ import LeftControlPanel from './components/LeftControlPanel';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import PoiDetailDrawer from './components/PoiDetailDrawer';
+import PoiMiniCard from './components/PoiMiniCard';
 import RouteSearchDrawer from './components/RouteSearchDrawer';
 import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
@@ -193,6 +194,7 @@ export default function App() {
   const [activeJourneyOverlay, setActiveJourneyOverlay] = useState(null);
   const [journeyDest, setJourneyDest] = useState(null);
   const [selectedPoi, setSelectedPoi] = useState(null);
+  const [poiExpanded, setPoiExpanded] = useState(false);
   const [userLocation, setUserLocation] = useState(null); // { lat, lng, accuracy, heading?, speed?, simulated? }
   const [locLoading, setLocLoading] = useState(false);
   const [locError, setLocError] = useState(null);
@@ -350,7 +352,7 @@ export default function App() {
       fetch('./data/hk-route-index.json?v=1').then((r) => r.json()),
       fetch('./data/hk-energy-stations.json?v=1').then((r) => r.json()),
       fetch('./data/hk-bus-stops.json?v=9').then((r) => r.json()),
-      fetch('./data/hk-light-rail.json?v=11').then((r) => r.json()),
+      fetch('./data/hk-light-rail.json?v=12').then((r) => r.json()),
       fetch('./data/hk-mtr-routes.geojson?v=7').then((r) => r.json()),
     ]).then(([gmbRes, idxRes, engRes, busRes, lrtRes, mtrRes]) => {
       if (gmbRes.status === 'fulfilled') setGmbStops(gmbRes.value);
@@ -586,6 +588,7 @@ export default function App() {
     if (!code) return;
     closeAllDrawers();
     setSelectedMtrStation(code);
+    setPoiExpanded(false);
     setActiveView('map');
     setOverlays((prev) => (prev.mtr ? prev : { ...prev, mtr: true }));
     const st = MTR_STATIONS[code];
@@ -1202,6 +1205,7 @@ export default function App() {
   const handleSelectPoi = useCallback((poi) => {
     if (!poi) return;
     setSelectedPoi(poi);
+    setPoiExpanded(false);
   }, []);
 
   const handleFocusPoi = useCallback((lat, lng, overlayKey, poiData = null) => {
@@ -1211,6 +1215,7 @@ export default function App() {
     setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
     if (poiData) {
       setSelectedPoi({ ...poiData, lat, lng, overlayKey });
+      setPoiExpanded(false);
     }
   }, []);
 
@@ -1483,13 +1488,50 @@ export default function App() {
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
             onSelectPoi={handleSelectPoi}
+            activeMiniCardKey={
+              selectedPoi
+                ? `${selectedPoi.overlayKey || ''}-${selectedPoi.id || selectedPoi.zh || selectedPoi.name_zh || ''}-${selectedPoi.lat || ''}`
+                : selectedMtrStation
+                  ? `mtr-${selectedMtrStation}`
+                  : ''
+            }
             flyTarget={flyTarget}
           />
 
-          {selectedPoi && (
+          {((selectedPoi && !poiExpanded) ||
+            (!selectedPoi &&
+              selectedMtrStation &&
+              !poiExpanded &&
+              !showRouteSearchDrawer &&
+              !showJourneyDrawer &&
+              !showWeatherDrawer &&
+              !showAlertsDrawer &&
+              !showBorderDrawer &&
+              !showAirportDrawer &&
+              !showRunningDrawer &&
+              !showNearbyDrawer)) && (
+            <PoiMiniCard
+              lang={lang}
+              poi={selectedPoi}
+              mtrStationCode={!selectedPoi ? selectedMtrStation : null}
+              liveData={liveData}
+              userLocation={userLocation}
+              onExpand={() => setPoiExpanded(true)}
+              onClose={() => {
+                setSelectedPoi(null);
+                setSelectedMtrStation(null);
+                setPoiExpanded(false);
+              }}
+            />
+          )}
+
+          {selectedPoi && poiExpanded && (
             <ErrorBoundary
               resetKey={`${selectedPoi.overlayKey || ''}-${selectedPoi.id || selectedPoi.zh || selectedPoi.name_zh || ''}`}
-              onClose={() => setSelectedPoi(null)}
+              onClose={() => {
+                setSelectedPoi(null);
+                setPoiExpanded(false);
+              }}
             >
               <PoiDetailDrawer
                 lang={lang}
@@ -1539,7 +1581,10 @@ export default function App() {
                 onSimulateLocation={handleSimulateLocation}
                 onPlanJourneyTo={handlePlanJourneyTo}
                 onRecenter={(lat, lng) => setFlyTarget({ center: [lat, lng], zoom: 17, ts: Date.now() })}
-                onClose={() => setSelectedPoi(null)}
+                onClose={() => {
+                  setSelectedPoi(null);
+                  setPoiExpanded(false);
+                }}
               />
             </ErrorBoundary>
           )}
@@ -1728,7 +1773,7 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && !showAlertsDrawer && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && (
+          {!selectedPoi && !showRouteSearchDrawer && !showJourneyDrawer && !showWeatherDrawer && !showAlertsDrawer && !showBorderDrawer && !showAirportDrawer && !showRunningDrawer && !showNearbyDrawer && selectedMtrStation && poiExpanded && (
             <MtrLiveDrawer
               lang={lang}
               stationCode={selectedMtrStation}
@@ -1749,7 +1794,10 @@ export default function App() {
                   return next;
                 })
               }
-              onClose={() => setSelectedMtrStation(null)}
+              onClose={() => {
+                setSelectedMtrStation(null);
+                setPoiExpanded(false);
+              }}
             />
           )}
 

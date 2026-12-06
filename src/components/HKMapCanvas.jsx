@@ -236,6 +236,7 @@ export default function HKMapCanvas({
   onSelectEntity,
   onSelectMtrStation,
   onSelectPoi,
+  activeMiniCardKey,
   flyTarget,
 }) {
   const isZh = lang === 'zh';
@@ -245,6 +246,12 @@ export default function HKMapCanvas({
   onPauseGpsFollowRef.current = onPauseGpsFollow;
   const mapElRef = useRef(null);
   const mapRef = useRef(null);
+
+  useEffect(() => {
+    if (activeMiniCardKey && mapRef.current) {
+      mapRef.current.closePopup();
+    }
+  }, [activeMiniCardKey]);
   const tileRef = useRef(null);
   const labelTileRef = useRef(null);
   const geoLayerRef = useRef(null);
@@ -351,7 +358,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if ((overlays.light_rail || overlays.live_vehicles) && !lightRailData) {
-      fetch('./data/hk-light-rail.json?v=11')
+      fetch('./data/hk-light-rail.json?v=12')
         .then((r) => r.json())
         .then((d) => setLightRailData(d))
         .catch(() => {});

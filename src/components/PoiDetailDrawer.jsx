@@ -59,7 +59,7 @@ import { getQueueBadge } from './BorderDrawer';
 import { HOSPITAL_TO_CLUSTER } from './SopcWaitingDrawer';
 import StationNearbyHub from './StationNearbyHub';
 
-const CATEGORY_META = {
+export const CATEGORY_META = {
   bus_stops: { emoji: '🚌', zh: '巴士站', en: 'Bus Stop', color: '#dc2626' },
   gmb_stops: { emoji: '🚐', zh: '綠色專線小巴站', en: 'Green Minibus Stop', color: '#059669' },
   light_rail: { emoji: '🚊', zh: '輕鐵站', en: 'Light Rail', color: '#d97706' },

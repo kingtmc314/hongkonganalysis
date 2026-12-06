@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.1.12';
+export const APP_VERSION = 'v4.1.13';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.12',
+    version: 'v4.1.13',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全圖層「細資訊卡 → 點擊詳情展開」兩段式體驗 · 輕鐵天水圍站 1／2 號月台及方向分流校準',
+    titleEn: 'Universal 2-Stage Compact Mini Info Card -> Details Drawer Across All Layers · Tin Shui Wai Light Rail Platform 1/2 & Direction Separation',
+    highlightsZh: '全面升級地圖點選體驗：點擊任何圖層（輕鐵、港鐵、巴士／小巴、停車場、急症室、天氣／AQHI、運動場、燒烤場、山峰景點、公廁、學校、保護區等 50+ 圖層）先於底部顯示精簡「細資訊卡」（不遮擋地圖，附路線色徽／關鍵實時數據），點擊「詳情 ›」才展開完整資訊抽屜；同步校準輕鐵天水圍站 1 號月台（705／751 往天慈）與 2 號月台（706／751 往天耀／友愛）分軌及方向箭嘴。',
+    highlightsEn: 'Upgraded map tap UX across all 50+ layers: tapping any station or POI now shows a sleek bottom Compact Mini Info Card first (keeping the map unobstructed with route badges or live status) and opens the full Detail Drawer only when tapping "Details ›"; also separated Tin Shui Wai Light Rail Platform 1 (705/751 NE-bound) and Platform 2 (706/751 SW-bound).',
+    items: [
+      {
+        type: 'feat',
+        zh: '全圖層統一「細資訊卡 → 詳情」兩段式交互：點選任何地點／車站不再彈出巨大氣泡遮擋地圖，先於底部呈現精簡資訊卡（名稱、類別、距離、路線徽章或實時狀態），按「詳情 ›」才展開完整時刻表與詳細面板。',
+        en: 'Universal 2-stage Compact Mini Info Card -> Details Drawer across all 50+ map layers, suppressing oversized blocking map popups.',
+      },
+      {
+        type: 'fix',
+        zh: '輕鐵天水圍站月台及方向校準：分流東南側 1 號月台（705／751 往天慈方向 ↗）與西北側 2／3 號月台（706／751 往天耀／友愛方向 ↙），消除出口 D/E2 處交叉重疊。',
+        en: 'Separated Tin Shui Wai Light Rail Platform 1 (SE rail NE-bound: 705 & 751 dir1) and Platform 2/3 (NW rail SW-bound: 706 & 751 dir2).',
+      },
+      {
+        type: 'fix',
+        zh: '屯門碼頭官方月台圖校準：依官方配置（1、6 號備用空置；2 號 507；3 號 615／615P；4 號 610；5 號 614／614P；東側 7 號落客迴圈供 610／615／615P→614P 折返直通）完整對齊 OSM 路軌。',
+        en: 'Aligned Tuen Mun Ferry Pier to official track diagram: P1 & P6 reserved; P2=507, P3=615/615P, P4=610, P5=614/614P, and P7 east drop-off loop for 610/615/615P->614P through-running.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.12',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵三大總站 OSM 精細曲線與月台編號校準：屯門碼頭 1–6 號月台全數獨立對應 + 614P/615P 直通 · 天逸外側 1 號月台（706/751/761P）· 元朗平順接軌',
     titleEn: 'OSM-Exact Terminus Curves & Platform Numbering: Tuen Mun Ferry Pier Distinct P1–P6 + 614P↔615P Through-Running · Tin Yat Outer P1 (706/751/761P) · Smooth Yuen Long Switches',
     highlightsZh: '逐一對照 OSM 路軌底圖精細微調三大總站：(1) 屯門碼頭依官方月台編號由東至西嚴格分列 6 條獨立月台軌（1 號 507、2 號 614P、3 號 615P、4 號 614、5 號 610、6 號 615），補齊遺漏的 2 號月台軌並貫通 614P↔615P 直通運行；(2) 天逸站 706、751 及 761P 統一使用最外側東行 1 號月台（706 絕不入總站 4 號月台），同時移除 761P 南端突出斷頭；(3) 元朗站貼合 OSM 彎道平滑進入 1–4 號月台，消除 Z 字折角。',
