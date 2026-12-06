@@ -54,12 +54,20 @@ export default async function handler(req, res) {
     fetch('https://resource.data.one.gov.hk/td/tc/specialtrafficnews.xml', { headers }).then((r) => r.text()),
   ]);
 
-  // 1. Decode WSD Big5-HKSCS CSV
+  // 1. Decode WSD Big5-HKSCS CSV (with small-ICU safe decoder fallback)
   const waterSuspensions = [];
   if (wsdRes.status === 'fulfilled') {
     try {
-      const dec = new TextDecoder('big5-hkscs');
-      const txt = dec.decode(wsdRes.value);
+      let txt = '';
+      try {
+        txt = new TextDecoder('big5-hkscs').decode(wsdRes.value);
+      } catch {
+        try {
+          txt = new TextDecoder('big5').decode(wsdRes.value);
+        } catch {
+          txt = new TextDecoder('utf-8', { fatal: false }).decode(wsdRes.value);
+        }
+      }
       const lines = txt.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
       for (let i = 1; i < lines.length; i++) {
         const p = lines[i].split('|');

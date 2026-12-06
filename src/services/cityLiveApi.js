@@ -243,6 +243,13 @@ export async function fetchTrafficAndRoadworks(lang = 'zh') {
 
 export async function fetchCityLiveSnapshot() {
   // Prefer Vercel dynamic serverless endpoint (/api/city-live), gracefully fall back to build-time static feed on GitHub Pages
+  let staticSnap = { waterSuspensions: [], powerOutages: [], fuelPrices: null, weatherCams: [] };
+  try {
+    staticSnap = await fetch('./data/hk-city-live.json?v=1').then((r) => r.json());
+  } catch {
+    // ignore missing static bundle
+  }
+
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 4500);
@@ -251,22 +258,19 @@ export async function fetchCityLiveSnapshot() {
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const d = await res.json();
       if (d && (d.waterSuspensions || d.fuelPrices)) {
-        // Merge verified HKO webcams from static bundle
-        try {
-          const st = await fetch('./data/hk-city-live.json?v=1').then((r) => r.json());
-          return { ...st, ...d, weatherCams: st.weatherCams || [] };
-        } catch {
-          return { weatherCams: [], ...d };
-        }
+        return {
+          ...staticSnap,
+          ...d,
+          waterSuspensions: d.waterSuspensions?.length ? d.waterSuspensions : (staticSnap.waterSuspensions || []),
+          powerOutages: d.powerOutages?.length ? d.powerOutages : (staticSnap.powerOutages || []),
+          fuelPrices: d.fuelPrices || staticSnap.fuelPrices || null,
+          weatherCams: staticSnap.weatherCams || [],
+        };
       }
     }
   } catch {
-    // Fallback below
+    // Fallback cleanly to staticSnap
   }
 
-  try {
-    return await fetch('./data/hk-city-live.json?v=1').then((r) => r.json());
-  } catch {
-    return { waterSuspensions: [], powerOutages: [], fuelPrices: null, weatherCams: [] };
-  }
+  return staticSnap;
 }
