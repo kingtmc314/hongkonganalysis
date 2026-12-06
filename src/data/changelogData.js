@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.8';
+export const APP_VERSION = 'v4.1.9';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.8',
+    version: 'v4.1.9',
     date: '2026-12-06',
     latest: true,
+    titleZh: '輕鐵全線真實月台走線及總站迴圈校準（兆康／友愛／屯門碼頭／元朗／天逸／三聖／田景／天榮）',
+    titleEn: 'Exact Real Platform & Terminus Loop Alignments Across All Multi-Platform Light Rail Hubs (Siu Hong / Yau Oi / TM Ferry Pier / Yuen Long / Tin Yat / Sam Shing / Tin King / Tin Wing)',
+    highlightsZh: '全面校準全部 8 個多月台及總站迴圈輕鐵站的真實走線：751 往友愛方向嚴格經友愛路北段單向迴圈（不再逆行安定）、兆康分流過路月台（1–2 號：610/614/615/751）與總站月台（3–6 號：505/614P/615P）、天逸分流東側過路月台（705/706）與西側總站月台（751/761P）、屯門碼頭 1–6 號真實月台與迴圈、元朗／三聖／田景總站掉頭迴圈及天榮支線月台。',
+    highlightsEn: 'Calibrated exact per-route platform tracks and terminus loops across all 8 multi-platform Light Rail hubs: 751 southbound now strictly follows the Yau Oi Rd north one-way loop (no longer backtracking via On Ting); separated Siu Hong through (P1-2) vs terminus (P3-6) platforms, Tin Yat through (east) vs terminus (west) platforms, Tuen Mun Ferry Pier P1-6, Yuen Long/Sam Shing/Tin King turning loops, and Tin Wing branch platform.',
+    items: [
+      {
+        type: 'fix',
+        zh: '751 友愛單向迴圈與雙向完整繪製：修復 751 往友愛方向經安定逆行的問題，改由市中心沿友愛路北段單向軌進入友愛月台，並於全線圖層完整顯示整個友愛單向迴圈。',
+        en: 'Fixed 751 southbound entering Yau Oi via the real north one-way loop (110.9m clear of On Ting) and rendering the complete Yau Oi loop.',
+      },
+      {
+        type: 'fix',
+        zh: '多月台分流與總站迴圈校準：兆康（610/614/615/751 東側過路 vs 505/614P/615P 西側總站）、天逸（705/706 東側 vs 751/761P 西側）、屯門碼頭 1–6 號月台、元朗／三聖／田景掉頭迴圈及天榮 751 翠湖支線月台全數依 OSM 真實路軌走線繪製（0 個 >40m 跳點）。',
+        en: 'Calibrated exact platform tracks for Siu Hong, Tin Yat, Tuen Mun Ferry Pier (P1–P6), Yuen Long, Sam Shing, Tin King (507 loop), and Tin Wing (751 branch) with 0 jumps >40m.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.8',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵全線重鐵級平滑曲線重構：收緊 5.5 米精準融合消除雙軌左右折返鋸齒及尖角',
     titleEn: 'Heavy-Rail-Grade Smooth Light Rail Curves: 5.5m Precision Rail Graph Fusion Eliminating Dual-Rail Zig-Zags & Sharp Kinks',
     highlightsZh: '徹底修復鳴琴／山景／99 COMMONS 等雙軌路段因 18 米寬鬆融合導致路線在上下行路軌間左右跳線形成鋸齒尖角的問題：收緊頂點融合半徑至 5.5 米（10 米加密 + 8 倍跨軌懲罰）並加入三輪平滑曲線濾波，全網 11 條輕鐵路線實測 0 個 >40m 跳點、鳴琴／山景走廊 0 個折角，呈現與重鐵同等順滑的 OSM 真實曲線。',

@@ -176,7 +176,79 @@ def main():
             pts = nxt
         return [[round(p[0], 5), round(p[1], 5)] for p in pts]
 
-    def route_ids_to_coords(id_list):
+    # Real HK Light Rail multi-platform overrides: (route_code, station_id) -> (lon, lat)
+    # Ensures through routes vs terminating routes use their exact real-world platforms!
+    PLATFORM_OVERRIDES = {
+        # 兆康 (100): 505/614P/615P use west terminus Platforms 3-6; 610/614/615/751 use east through Platforms 1-2
+        ("505", 100): (113.97801, 22.41204),
+        ("614P", 100): (113.97798, 22.41211),
+        ("615P", 100): (113.97801, 22.41204),
+        ("610", 100): (113.97848, 22.41206),
+        ("614", 100): (113.97848, 22.41206),
+        ("615", 100): (113.97848, 22.41206),
+        ("751", 100): (113.97848, 22.41206),
+        # 天逸 (550): 751/761P use west terminus Platforms; 705/706 use east through Platforms
+        ("751", 550): (113.99868, 22.46687),
+        ("761P", 550): (113.99868, 22.46687),
+        ("705", 550): (113.99935, 22.46696),
+        ("706", 550): (113.99935, 22.46696),
+        # 屯門碼頭 (1): real Platforms 1-6 (507=P1, 614P=P2, 615P=P3, 614=P4, 610=P5, 615=P6)
+        ("507", 1): (113.96661, 22.37277),
+        ("614P", 1): (113.96654, 22.37273),
+        ("615P", 1): (113.96654, 22.37256),
+        ("614", 1): (113.96654, 22.37256),
+        ("610", 1): (113.96630, 22.37279),
+        ("615", 1): (113.96630, 22.37279),
+        # 田景 (140): 507 terminates on north loop; 505/615/615P pass straight through
+        ("507", 140): (113.96666, 22.40803),
+        # 元朗 (600): east terminus turning loop & Platforms 1-5
+        ("610", 600): (114.03523, 22.44541),
+        ("614", 600): (114.03523, 22.44541),
+        ("615", 600): (114.03523, 22.44541),
+        ("761P", 600): (114.03523, 22.44541),
+        # 三聖 (920): east terminus turning loop & Platforms 1-3
+        ("505", 920): (113.97736, 22.38249),
+    }
+
+    # Exact intermediate OSM rail waypoints for one-way loops & real platform approaches:
+    # (route_code, from_station_id, to_station_id) -> list of (lon, lat) waypoints
+    HOP_WAYPOINTS = {
+        # 751 southbound (市中心 280 -> 友愛 275): MUST enter via Yau Oi Rd north one-way loop (NOT backwards via On Ting!)
+        ("751", 280, 275): [(113.97313, 22.38856), (113.97295, 22.38695)],
+        # 751 northbound (友愛 275 -> 安定 270): exits eastbound into On Ting Platform 1
+        ("751", 275, 270): [(113.97488, 22.38669)],
+        # 751 at 天榮 (500 -> 翠湖 490 and reverse): uses west branch platform track
+        ("751", 500, 490): [(114.00180, 22.46031)],
+        ("751", 490, 500): [(114.00180, 22.46031)],
+        # 505 southbound (兆康 100 -> 青松 120): departs Siu Hong Platform 4 southbound via direct south track
+        ("505", 100, 120): [(113.97825, 22.41165), (113.97770, 22.40955), (113.97617, 22.40955)],
+        # 610/615/615P into 屯門碼頭 (美樂 10 -> 屯門碼頭 1): enters via outer south terminus loop
+        ("610", 10, 1): [(113.96556, 22.37257)],
+        ("615", 10, 1): [(113.96556, 22.37257)],
+        ("615P", 10, 1): [(113.96556, 22.37257)],
+        # 507/614/614P out of 屯門碼頭 (屯門碼頭 1 -> 兆禧 240): loops west/south around terminus back to Siu Hei
+        ("507", 1, 240): [(113.96584, 22.37301), (113.96556, 22.37257)],
+        ("614", 1, 240): [(113.96584, 22.37301), (113.96556, 22.37257)],
+        ("614P", 1, 240): [(113.96584, 22.37301), (113.96556, 22.37257)],
+        # 元朗 (大棠路 590 -> 元朗 600): arrives via north arrival track into east turning loop
+        ("610", 590, 600): [(114.03435, 22.44570), (114.03519, 22.44565)],
+        ("614", 590, 600): [(114.03435, 22.44570), (114.03519, 22.44565)],
+        ("615", 590, 600): [(114.03435, 22.44570), (114.03519, 22.44565)],
+        ("761P", 590, 600): [(114.03435, 22.44570), (114.03519, 22.44565)],
+        # 三聖 (兆麟 265 -> 三聖 920): arrives via north arrival track into east loop
+        ("505", 265, 920): [(113.97732, 22.38300)],
+        # 三聖 (三聖 920 -> 兆麟 265): departs via south Platforms 1-3
+        ("505", 920, 265): [(113.97650, 22.38259)],
+    }
+
+    def get_station_node(code, sid):
+        override = PLATFORM_OVERRIDES.get((code, sid))
+        if override:
+            nid, _ = nearest_node(override[0], override[1])
+            return nid
+        return st_node[sid]
+
+    def route_ids_to_coords(code, id_list):
         clean = []
         for sid in id_list:
             if not clean or clean[-1] != sid:
@@ -186,22 +258,35 @@ def main():
             sa, sb = st_by_id.get(a_id), st_by_id.get(b_id)
             if not sa or not sb:
                 continue
-            direct_d = dist_m(sa["lng"], sa["lat"], sb["lng"], sb["lat"])
-            path = shortest_path(st_node[a_id], st_node[b_id])
-            if path:
-                path_len = sum(
-                    dist_m(node_coords[u][0], node_coords[u][1], node_coords[v][0], node_coords[v][1])
-                    for u, v in zip(path, path[1:])
-                )
-            else:
-                path_len = 1e9
-            if path and path_len <= max(direct_d * 2.4, direct_d + 600):
-                seg_pts = [[round(node_coords[n][0], 6), round(node_coords[n][1], 6)] for n in path]
-            else:
-                seg_pts = [[round(sa["lng"], 6), round(sa["lat"], 6)], [round(sb["lng"], 6), round(sb["lat"], 6)]]
-            for pt in seg_pts:
-                if not coords or coords[-1] != pt:
-                    coords.append(pt)
+            wp_list = HOP_WAYPOINTS.get((code, a_id, b_id), [])
+            hop_nodes = [get_station_node(code, a_id)]
+            for wlon, wlat in wp_list:
+                wnid, _ = nearest_node(wlon, wlat)
+                if wnid != hop_nodes[-1]:
+                    hop_nodes.append(wnid)
+            end_nid = get_station_node(code, b_id)
+            if end_nid != hop_nodes[-1]:
+                hop_nodes.append(end_nid)
+
+            for u_nid, v_nid in zip(hop_nodes, hop_nodes[1:]):
+                u_lon, u_lat = node_coords[u_nid]
+                v_lon, v_lat = node_coords[v_nid]
+                direct_d = dist_m(u_lon, u_lat, v_lon, v_lat)
+                path = shortest_path(u_nid, v_nid)
+                if path:
+                    path_len = sum(
+                        dist_m(node_coords[u][0], node_coords[u][1], node_coords[v][0], node_coords[v][1])
+                        for u, v in zip(path, path[1:])
+                    )
+                else:
+                    path_len = 1e9
+                if path and path_len <= max(direct_d * 2.8, direct_d + 600):
+                    seg_pts = [[round(node_coords[n][0], 6), round(node_coords[n][1], 6)] for n in path]
+                else:
+                    seg_pts = [[round(u_lon, 6), round(u_lat, 6)], [round(v_lon, 6), round(v_lat, 6)]]
+                for pt in seg_pts:
+                    if not coords or coords[-1] != pt:
+                        coords.append(pt)
         return smooth_curve(coords, passes=3), clean
 
     # 2. Route all 11 Light Rail lines (both combined AND per-direction) along the exact curved rail graph
@@ -215,15 +300,18 @@ def main():
 
         if line["circular"]:
             comb_ids = d1_ids + d2_ids
-            c1, _ = route_ids_to_coords(comb_ids)
+            c1, _ = route_ids_to_coords(code, comb_ids)
             c2 = c1
             route_coords, clean_ids = c1, comb_ids
         else:
-            c1, _ = route_ids_to_coords(d1_ids)
-            c2, _ = route_ids_to_coords(d2_ids)
+            c1, _ = route_ids_to_coords(code, d1_ids)
+            c2, _ = route_ids_to_coords(code, d2_ids)
             dir1_set = set(d1_ids)
-            if any(sid not in dir1_set for sid in d2_ids):
-                route_coords, clean_ids = route_ids_to_coords(d1_ids + d2_ids)
+            has_asymmetry = any(sid not in dir1_set for sid in d2_ids) or any(
+                sid not in set(d2_ids) for sid in d1_ids
+            )
+            if has_asymmetry:
+                route_coords, clean_ids = route_ids_to_coords(code, d1_ids + d2_ids)
             else:
                 route_coords, clean_ids = c1, d1_ids
 
