@@ -2663,6 +2663,32 @@ export default function HKMapCanvas({
         .addTo(group);
     });
 
+    (plan?.lrtStops || []).forEach((st) => {
+      if (!Number.isFinite(st?.lat) || !Number.isFinite(st?.lng)) return;
+      L.circleMarker([st.lat, st.lng], {
+        radius: 5,
+        fillColor: '#fffbeb',
+        color: '#d97706',
+        weight: 2.2,
+        fillOpacity: 1,
+        pane: 'mtrStationPane',
+      })
+        .bindTooltip(isZh ? `輕鐵 ${st.name_zh}` : `LRT ${st.name_en}`, { direction: 'top', offset: [0, -5] })
+        .addTo(group);
+    });
+
+    (plan?.transferPoints || []).forEach((tp) => {
+      if (!Number.isFinite(tp?.lat) || !Number.isFinite(tp?.lng)) return;
+      const label = isZh ? `🔄 轉乘 ${tp.zh}站` : `🔄 Xfer ${tp.en}`;
+      const xferIcon = L.divIcon({
+        className: '',
+        html: `<div style="background:#7c3aed;color:#fff;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3)">${label}</div>`,
+        iconSize: [110, 22],
+        iconAnchor: [55, 11],
+      });
+      L.marker([tp.lat, tp.lng], { icon: xferIcon, pane: 'mtrStationPane' }).addTo(group);
+    });
+
     const origIcon = L.divIcon({
       className: '',
       html: `<div style="background:#16a34a;color:#fff;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)">起點</div>`,

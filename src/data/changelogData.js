@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v3.2.1';
+export const APP_VERSION = 'v3.3.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.2.1',
+    version: 'v3.3.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '混合交通智能規劃 · 輕鐵/港鐵免費轉乘 · 巴士/小巴/電車接駁',
+    titleEn: 'Multimodal Mixed-Transport Planner & Official Light Rail ↔ MTR Free Interchange',
+    highlightsZh: '車程／步行時間／車資計算全面升級混合交通規劃：支援輕鐵＋港鐵（屯門／兆康／天水圍／元朗八達通免費轉乘優惠 $5.8）、港鐵巴士 K 線免費轉乘、巴士＋港鐵、小巴＋港鐵、電車＋港鐵及直達輕鐵／電車真實彎曲軌跡繪製。',
+    highlightsEn: 'Upgraded Journey Planner with multimodal mixed transfers: Light Rail ↔ MTR free Octopus interchange ($5.8 rebate at Tuen Mun / Siu Hong / Tin Shui Wai / Yuen Long), MTR Bus K-route free transfer, Bus/GMB/Tram + MTR combos, and real curved LRT/Tram/MTR/OSRM track rendering.',
+    items: [
+      {
+        type: 'feat',
+        zh: '輕鐵 ↔ 港鐵官方免費轉乘計算：於屯門、兆康、天水圍及元朗四大轉車站自動計算輕鐵減免 $5.8 優惠（$5.4–$5.8 區間全免），支援「輕鐵→港鐵」、「港鐵→輕鐵」及「輕鐵→屯馬綫→輕鐵」，並沿 96 條真實彎曲輕鐵路軌繪製。',
+        en: 'Official Light Rail ↔ MTR free Octopus interchange (up to $5.8 rebate at Tuen Mun, Siu Hong, Tin Shui Wai & Yuen Long hubs), tracing all 96 curved OSM Light Rail tracks.',
+      },
+      {
+        type: 'feat',
+        zh: '多模式混合接駁與港鐵巴士免費轉乘：自動配對「巴士＋港鐵」、「專線小巴＋港鐵」、「電車＋港鐵」首末程轉乘，港鐵巴士 K 線自動免收接駁費（省 $5.1），並在地圖標示紫框「🔄 轉乘站」與分類篩選標籤。',
+        en: 'Added Bus+MTR, GMB+MTR, and Tram+MTR mixed routes with automatic HK$0 MTR Bus K-route transfer rebate, mode chain pills, category filter tabs, and labeled transfer markers on map.',
+      },
+    ],
+  },
+  {
+    version: 'v3.2.1',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '電車 12 條 OSM 真實路軌重建 · 鐵路/巴士站周邊轉乘及銀行公廁便利店',
     titleEn: 'HK Tramways 12-Direction OSM Track Rebuild & Station/Stop Nearby Transit + Amenities Hub',
     highlightsZh: '全面以 OpenStreetMap 真實路軌重建全港 12 條雙向電車路線（解決原東/西行交錯飛線）；同時為所有港鐵、輕鐵、巴士、小巴、電車及渡輪站詳情卡加入「附近其他交通 + 銀行 / 公廁 / 便利店 / 藥房 / 飲水機」一鍵導覽與地圖疊加。',
