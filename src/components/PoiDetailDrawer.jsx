@@ -1439,6 +1439,74 @@ export default function PoiDetailDrawer({
                 })}
               </div>
 
+              {/* Allied Health Services Offered at This Hospital/Clinic (Physiotherapy, OT, Speech, etc.) */}
+              {(() => {
+                const ahDepts = sopcData.alliedHealth?.departments || [];
+                const byCln = sopcData.alliedHealth?.byClinic || {};
+                const matchedKey =
+                  byCln[titleZh]
+                    ? titleZh
+                    : Object.keys(byCln).find((k) => titleZh && (k.includes(titleZh) || titleZh.includes(k)));
+                const deptIds = matchedKey ? byCln[matchedKey] : [];
+                if (!deptIds.length) return null;
+                const deptObjs = deptIds
+                  .map((id) => ahDepts.find((d) => d.id === id))
+                  .filter(Boolean);
+                return (
+                  <div style={{ background: '#ffffff', border: '1px solid #bae6fd', borderRadius: 8, padding: '6px 8px' }}>
+                    <div style={{ fontSize: 10.8, fontWeight: 800, color: '#0369a1', marginBottom: 4 }}>
+                      🏃 {isZh ? `本院提供之專職醫療服務（${deptObjs.length} 項 · 如物理治療等）` : `Allied Health Services Here (${deptObjs.length})`}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                      {deptObjs.map((d) => (
+                        <span
+                          key={d.id}
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: d.bg,
+                            color: d.color,
+                            border: `1px solid ${d.color}44`,
+                          }}
+                        >
+                          {d.emoji} {isZh ? d.zh : d.en}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Cluster Elective Surgery Waiting Times (Cataract & Total Joint Replacement) */}
+              {sopcData.electiveSurgeries?.length > 0 && (
+                <div style={{ background: '#ffffff', border: '1px solid #e9d5ff', borderRadius: 8, padding: '6px 8px' }}>
+                  <div style={{ fontSize: 10.8, fontWeight: 800, color: '#7c3aed', marginBottom: 4 }}>
+                    🔪 {isZh ? `${clusterObj.shortZh}聯網預約手術輪候時間` : `${clusterObj.shortEn} Elective Surgery Waits`}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                    {sopcData.electiveSurgeries.map((sg) => {
+                      const row = sg.byCluster?.[clusterObj.id];
+                      if (!row) return null;
+                      return (
+                        <div key={sg.id} style={{ background: sg.bg, borderRadius: 7, padding: '5px 7px', fontSize: 10 }}>
+                          <div style={{ fontWeight: 800, color: sg.color }}>
+                            {sg.emoji} {isZh ? sg.zh.replace('預約手術（膝／髖）', '置換').replace('預約手術', '') : sg.en}
+                          </div>
+                          <div className="num" style={{ fontWeight: 900, color: '#0f172a', marginTop: 2 }}>
+                            {isZh ? `中位 ${row.medianMonths} 個月` : `Med ${row.medianMonths} mos`}
+                          </div>
+                          <div style={{ color: '#475569', fontSize: 9.5 }}>
+                            {isZh ? `90% ${row.p90Months}月 · 輪候 ${row.bookingWL?.toLocaleString()}宗` : `90% ${row.p90Months}m · WL ${row.bookingWL?.toLocaleString()}`}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {onOpenSopcDrawer && (
                 <button
                   type="button"
@@ -1453,7 +1521,7 @@ export default function PoiDetailDrawer({
                     fontSize: 11.2,
                   }}
                 >
-                  📊 {isZh ? '比較全港 7 大聯網最短專科輪候 →' : 'Compare All 7 Clusters Waiting Times →'}
+                  📊 {isZh ? '比較全港 7 聯網專科／物理治療／手術輪候 →' : 'Compare All 7 Clusters · Physio · Surgery →'}
                 </button>
               )}
             </div>

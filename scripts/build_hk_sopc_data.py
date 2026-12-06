@@ -16,7 +16,26 @@ from datetime import datetime, timezone, timedelta
 TC_URL = 'https://www.ha.org.hk/opendata/sop/sop-waiting-time-tc.json'
 EN_URL = 'https://www.ha.org.hk/opendata/sop/sop-waiting-time-en.json'
 FAC_URL = 'https://www.ha.org.hk/opendata/facility-sop.json'
+CATARACT_URL = 'https://www.ha.org.hk/opendata/electivesurgery/elective-cataract-surgery-tc.json'
+JOINT_URL = 'https://www.ha.org.hk/opendata/electivesurgery/elective-total-joint-replacement-surgery-tc.json'
+AHOP_URL = 'https://www.ha.org.hk/opendata/ahop-attnd-tc.json'
 OUT_PATH = os.path.join(os.path.dirname(__file__), '..', 'public', 'data', 'hk-sopc-waiting.json')
+
+AH_META = {
+    '物理治療': {'id': 'pt', 'zh': '物理治療', 'en': 'Physiotherapy', 'emoji': '🏃', 'color': '#0284c7', 'bg': '#f0f9ff', 'haGo': True, 'descZh': '針對痛症、骨科術後復康、中風復康、心肺復康及運動創傷治療（支援 HA Go 預約通遞交醫管局轉介信）。', 'descEn': 'Musculoskeletal pain, post-op ortho, stroke, cardiopulmonary & sports rehab (HA Go BookHA supported).'},
+    '職業治療': {'id': 'ot', 'zh': '職業治療', 'en': 'Occupational Therapy', 'emoji': '🧩', 'color': '#0d9488', 'bg': '#f0fdfa', 'haGo': True, 'descZh': '日常生活功能訓練、手部復康、家居改裝評估及認知復康訓練（支援 HA Go 預約通）。', 'descEn': 'Daily living function, hand therapy, home modification & cognitive rehab (HA Go supported).'},
+    '言語治療': {'id': 'st', 'zh': '言語治療', 'en': 'Speech Therapy', 'emoji': '🗣️', 'color': '#7c3aed', 'bg': '#f5f3ff', 'haGo': True, 'descZh': '吞嚥困難評估、失語症、聲線障礙及兒童語言發展治療（支援 HA Go 預約通）。', 'descEn': 'Swallowing/dysphagia, aphasia, voice disorders & paediatric speech therapy (HA Go supported).'},
+    '營養膳食': {'id': 'diet', 'zh': '營養服務', 'en': 'Dietetics', 'emoji': '🥗', 'color': '#16a34a', 'bg': '#f0fdf4', 'haGo': True, 'descZh': '糖尿病、腎病、心臟病、腫瘤及體重管理等臨床醫學營養指導（支援 HA Go 預約通）。', 'descEn': 'Clinical medical nutrition therapy for diabetes, renal, cardiac & oncology care (HA Go supported).'},
+    '足病診療': {'id': 'pod', 'zh': '足病診療', 'en': 'Podiatry', 'emoji': '🦶', 'color': '#d97706', 'bg': '#fffbeb', 'haGo': True, 'descZh': '糖尿足護理、灰甲／嵌甲處理、步態生物力學評估及足部潰瘍治理（支援 HA Go 預約通）。', 'descEn': 'Diabetic foot care, nail/skin conditions & biomechanical foot assessment (HA Go supported).'},
+    '臨床心理': {'id': 'cp', 'zh': '臨床心理服務', 'en': 'Clinical Psychology', 'emoji': '🧠', 'color': '#4f46e5', 'bg': '#eef2ff', 'haGo': True, 'descZh': '心理評估、情緒及焦慮障礙心理治療、創傷復原及認知行為治療（支援 HA Go 預約通）。', 'descEn': 'Psychological assessment, CBT & psychotherapy for mood/anxiety disorders (HA Go supported).'},
+    '義肢矯形': {'id': 'po', 'zh': '義肢及矯形', 'en': 'Prosthetics & Orthotics', 'emoji': '🦿', 'color': '#b45309', 'bg': '#fef3c7', 'haGo': True, 'descZh': '度身訂造矯形鞋墊、脊柱側彎支架、膝踝足矯形器及義肢配置（支援 HA Go 預約通）。', 'descEn': 'Custom orthotic insoles, scoliosis braces, limb orthoses & prostheses (HA Go supported).'},
+    '聽力學': {'id': 'aud', 'zh': '聽力學', 'en': 'Audiology', 'emoji': '👂', 'color': '#0369a1', 'bg': '#e0f2fe', 'haGo': False, 'descZh': '純音聽力測驗、助聽器驗配、人工耳蝸調校及平衡功能評估。', 'descEn': 'Audiometry, hearing aid fitting, cochlear implant mapping & vestibular tests.'},
+    '視光學': {'id': 'opt', 'zh': '視光學', 'en': 'Optometry', 'emoji': '👓', 'color': '#6d28d9', 'bg': '#f3e8ff', 'haGo': False, 'descZh': '屈光檢查、低視能復康輔導、視覺輔助器具驗配及視野檢查。', 'descEn': 'Refraction, low-vision rehabilitation, visual aids & visual field testing.'},
+    '視覺矯正': {'id': 'orth', 'zh': '視覺矯正', 'en': 'Orthoptics', 'emoji': '👀', 'color': '#be185d', 'bg': '#fdf2f8', 'haGo': False, 'descZh': '斜視、弱視（懶惰眼）及複視評估與視覺訓練。', 'descEn': 'Assessment and management of squint (strabismus), amblyopia & double vision.'},
+    '遺傳輔導': {'id': 'gc', 'zh': '遺傳輔導', 'en': 'Genetic Counselling', 'emoji': '🧬', 'color': '#0f766e', 'bg': '#ccfbf1', 'haGo': False, 'descZh': '遺傳病風險評估、基因檢測前後輔導及家族遺傳諮詢。', 'descEn': 'Hereditary risk assessment, pre/post-test genetic counselling & family consultation.'},
+    '醫務社會工作': {'id': 'msw', 'zh': '醫務社會工作', 'en': 'Medical Social Work', 'emoji': '🤝', 'color': '#e11d48', 'bg': '#fff1f2', 'haGo': False, 'descZh': '醫療費用減免評估、離院支援計劃、情緒輔導及社區復康資源轉介。', 'descEn': 'Medical fee waiver assessment, discharge planning, counselling & community referrals.'},
+}
+AH_ORDER = ['物理治療', '職業治療', '言語治療', '營養膳食', '足病診療', '臨床心理', '義肢矯形', '聽力學', '視光學', '視覺矯正', '遺傳輔導', '醫務社會工作']
 
 CLUSTER_META = {
     '港島東醫院聯網': {
@@ -324,6 +343,111 @@ def main():
             'lng': round(float(lng), 6),
         })
 
+    # Elective Surgeries: Cataract & Total Joint Replacement (official quarterly HA Open Data)
+    def parse_surgery(raw, wl_key, perf_key, meta):
+        by_cl = {}
+        for r in raw.get(wl_key, []):
+            cl = r.get('cluster', '')
+            if cl in CLUSTER_META:
+                cid = CLUSTER_META[cl]['id']
+                by_cl.setdefault(cid, {})['bookingWL'] = r.get('bookingWL')
+                by_cl[cid]['asAt'] = r.get('asAt')
+        p_from = ''
+        p_to = ''
+        for r in raw.get(perf_key, []):
+            cl = r.get('cluster', '')
+            if cl in CLUSTER_META:
+                cid = CLUSTER_META[cl]['id']
+                p_from = r.get('periodFrom', p_from)
+                p_to = r.get('periodTo', p_to)
+                by_cl.setdefault(cid, {}).update({
+                    'performed': r.get('surgeryPerformed'),
+                    'medianMonths': r.get('medianWT'),
+                    'p90Months': r.get('90PctlWT'),
+                })
+        return {
+            **meta,
+            'periodFrom': p_from,
+            'periodTo': p_to,
+            'nextUpdate': raw.get('nextUpdate', ''),
+            'byCluster': by_cl,
+        }
+
+    cat_raw = fetch_json(CATARACT_URL)
+    jnt_raw = fetch_json(JOINT_URL)
+    elective_surgeries = [
+        parse_surgery(
+            cat_raw,
+            'cataractBookingInWaitlist',
+            'cataractSurgeryPerformed',
+            {
+                'id': 'cataract',
+                'zh': '白內障預約手術',
+                'en': 'Elective Cataract Surgery',
+                'emoji': '👁️',
+                'color': '#7c3aed',
+                'bg': '#f5f3ff',
+                'descZh': '醫管局按聯網公布的例行白內障預約手術輪候中位數（月）、第 90 百分位最長輪候時間（月）、輪候宗數及全年完成手術宗數。',
+                'descEn': 'Official HA cluster waiting times (months), waitlist size & completed surgeries for elective cataract surgery.',
+            },
+        ),
+        parse_surgery(
+            jnt_raw,
+            'totalJointReplacementBookingInWaitlist',
+            'totalJointReplacementSurgeryPerformed',
+            {
+                'id': 'joint',
+                'zh': '全關節置換預約手術（膝／髖）',
+                'en': 'Total Joint Replacement Surgery',
+                'emoji': '🦴',
+                'color': '#d97706',
+                'bg': '#fffbeb',
+                'descZh': '醫管局按聯網公布的全膝／全髖關節置換預約手術輪候中位數（月）、第 90 百分位最長輪候時間（月）、輪候宗數及完成宗數。',
+                'descEn': 'Official HA cluster waiting times (months), waitlist size & completed surgeries for total knee/hip joint replacement.',
+            },
+        ),
+    ]
+
+    # Allied Health Outpatient (12 departments across 57 HA hospitals/clinics, latest FY)
+    ah_raw = fetch_json(AHOP_URL)
+    ah_years = sorted(set(x.get('Financial Year', '') for x in ah_raw if x.get('Financial Year')))
+    ah_latest_fy = ah_years[-1] if ah_years else ''
+    ah_by_dept = {AH_META[d]['id']: [] for d in AH_ORDER}
+    ah_by_clinic = {}
+    for x in ah_raw:
+        if x.get('Financial Year') != ah_latest_fy:
+            continue
+        dept = x.get('AH Department', '')
+        if dept not in AH_META:
+            continue
+        cl_name = x.get('Cluster', '')
+        cid = CLUSTER_META[cl_name]['id'] if cl_name in CLUSTER_META else 'hkec'
+        clinic_zh = x.get('Clinic', '').strip()
+        att = int(x.get('AH Outpatient Attendances') or 0)
+        if att <= 0 or not clinic_zh or clinic_zh == '合計':
+            continue
+        did = AH_META[dept]['id']
+        ah_by_dept[did].append({'clinicZh': clinic_zh, 'clusterId': cid, 'attendances': att})
+        ah_by_clinic.setdefault(clinic_zh, []).append(did)
+
+    # Sort each department's clinics by attendance desc
+    for did in ah_by_dept:
+        ah_by_dept[did].sort(key=lambda r: -r['attendances'])
+
+    allied_health = {
+        'fy': ah_latest_fy,
+        'departments': [
+            {
+                **AH_META[d],
+                'clinicCount': len(ah_by_dept[AH_META[d]['id']]),
+                'totalAttendances': sum(r['attendances'] for r in ah_by_dept[AH_META[d]['id']]),
+                'clinics': ah_by_dept[AH_META[d]['id']],
+            }
+            for d in AH_ORDER
+        ],
+        'byClinic': ah_by_clinic,
+    }
+
     hkt = timezone(timedelta(hours=8))
     out = {
         'generatedAt': datetime.now(hkt).strftime('%Y-%m-%d %H:%M HKT'),
@@ -341,6 +465,8 @@ def main():
         'clusters': [CLUSTER_META[cl] for cl in CLUSTER_ORDER],
         'grid': grid,
         'clinics': clinics,
+        'electiveSurgeries': elective_surgeries,
+        'alliedHealth': allied_health,
     }
 
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
@@ -350,12 +476,11 @@ def main():
     print(f'Wrote {OUT_PATH} ({os.path.getsize(OUT_PATH)/1024:.1f} KB)')
     print(f'Period: {period_from} ~ {period_to} | Next update: {next_upd_zh}')
     print(f'Specialties: {len(out["specialties"])} | Clusters: {len(out["clusters"])} | SOPC Clinics: {len(clinics)}')
-    for sp in out['specialties']:
-        sid = sp['id']
-        waits = [(cl['shortZh'], grid[sid][cl['id']].get('stableMedWks')) for cl in out['clusters']]
-        waits.sort(key=lambda x: x[1] if x[1] is not None else 999)
-        print(f"  {sp['emoji']} {sp['zh']:10s} ({sp['stats'].get('totalCases','?')}宗) | 最快: {waits[0][0]} {waits[0][1]}週 | 最長: {waits[-1][0]} {waits[-1][1]}週")
+    print(f'Elective Surgeries: {len(elective_surgeries)} | Allied Health ({ah_latest_fy}): {len(allied_health["departments"])} depts, {len(ah_by_clinic)} hospitals/clinics')
+    for d in allied_health['departments'][:5]:
+        print(f"  {d['emoji']} {d['zh']:8s}: {d['clinicCount']} 間醫院/診所 · 全年 {d['totalAttendances']:,} 人次")
 
 
 if __name__ == '__main__':
     main()
+

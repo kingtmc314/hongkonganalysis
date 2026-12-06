@@ -44,6 +44,8 @@ export default function SopcWaitingDrawer({
   const [selectedCluster, setSelectedCluster] = useState(
     initialCluster && initialCluster !== 'all' ? initialCluster : 'kcc'
   );
+  const [selectedAhDept, setSelectedAhDept] = useState('pt');
+  const [selectedSurgery, setSelectedSurgery] = useState('cataract');
   const [clinicQuery, setClinicQuery] = useState('');
   const [showGuide, setShowGuide] = useState(false);
   const [isPeek, setIsPeek] = useState(false);
@@ -52,6 +54,27 @@ export default function SopcWaitingDrawer({
   const clusters = sopcData?.clusters || [];
   const grid = sopcData?.grid || {};
   const clinics = sopcData?.clinics || [];
+  const electiveSurgeries = sopcData?.electiveSurgeries || [];
+  const ahDepts = sopcData?.alliedHealth?.departments || [];
+  const ahFy = sopcData?.alliedHealth?.fy || '';
+
+  const curAhObj = useMemo(
+    () => ahDepts.find((d) => d.id === selectedAhDept) || ahDepts[0] || null,
+    [ahDepts, selectedAhDept]
+  );
+
+  const curSurgObj = useMemo(
+    () => electiveSurgeries.find((s) => s.id === selectedSurgery) || electiveSurgeries[0] || null,
+    [electiveSurgeries, selectedSurgery]
+  );
+
+  const clusterById = useMemo(() => {
+    const m = {};
+    clusters.forEach((c) => {
+      m[c.id] = c;
+    });
+    return m;
+  }, [clusters]);
 
   const curSpecObj = useMemo(
     () => specialties.find((s) => s.id === selectedSpec) || specialties[0] || null,
@@ -116,7 +139,7 @@ export default function SopcWaitingDrawer({
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, fontWeight: 900 }}>
-              🩺 {isZh ? '醫管局專科門診輪候時間（分類）' : 'HA Specialist Outpatient Waiting Times'}
+              🩺 {isZh ? '醫院專科 · 專職醫療 · 預約手術輪候' : 'HA Specialist, Allied Health & Surgery'}
             </span>
             <span
               style={{
@@ -127,7 +150,7 @@ export default function SopcWaitingDrawer({
                 background: 'rgba(255,255,255,0.2)',
               }}
             >
-              {isZh ? '8 大專科 · 7 聯網 · 49 診所' : '8 Specialties · 7 Clusters · 49 Clinics'}
+              {isZh ? '8專科 · 12專職醫療 · 2手術' : '8 Specs · 12 Allied · 2 Surgeries'}
             </span>
           </div>
           {sopcData?.period && (
@@ -167,40 +190,35 @@ export default function SopcWaitingDrawer({
             </div>
           ) : (
             <>
-              {/* Mode Switcher: By Specialty vs By Hospital Cluster */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('specialty')}
-                  style={{
-                    padding: '7px 8px',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    border: viewMode === 'specialty' ? '1.8px solid #0f766e' : '1px solid var(--border-subtle)',
-                    background: viewMode === 'specialty' ? '#f0fdfa' : '#ffffff',
-                    color: viewMode === 'specialty' ? '#0f766e' : '#475569',
-                  }}
-                >
-                  🩺 {isZh ? '按 8 大專科比較聯網' : 'By 8 Specialties'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('cluster')}
-                  style={{
-                    padding: '7px 8px',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    border: viewMode === 'cluster' ? '1.8px solid #0369a1' : '1px solid var(--border-subtle)',
-                    background: viewMode === 'cluster' ? '#f0f9ff' : '#ffffff',
-                    color: viewMode === 'cluster' ? '#0369a1' : '#475569',
-                  }}
-                >
-                  🏥 {isZh ? '按 7 大醫院聯網／診所' : 'By 7 Clusters & Clinics'}
-                </button>
+              {/* 4-Tab Categorized Mode Switcher */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 5 }}>
+                {[
+                  { id: 'specialty', zh: '🩺 8 大專科門診', en: '🩺 8 Specialties', col: '#0f766e', bg: '#f0fdfa' },
+                  { id: 'allied', zh: '🏃 物理治療/專職醫療 (12)', en: '🏃 Physio & Allied (12)', col: '#0284c7', bg: '#f0f9ff' },
+                  { id: 'surgery', zh: '🔪 預約手術輪候 (2)', en: '🔪 Elective Surgery (2)', col: '#7c3aed', bg: '#f5f3ff' },
+                  { id: 'cluster', zh: '🏥 7 大醫院聯網／診所', en: '🏥 7 Clusters & Clinics', col: '#0369a1', bg: '#eff6ff' },
+                ].map((tab) => {
+                  const act = viewMode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setViewMode(tab.id)}
+                      style={{
+                        padding: '6px 6px',
+                        borderRadius: 8,
+                        fontSize: 11.2,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        border: act ? `1.8px solid ${tab.col}` : '1px solid var(--border-subtle)',
+                        background: act ? tab.bg : '#ffffff',
+                        color: act ? tab.col : '#475569',
+                      }}
+                    >
+                      {isZh ? tab.zh : tab.en}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* VIEW 1: BY 8 SPECIALTIES */}
@@ -379,6 +397,213 @@ export default function SopcWaitingDrawer({
                       );
                     })}
                   </div>
+                </>
+              )}
+
+              {/* VIEW 3: 12 ALLIED HEALTH OUTPATIENT SERVICES (PHYSIOTHERAPY, OT, SPEECH, DIETETICS, ETC.) */}
+              {viewMode === 'allied' && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+                    {ahDepts.map((d) => {
+                      const act = d.id === curAhObj?.id;
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => setSelectedAhDept(d.id)}
+                          style={{
+                            padding: '5px 4px',
+                            borderRadius: 8,
+                            border: `1.5px solid ${act ? d.color : '#e2e8f0'}`,
+                            background: act ? d.color : '#ffffff',
+                            color: act ? '#ffffff' : '#1e293b',
+                            fontSize: 10.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 1,
+                          }}
+                        >
+                          <span style={{ fontSize: 13 }}>{d.emoji}</span>
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                            {isZh ? d.zh : d.en.split(' ')[0]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {curAhObj && (
+                    <div className="stat-card" style={{ borderColor: curAhObj.color, background: curAhObj.bg, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 13.5, fontWeight: 900, color: curAhObj.color }}>
+                          {curAhObj.emoji} {isZh ? curAhObj.zh : curAhObj.en}
+                        </span>
+                        {curAhObj.haGo && (
+                          <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#16a34a', color: '#ffffff' }}>
+                            ✅ {isZh ? '支援 HA Go 預約通' : 'HA Go BookHA'}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#334155', lineHeight: 1.48 }}>
+                        {isZh ? curAhObj.descZh : curAhObj.descEn}
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, fontSize: 10.5, textAlign: 'center' }}>
+                        <div style={{ background: '#ffffff', borderRadius: 7, padding: '5px 4px' }}>
+                          <div style={{ color: '#64748b', fontSize: 9.8 }}>{isZh ? '提供服務醫院／門診' : 'Hospitals / Clinics'}</div>
+                          <div className="num" style={{ fontWeight: 900, color: '#0f172a', fontSize: 13 }}>{curAhObj.clinicCount} {isZh ? '間' : ''}</div>
+                        </div>
+                        <div style={{ background: '#ffffff', borderRadius: 7, padding: '5px 4px' }}>
+                          <div style={{ color: '#64748b', fontSize: 9.8 }}>{isZh ? `${ahFy} 全年門診人次` : `${ahFy} Attendances`}</div>
+                          <div className="num" style={{ fontWeight: 900, color: curAhObj.color, fontSize: 13 }}>{curAhObj.totalAttendances?.toLocaleString()}</div>
+                        </div>
+                      </div>
+                      <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 7, padding: '6px 8px', fontSize: 10.4, color: '#78350f', lineHeight: 1.45 }}>
+                        ℹ️ {isZh
+                          ? '醫管局開放數據目前並無公開物理治療等專職醫療的聯網輪候星期數；病人憑醫管局醫生轉介信可透過「HA Go 預約通」或親臨下列提供服務的醫院部門查詢實際排期（按緊急程度分流）。'
+                          : 'HA Open Data does not publish cluster wait-week tables for Allied Health; patients with an HA doctor referral can book & check exact dates via HA Go ("BookHA") or the departments below.'}
+                      </div>
+                    </div>
+                  )}
+
+                  {curAhObj && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: '#475569' }}>
+                        🏥 {isZh ? `提供「${curAhObj.zh}」門診的醫管局醫院／診所（按年度服務量排序）` : `HA Hospitals/Clinics Offering ${curAhObj.en}`}
+                      </div>
+                      {(curAhObj.clinics || []).map((row, idx) => {
+                        const cl = clusterById[row.clusterId];
+                        return (
+                          <button
+                            key={`${row.clinicZh}-${idx}`}
+                            type="button"
+                            onClick={() => focusHospitalByName(row.clinicZh)}
+                            style={{
+                              textAlign: 'left',
+                              padding: '7px 9px',
+                              borderRadius: 8,
+                              border: '1px solid var(--border-subtle)',
+                              background: '#ffffff',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 11.8, fontWeight: 800, color: '#0f172a' }}>
+                                {idx + 1}. {row.clinicZh}
+                              </div>
+                              <div style={{ fontSize: 10, color: '#64748b' }}>
+                                {cl ? (isZh ? cl.zh : cl.en) : ''}
+                              </div>
+                            </div>
+                            <span className="num" style={{ fontSize: 10.5, fontWeight: 800, color: curAhObj.color, flexShrink: 0 }}>
+                              {row.attendances?.toLocaleString()} {isZh ? '人次/年' : '/yr'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* VIEW 4: ELECTIVE SURGERY WAITING TIMES (CATARACT & TOTAL JOINT REPLACEMENT) */}
+              {viewMode === 'surgery' && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    {electiveSurgeries.map((sg) => {
+                      const act = sg.id === curSurgObj?.id;
+                      return (
+                        <button
+                          key={sg.id}
+                          type="button"
+                          onClick={() => setSelectedSurgery(sg.id)}
+                          style={{
+                            padding: '8px 6px',
+                            borderRadius: 8,
+                            border: `1.8px solid ${act ? sg.color : '#e2e8f0'}`,
+                            background: act ? sg.color : '#ffffff',
+                            color: act ? '#ffffff' : '#1e293b',
+                            fontSize: 11.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {sg.emoji} {isZh ? sg.zh : sg.en}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {curSurgObj && (
+                    <>
+                      <div className="stat-card" style={{ borderColor: curSurgObj.color, background: curSurgObj.bg }}>
+                        <div style={{ fontSize: 13, fontWeight: 900, color: curSurgObj.color, marginBottom: 3 }}>
+                          {curSurgObj.emoji} {isZh ? curSurgObj.zh : curSurgObj.en}
+                        </div>
+                        <div style={{ fontSize: 10.8, color: '#334155', lineHeight: 1.45 }}>
+                          {isZh ? curSurgObj.descZh : curSurgObj.descEn}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                        {clusters
+                          .map((cl) => ({ ...cl, row: curSurgObj.byCluster?.[cl.id] || {} }))
+                          .sort((a, b) => (a.row.medianMonths ?? 999) - (b.row.medianMonths ?? 999))
+                          .map((cl, idx) => {
+                            const r = cl.row;
+                            return (
+                              <div
+                                key={cl.id}
+                                style={{
+                                  border: `1.5px solid ${idx === 0 ? '#16a34a' : 'var(--border-subtle)'}`,
+                                  background: idx === 0 ? '#f0fdf4' : '#ffffff',
+                                  borderRadius: 10,
+                                  padding: '8px 10px',
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                                  <span style={{ fontSize: 12.2, fontWeight: 900, color: '#0f172a' }}>
+                                    {idx + 1}. {isZh ? cl.zh : cl.en}
+                                    {idx === 0 && (
+                                      <span style={{ marginLeft: 5, fontSize: 9.8, fontWeight: 800, padding: '1px 6px', borderRadius: 999, background: '#16a34a', color: '#fff' }}>
+                                        🏆 {isZh ? '最快聯網' : 'Fastest'}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="num" style={{ fontSize: 11.5, fontWeight: 900, color: curSurgObj.color }}>
+                                    {isZh ? `中位 ${r.medianMonths ?? '—'} 個月` : `Med ${r.medianMonths ?? '—'} mos`}
+                                  </span>
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, fontSize: 10, textAlign: 'center' }}>
+                                  <div style={{ background: '#f0f9ff', borderRadius: 6, padding: '4px 2px' }}>
+                                    <div style={{ color: '#0369a1' }}>{isZh ? '中位數' : 'Median'}</div>
+                                    <div className="num" style={{ fontWeight: 900, color: '#0369a1' }}>{r.medianMonths ?? '—'} {isZh ? '月' : 'm'}</div>
+                                  </div>
+                                  <div style={{ background: '#fef2f2', borderRadius: 6, padding: '4px 2px' }}>
+                                    <div style={{ color: '#b91c1c' }}>{isZh ? '90%最長' : '90th Pct'}</div>
+                                    <div className="num" style={{ fontWeight: 900, color: '#b91c1c' }}>{r.p90Months ?? '—'} {isZh ? '月' : 'm'}</div>
+                                  </div>
+                                  <div style={{ background: '#fffbeb', borderRadius: 6, padding: '4px 2px' }}>
+                                    <div style={{ color: '#b45309' }}>{isZh ? '輪候宗數' : 'Waitlist'}</div>
+                                    <div className="num" style={{ fontWeight: 900, color: '#b45309' }}>{r.bookingWL?.toLocaleString() ?? '—'}</div>
+                                  </div>
+                                  <div style={{ background: '#f0fdf4', borderRadius: 6, padding: '4px 2px' }}>
+                                    <div style={{ color: '#15803d' }}>{isZh ? '全年完成' : 'Done/yr'}</div>
+                                    <div className="num" style={{ fontWeight: 900, color: '#15803d' }}>{r.performed?.toLocaleString() ?? '—'}</div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </>
+                  )}
                 </>
               )}
 

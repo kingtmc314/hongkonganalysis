@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v3.10.0';
+export const APP_VERSION = 'v3.11.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.10.0',
+    version: 'v3.11.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '擴充 12 大專職醫療門診（物理治療／職業治療／言語治療／營養／足病／臨床心理等 · 56 院）及 2 項預約手術輪候時間（白內障／全關節置換）',
+    titleEn: '12 HA Allied Health Outpatient Services (Physiotherapy, OT, Speech, etc. · 56 Clinics) + Elective Cataract & Joint Replacement Surgery Waits',
+    highlightsZh: '於醫院專科輪候專頁及每間公立醫院資訊卡新增醫管局官方 12 大專職醫療門診名錄（物理治療、職業治療、言語治療、營養服務、足病診療、臨床心理、義肢及矯形、聽力學、視光學、視覺矯正、遺傳輔導、醫務社會工作，涵蓋 56 間醫院／門診、2025-26 年度求診人次及 HA Go 預約通支援標記），同時加入官方白內障及全關節置換預約手術 7 大聯網輪候月數與輪候宗數對比。',
+    highlightsEn: 'Added official HA 12 Allied Health Outpatient Services directory (Physiotherapy, OT, Speech, Dietetics, Podiatry, Clinical Psychology, P&O, Audiology, Optometry, Orthoptics, Genetic Counselling & MSW across 56 hospitals/clinics with FY2025-26 attendances & HA Go booking badges) plus official Cataract & Total Joint Replacement elective surgery waiting times across all 7 clusters.',
+    items: [
+      {
+        type: 'feat',
+        zh: '12 大專職醫療門診分類（物理治療 42 院 · 職業治療 46 院 · 言語治療 34 院 · 營養 38 院 · 足病 32 院等）：標示各醫院服務量及是否支援 HA Go「預約通」遞交轉介信，並清晰說明醫管局不公開專職醫療輪候時間表。',
+        en: '12 Allied Health departments across 56 HA hospitals/clinics with FY2025-26 attendances and HA Go BookHA eligibility badges.',
+      },
+      {
+        type: 'feat',
+        zh: '白內障手術 & 全關節置換手術（膝／髖）官方輪候時間：比較全港 7 大聯網輪候中位數（月）、第 90 百分位最長輪候（月）、輪候宗數及全年完成手術宗數，並同步顯示於每間公立醫院詳情卡。',
+        en: 'Official HA Elective Cataract & Total Joint Replacement Surgery waiting times (median & 90th-pct months, waitlist & completed counts) across all 7 clusters and inside every public hospital card.',
+      },
+    ],
+  },
+  {
+    version: 'v3.10.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全港公立醫院 8 大專科門診輪候時間及分類資訊（7 聯網對比 · 49 間專科診所）· 修正回收圖示點擊空白問題並加入錯誤保護邊界',
     titleEn: 'HA 8-Specialty Outpatient Waiting Times & 7-Cluster Comparison (49 Clinics) + Icon Click Crash Fix & ErrorBoundary',
     highlightsZh: '接入醫院管理局官方開放數據，新增全港 8 大專科（內科、外科、骨科、眼科、耳鼻喉科、婦科、兒科、精神科）跨越 7 大醫院聯網的緊急／半緊急／穩定新症中位數及第 90 百分位最長輪候時間、各專科涵蓋次專科與預約須知，以及 49 間官方專科門診診所地圖圖層；點擊任何公立醫院或專科診所亦會即時列出所屬聯網全部 8 大專科輪候時間；同時修正點擊綠在區區／回收點圖示因陣列型別引致的空白頁問題，並為資訊抽屜加入 React ErrorBoundary 防白屏保護。',
