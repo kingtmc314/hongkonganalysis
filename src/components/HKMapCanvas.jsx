@@ -1408,25 +1408,50 @@ export default function HKMapCanvas({
         },
       }).addTo(trackSubGroup);
 
-      // Automatically render crisp white-halo SVG direction chevrons on mtrStationPane (always above tracks!)
+      // Automatically render crisp white-halo SVG direction chevrons ONLY on one-way / circular segments
+      // (Two-way segments served in both directions omit arrows for a clean transit map!)
       const zoomNow = map.getZoom();
-      const arrowSpacingPx = activeLrtSet.size === 1 ? 68 : 88;
+      const arrowSpacingPx = activeLrtSet.size === 1 ? 66 : 84;
       const shouldShowArrows = activeLrtSet.size <= 3 || zoomNow >= 13;
+      const nearTrack = (lng, lat, trackCoords) => {
+        if (!trackCoords?.length) return false;
+        // ~50m threshold in degrees (~0.00048)
+        for (let k = 0; k < trackCoords.length; k++) {
+          if (Math.abs(trackCoords[k][0] - lng) < 0.0005 && Math.abs(trackCoords[k][1] - lat) < 0.00045) {
+            return true;
+          }
+        }
+        return false;
+      };
+
       if (shouldShowArrows && parallelGeo?.features?.length) {
         parallelGeo.features.forEach((feat) => {
           const fCode = feat.properties?.code;
           const fMeta = LIGHT_RAIL_LINE_BY_CODE[fCode];
-          // When all 11 routes are shown, automatically show direction arrows on circular (705/706) & one-way loop (505)
-          // When <= 3 routes are selected, automatically show direction arrows on ALL selected routes!
-          const showForFeat =
-            activeLrtSet.size <= 3 || fMeta?.circular || fCode === '505';
-          if (!showForFeat) return;
+          const explicitSingleDir = Boolean(singleCode && effectiveDir !== 'both' && !fMeta?.circular);
+          const seqObj = lightRailData.routeSequences?.[fCode];
+          const hasOneWay = Boolean(
+            fMeta?.circular ||
+              (seqObj &&
+                (() => {
+                  const s1 = new Set(seqObj['1'] || []);
+                  const s2 = new Set(seqObj['2'] || []);
+                  return (
+                    (seqObj['1'] || []).some((id) => !s2.has(id)) ||
+                    (seqObj['2'] || []).some((id) => !s1.has(id))
+                  );
+                })())
+          );
 
+          // Skip purely two-way routes unless the user explicitly selected a single direction
+          if (!explicitSingleDir && !hasOneWay) return;
+
+          const d1Coords = lightRailData.dirTracks?.[fCode]?.['1'];
+          const d2Coords = lightRailData.dirTracks?.[fCode]?.['2'];
           const coords = feat.geometry?.coordinates || [];
           if (coords.length < 3) return;
           const col = feat.properties?.color || '#d97706';
 
-          // Place chevrons at consistent screen-pixel intervals along the curved offset path
           let accumPx = arrowSpacingPx * 0.45;
           for (let i = 0; i < coords.length - 1; i++) {
             const [lng1, lat1] = coords[i];
@@ -1437,9 +1462,20 @@ export default function HKMapCanvas({
             if (segPx < 1) continue;
             accumPx += segPx;
             if (accumPx >= arrowSpacingPx) {
-              accumPx = 0;
               const midLat = (lat1 + lat2) * 0.5;
               const midLng = (lng1 + lng2) * 0.5;
+
+              // For non-circular routes in 'both' mode, ONLY draw arrow if this segment is ONE-WAY
+              if (!explicitSingleDir && !fMeta?.circular && d1Coords && d2Coords) {
+                const in1 = nearTrack(midLng, midLat, d1Coords);
+                const in2 = nearTrack(midLng, midLat, d2Coords);
+                if (in1 && in2) {
+                  accumPx = arrowSpacingPx * 0.5;
+                  continue;
+                }
+              }
+
+              accumPx = 0;
               const deg = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
               const arrowIcon = L.divIcon({
                 className: '',

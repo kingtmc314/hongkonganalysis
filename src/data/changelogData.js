@@ -1,11 +1,27 @@
-export const APP_VERSION = 'v4.1.6';
+export const APP_VERSION = 'v4.1.7';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.6',
+    version: 'v4.1.7',
     date: '2026-12-06',
     latest: true,
+    titleZh: '輕鐵方向箭嘴精準化：僅於單向／循環路段（705 ↺、706 ↻、505 山景／麒麟、751 友愛／安定）自動顯示箭嘴，雙向路段保持簡潔並行曲線',
+    titleEn: 'Precision Light Rail Direction Arrows: Auto-Arrows Only on One-Way & Circular Segments (705/706/505/751); Clean Parallel Curves on Two-Way Segments',
+    highlightsZh: '依循專業鐵路圖規範，自動比對雙向路軌差異：僅於單向途經路段（505 山景／麒麟／鳴琴單向迴圈、751 友愛／安定單向迴圈）及單向循環線（705 逆時針、706 順時針）自動顯示白邊方向箭嘴；雙向對開路段保持簡潔 OSM 真實曲線與並行分色。',
+    highlightsEn: 'Automatically detects one-way vs two-way segments across all 11 Light Rail routes: renders directional arrows only on circular loops (705/706) and one-way segments (505 Shan King/Kei Lun/Ming Kum, 751 Yau Oi/On Ting), keeping two-way corridors clean.',
+    items: [
+      {
+        type: 'perf',
+        zh: '單向路段自動標箭嘴、雙向路段免冗餘箭嘴：705 ↺、706 ↻、505（山景／麒麟／鳴琴）及 751（友愛／安定）單向路段自動顯示方向箭嘴；雙向對開路段（507/610/614/614P/615/615P/761P 等）維持純淨 OSM 真實曲線並行顯示。',
+        en: 'Arrows automatically appear only on one-way/circular Light Rail segments (705, 706, 505 loop, 751 loop); two-way corridors stay uncluttered.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.6',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵 11 線 15 米加密真實彎曲路軌重建（0 直線跳點）· 路口平順收斂偏移 · 自動顯示高對比 SVG 行車方向箭嘴',
     titleEn: '15m-Densified Exact Curved Light Rail Geometry (Zero Straight Jumps) · Smooth Junction Tapering · Automatic SVG Direction Arrows',
     highlightsZh: '將 OSM 輕鐵路軌每 15 米加密融合所有 T 字道岔，徹底消除全部 11 條輕鐵路線的直線回退跳點（全線 0 個 >40m 跳點，每線達 212–509 個真實彎曲路軌節點）；同步於路口分岔處平順收斂並行偏移避免離軌，並自動於地圖最上層（mtrStationPane）繪製白邊高對比 SVG 行車方向箭嘴。',
