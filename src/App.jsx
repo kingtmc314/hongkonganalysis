@@ -83,6 +83,31 @@ export default function App() {
     subdistricts: false,
     private_hospitals: false,
     border_ports: false,
+    buildings: false,
+    commercial_buildings: false,
+    malls: false,
+    restaurants: false,
+    religious: false,
+    welfare: false,
+  });
+
+  const [cityPlacesData, setCityPlacesData] = useState({
+    buildings: null,
+    commercial_buildings: null,
+    malls: null,
+    restaurants: null,
+    religious: null,
+    welfare: null,
+  });
+  const cityPlacesLoadingRef = useRef({});
+  const [cityPlaceFilters, setCityPlaceFilters] = useState({
+    buildingsCat: 'all',
+    buildingsOc: 'all',
+    commercialCat: 'all',
+    mallsCat: 'all',
+    restaurantsCat: 'all',
+    religiousCat: 'all',
+    welfareCat: 'all',
   });
 
   const [liveData, setLiveData] = useState(null);
@@ -289,6 +314,49 @@ export default function App() {
     refreshBorderData();
     refreshFlightsData();
   }, [refreshBorderData, refreshFlightsData]);
+
+  const ensureCityPlacesLoaded = useCallback((keys) => {
+    const fileMap = {
+      buildings: './data/hk-buildings.json?v=1',
+      commercial_buildings: './data/hk-commercial-buildings.json?v=1',
+      malls: './data/hk-malls.json?v=1',
+      restaurants: './data/hk-restaurants.json?v=1',
+      religious: './data/hk-religious.json?v=1',
+      welfare: './data/hk-welfare.json?v=1',
+    };
+    (keys || []).forEach((k) => {
+      const url = fileMap[k];
+      if (!url || cityPlacesLoadingRef.current[k]) return;
+      cityPlacesLoadingRef.current[k] = true;
+      fetch(url)
+        .then((r) => r.json())
+        .then((arr) => {
+          setCityPlacesData((prev) => ({ ...prev, [k]: Array.isArray(arr) ? arr : [] }));
+        })
+        .catch((err) => {
+          cityPlacesLoadingRef.current[k] = false;
+          console.error(`Failed to load ${k}:`, err);
+        });
+    });
+  }, []);
+
+  useEffect(() => {
+    const activeKeys = ['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'].filter(
+      (k) => overlays[k] && !cityPlacesData[k]
+    );
+    if (activeKeys.length) {
+      ensureCityPlacesLoaded(activeKeys);
+    }
+  }, [
+    overlays.buildings,
+    overlays.commercial_buildings,
+    overlays.malls,
+    overlays.restaurants,
+    overlays.religious,
+    overlays.welfare,
+    cityPlacesData,
+    ensureCityPlacesLoaded,
+  ]);
 
   useEffect(() => {
     const needsSupport =
@@ -949,7 +1017,7 @@ export default function App() {
   }, []);
 
   const handleFocusPoi = useCallback((lat, lng, overlayKey, poiData = null) => {
-    if (overlayKey) {
+    if (overlayKey && overlayKey !== 'als_place') {
       setOverlays((prev) => (prev[overlayKey] ? prev : { ...prev, [overlayKey]: true }));
     }
     setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
@@ -1087,6 +1155,17 @@ export default function App() {
             selectedMtrLines={selectedMtrLines}
             onToggleMtrLine={handleToggleMtrLine}
             onSelectAllMtrLines={handleSelectAllMtrLines}
+            cityPlacesData={cityPlacesData}
+            cityPlaceFilters={cityPlaceFilters}
+            setCityPlaceFilters={setCityPlaceFilters}
+            onEnsureCityPlacesLoaded={ensureCityPlacesLoaded}
+            busStops={busStopsAll}
+            gmbStops={gmbStops}
+            lightRailData={lightRailData}
+            fitnessData={fitnessData}
+            energyStations={energyStations}
+            borderData={borderData}
+            airportData={airportData}
             onFocusPoi={handleFocusPoi}
             sidebarOpen={sidebarOpen}
             onCloseSidebar={() => setSidebarOpen(false)}
@@ -1117,12 +1196,15 @@ export default function App() {
             energyStations={energyStations}
             trafficData={trafficData}
             cityLive={cityLive}
+            cityPlacesData={cityPlacesData}
+            cityPlaceFilters={cityPlaceFilters}
             activeRouteOverlay={activeRouteOverlay}
             activeJourneyOverlay={activeJourneyOverlay}
             schoolFilters={schoolFilters}
             clinicOpenOnly={clinicOpenOnly}
             selectedEntity={selectedEntity}
             selectedMtrStation={selectedMtrStation}
+            selectedPoi={selectedPoi}
             selectedRunRouteId={selectedRunRouteId}
             selectedHikeId={selectedHikeId}
             selectedHikeObj={selectedHikeObj}
@@ -1151,8 +1233,6 @@ export default function App() {
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
             selectedMtrLines={selectedMtrLines}
-            onToggleMtrLine={handleToggleMtrLine}
-            onSelectAllMtrLines={handleSelectAllMtrLines}
             onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}

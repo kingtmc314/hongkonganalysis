@@ -76,22 +76,83 @@ export default function WeatherForecastDrawer({
       </div>
 
       <div className="inspector-body">
-        {/* Active HKO Warnings & Special Tips Banner */}
-        {(warnings.length > 0 || tips.length > 0) && (
-          <div className="stat-card" style={{ borderColor: '#f59e0b', background: '#fffbeb', fontSize: 11.5 }}>
-            {warnings.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800, color: '#b45309', marginBottom: tips.length ? 5 : 0 }}>
-                <AlertTriangle size={13} />
-                <span>{warnings.map((w) => `${w.name}${w.type ? ` (${w.type})` : ''}`).join(' · ')}</span>
-              </div>
-            )}
-            {tips.slice(0, 3).map((tip, i) => (
-              <div key={i} style={{ color: '#78350f', fontSize: 11, marginTop: i > 0 ? 3 : 0 }}>
-                ⚠️ {tip.desc}
-              </div>
-            ))}
+        {/* Prominent Active HKO Weather Warnings & Labour Dept Heat Stress Warning Card */}
+        <div
+          className="stat-card"
+          style={{
+            borderColor: weatherSuite?.heatStress || warnings.length > 0 ? '#ef4444' : '#cbd5e1',
+            background: weatherSuite?.heatStress || warnings.length > 0 ? '#fef2f2' : '#f8fafc',
+            fontSize: 11.5,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 800, color: weatherSuite?.heatStress || warnings.length > 0 ? '#b91c1c' : '#0f172a' }}>
+              <AlertTriangle size={13} />
+              {isZh ? '當前天氣警告 & 工作暑熱警告' : 'Active Weather & Heat Stress Warnings'}
+            </span>
+            <span style={{ fontSize: 9.5, color: '#64748b' }}>HKO / LD Live</span>
           </div>
-        )}
+
+          {/* Labour Dept Heat Stress at Work Warning */}
+          {weatherSuite?.heatStress ? (
+            <div
+              style={{
+                padding: '6px 9px',
+                borderRadius: 8,
+                background: weatherSuite.heatStress.bg,
+                border: `1.5px solid ${weatherSuite.heatStress.border}`,
+                color: weatherSuite.heatStress.color,
+                fontWeight: 800,
+                marginBottom: 6,
+              }}
+            >
+              <div>🥵 {isZh ? weatherSuite.heatStress.labelZh : weatherSuite.heatStress.labelEn}</div>
+              {weatherSuite.heatStress.desc && (
+                <div style={{ fontSize: 10.5, fontWeight: 500, marginTop: 2, opacity: 0.92 }}>
+                  {weatherSuite.heatStress.desc}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ fontSize: 11, color: '#15803d', fontWeight: 600, marginBottom: warnings.length || tips.length ? 5 : 0 }}>
+              🟢 {isZh ? '工作暑熱警告：現時沒有生效' : 'Heat Stress at Work Warning: None in force'}
+            </div>
+          )}
+
+          {/* HKO Weather Warnings */}
+          {warnings.length > 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: tips.length ? 6 : 0 }}>
+              {warnings.map((w, i) => (
+                <span
+                  key={`${w.code || w.name}-${i}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '3px 8px',
+                    borderRadius: 999,
+                    background: '#dc2626',
+                    color: '#ffffff',
+                    fontSize: 11,
+                    fontWeight: 800,
+                  }}
+                >
+                  🌩️ {w.name}{w.type ? ` (${w.type})` : ''}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div style={{ fontSize: 11, color: '#15803d', fontWeight: 600, marginBottom: tips.length ? 5 : 0 }}>
+              🟢 {isZh ? '天文台天氣警告：現時沒有生效' : 'HKO Weather Warnings: None in force'}
+            </div>
+          )}
+
+          {tips.slice(0, 3).map((tip, i) => (
+            <div key={i} style={{ color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, padding: '4px 7px', fontSize: 10.5, marginTop: 4 }}>
+              📢 {tip.desc}
+            </div>
+          ))}
+        </div>
 
         {tab === 'fnd' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>

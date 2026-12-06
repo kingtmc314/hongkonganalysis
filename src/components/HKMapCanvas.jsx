@@ -8,6 +8,15 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import {
+  BUILDING_CATS,
+  BUILDING_OC_META,
+  COMMERCIAL_CATS,
+  MALL_CATS,
+  RELIGIOUS_CATS,
+  RESTAURANT_CATS,
+  WELFARE_CATS,
+} from '../data/cityPlacesMeta';
 import { REGION_BY_ID } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -123,12 +132,15 @@ export default function HKMapCanvas({
   energyStations,
   trafficData,
   cityLive,
+  cityPlacesData,
+  cityPlaceFilters,
   activeRouteOverlay,
   activeJourneyOverlay,
   schoolFilters,
   clinicOpenOnly,
   selectedEntity,
   selectedMtrStation,
+  selectedPoi,
   selectedRunRouteId,
   selectedHikeId,
   selectedHikeObj,
@@ -157,8 +169,6 @@ export default function HKMapCanvas({
   onToggleTrunkNum,
   onSelectAllTrunks,
   selectedMtrLines,
-  onToggleMtrLine,
-  onSelectAllMtrLines,
   onSelectRunRoute,
   onSelectEntity,
   onSelectMtrStation,
@@ -202,6 +212,8 @@ export default function HKMapCanvas({
   const lastFitMtrSingleRef = useRef('');
   const journeyOverlayLayerRef = useRef(null);
   const liveVehiclesLayerRef = useRef(null);
+  const cityPlacesLayerRef = useRef(null);
+  const searchPinLayerRef = useRef(null);
   const liveVehiclesStateRef = useRef({ vehicles: [], markerMap: new Map() });
   const cctvLayerRef = useRef(null);
   const extraPoiLayerRef = useRef(null);
@@ -3185,6 +3197,216 @@ export default function HKMapCanvas({
     userLocLayerRef.current = group;
   }, [userLocation, onLocateMe]);
 
+  // Render 6 HK City Places Layers (Buildings w/ OC, Commercial Towers, Malls, FEHD Restaurants, Religious, Social Welfare)
+  // Uses 60fps Canvas + viewport bounding on moveend so 49,415 buildings & 9,115 restaurants stay butter-smooth on all devices
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (cityPlacesLayerRef.current) {
+      map.removeLayer(cityPlacesLayerRef.current);
+      cityPlacesLayerRef.current = null;
+    }
+
+    const activeLayers = [
+      'buildings',
+      'commercial_buildings',
+      'malls',
+      'restaurants',
+      'religious',
+      'welfare',
+    ].filter((k) => overlays[k] && cityPlacesData?.[k]?.length);
+
+    if (!activeLayers.length) return;
+
+    const group = L.layerGroup().addTo(map);
+    cityPlacesLayerRef.current = group;
+    const renderer = canvasRendererRef.current;
+
+    const LAYER_CFG = {
+      buildings: {
+        cats: BUILDING_CATS,
+        catFilterKey: 'buildingsCat',
+        shape: 'roundedRect',
+        r: 4.5,
+        viewportBound: true,
+      },
+      commercial_buildings: {
+        cats: COMMERCIAL_CATS,
+        catFilterKey: 'commercialCat',
+        shape: 'hexagon',
+        r: 5.4,
+        viewportBound: false,
+      },
+      malls: {
+        cats: MALL_CATS,
+        catFilterKey: 'mallsCat',
+        shape: 'diamond',
+        r: 5.8,
+        viewportBound: false,
+      },
+      restaurants: {
+        cats: RESTAURANT_CATS,
+        catFilterKey: 'restaurantsCat',
+        shape: 'roundedRect',
+        r: 4.5,
+        viewportBound: true,
+      },
+      religious: {
+        cats: RELIGIOUS_CATS,
+        catFilterKey: 'religiousCat',
+        shape: 'triangle',
+        r: 5.4,
+        viewportBound: false,
+      },
+      welfare: {
+        cats: WELFARE_CATS,
+        catFilterKey: 'welfareCat',
+        shape: 'house',
+        r: 5.4,
+        viewportBound: false,
+      },
+    };
+
+    const renderVisible = () => {
+      group.clearLayers();
+      const bounds = map.getBounds().pad(0.15);
+      const zoom = map.getZoom();
+      const cap = zoom >= 15 ? 3200 : zoom >= 14 ? 2200 : zoom >= 13 ? 1300 : 750;
+
+      activeLayers.forEach((layerKey) => {
+        const cfg = LAYER_CFG[layerKey];
+        const rawList = cityPlacesData[layerKey] || [];
+        const catFilter = cityPlaceFilters?.[cfg.catFilterKey] || 'all';
+        const ocFilter = layerKey === 'buildings' ? (cityPlaceFilters?.buildingsOc || 'all') : 'all';
+
+        const filtered = [];
+        for (let i = 0; i < rawList.length; i++) {
+          const it = rawList[i];
+          if (catFilter !== 'all' && it.cat !== catFilter) continue;
+          if (ocFilter !== 'all' && String(it.oc ?? 0) !== ocFilter) continue;
+          if (cfg.viewportBound && !bounds.contains([it.lat, it.lng])) continue;
+          filtered.push(it);
+        }
+
+        const stride = filtered.length > cap ? Math.ceil(filtered.length / cap) : 1;
+        for (let i = 0; i < filtered.length; i += stride) {
+          const it = filtered[i];
+          const meta = cfg.cats[it.cat] || { zh: '', en: '', color: '#4f46e5', emoji: '📍' };
+          const hasOc = it.oc === 1;
+          const borderCol =
+            layerKey === 'buildings' && hasOc
+              ? '#16a34a'
+              : layerKey === 'buildings' && it.oc === 2
+              ? '#eab308'
+              : '#ffffff';
+
+          const m = createShapeMarker([it.lat, it.lng], {
+            renderer,
+            pane: 'poiPane',
+            shape: cfg.shape,
+            radius: zoom >= 15 ? cfg.r + 1 : cfg.r,
+            fillColor: meta.color,
+            color: borderCol,
+            weight: layerKey === 'buildings' && hasOc ? 1.8 : 1.3,
+            fillOpacity: 0.9,
+          });
+
+          const ocBadgeHtml =
+            layerKey === 'buildings' || layerKey === 'commercial_buildings'
+              ? (() => {
+                  const om = BUILDING_OC_META[it.oc ?? 0] || BUILDING_OC_META[0];
+                  return `<div style="display:inline-block;margin:4px 0 2px;padding:1px 7px;border-radius:999px;background:${om.bg};color:${om.color};border:1px solid ${om.border};font-weight:700;font-size:10.5px">${isZh ? om.zh : om.en}${it.ocNo ? ` · ${it.ocNo}` : ''}</div><br/>`;
+                })()
+              : '';
+          const licHtml =
+            layerKey === 'restaurants' && it.lic
+              ? `<div style="font-size:10.5px;color:#0f766e;font-weight:700;margin-top:2px">${it.lt === 'RR' ? (isZh ? '小食食肆牌照' : 'Light Refreshment') : (isZh ? '普通食肆牌照' : 'General Restaurant')} · #${it.lic}</div>`
+              : '';
+
+          m.bindPopup(
+            `<strong>${meta.emoji} ${isZh ? it.zh : it.en}</strong><br/>` +
+              `<span style="color:${meta.color};font-weight:700;font-size:11px">${isZh ? meta.zh : meta.en}${it.st ? ` · ${it.st}${isZh ? '層' : 'F'}` : ''}</span><br/>` +
+              ocBadgeHtml +
+              licHtml +
+              (it.addr ? `<div style="font-size:10.5px;color:#475569;margin-top:2px">${it.addr}</div>` : '')
+          );
+          m.on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            onSelectPoiRef.current?.({ ...it, name_zh: it.zh, name_en: it.en, overlayKey: layerKey });
+          });
+          m.addTo(group);
+        }
+      });
+    };
+
+    renderVisible();
+
+    let moveTid = null;
+    const onMoveEnd = () => {
+      if (moveTid) clearTimeout(moveTid);
+      moveTid = setTimeout(renderVisible, 140);
+    };
+    if (overlays.buildings || overlays.restaurants) {
+      map.on('moveend', onMoveEnd);
+    }
+
+    return () => {
+      if (moveTid) clearTimeout(moveTid);
+      map.off('moveend', onMoveEnd);
+      if (cityPlacesLayerRef.current) {
+        map.removeLayer(cityPlacesLayerRef.current);
+        cityPlacesLayerRef.current = null;
+      }
+    };
+  }, [
+    overlays.buildings,
+    overlays.commercial_buildings,
+    overlays.malls,
+    overlays.restaurants,
+    overlays.religious,
+    overlays.welfare,
+    cityPlacesData,
+    cityPlaceFilters,
+    isZh,
+  ]);
+
+  // Highlight Pin for Live HK Gov ALS Address Search Results
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (searchPinLayerRef.current) {
+      map.removeLayer(searchPinLayerRef.current);
+      searchPinLayerRef.current = null;
+    }
+    if (!selectedPoi || selectedPoi.overlayKey !== 'als_place') return;
+    if (!Number.isFinite(selectedPoi.lat) || !Number.isFinite(selectedPoi.lng)) return;
+
+    const group = L.layerGroup();
+    const icon = makeThemedBadgeIcon({
+      cls: 'hk-pin-drop',
+      bg: '#0b5cab',
+      borderColor: '#facc15',
+      text: '📍',
+      innerSpan: true,
+      size: [26, 26],
+    });
+    const m = L.marker([selectedPoi.lat, selectedPoi.lng], {
+      icon,
+      pane: 'mtrStationPane',
+      zIndexOffset: 750,
+    });
+    m.bindPopup(
+      `<strong>📍 ${isZh ? selectedPoi.zh : selectedPoi.en}</strong><br/>` +
+        `<span style="font-size:11px;color:#475569">${isZh ? (selectedPoi.addrZh || selectedPoi.addr || '') : (selectedPoi.addrEn || selectedPoi.addr || '')}</span>`
+    );
+    m.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
+    });
+    m.addTo(group);
+    group.addTo(map);
+    searchPinLayerRef.current = group;
+  }, [selectedPoi, isZh]);
+
   const handleResetView = () => {
     mapRef.current?.flyTo(HK_DEFAULT_CENTER, HK_DEFAULT_ZOOM, { duration: 0.65 });
   };
@@ -3283,70 +3505,10 @@ export default function HKMapCanvas({
         )}
       </div>
 
-      {/* Floating Stacked On-Map MTR & Highway Trunk Route Selector Bars */}
-      {(overlays.mtr || overlays.trunk_routes) && (
+      {/* Floating On-Map Highway Trunk Route Selector Bar (MTR line selector lives on-demand inside LeftControlPanel) */}
+      {overlays.trunk_routes && (
         <div className="map-selector-stack">
-          {overlays.mtr && (
-            <div className="mtr-selector-bar hud-card">
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
-                🚇 {isZh ? '港鐵：' : 'MTR:'}
-              </span>
-              <button
-                type="button"
-                className="mtr-line-btn"
-                onClick={() => onSelectAllMtrLines?.()}
-                style={{
-                  background:
-                    (selectedMtrLines?.length || ALL_MTR_LINES.length) === ALL_MTR_LINES.length
-                      ? '#0f172a'
-                      : '#f8fafc',
-                  borderColor:
-                    (selectedMtrLines?.length || ALL_MTR_LINES.length) === ALL_MTR_LINES.length
-                      ? '#0f172a'
-                      : '#cbd5e1',
-                  color:
-                    (selectedMtrLines?.length || ALL_MTR_LINES.length) === ALL_MTR_LINES.length
-                      ? '#ffffff'
-                      : '#475569',
-                }}
-              >
-                {isZh ? '全部' : 'All'}
-              </button>
-              {ALL_MTR_LINES.map((line) => {
-                const isSel = !selectedMtrLines?.length || selectedMtrLines.includes(line.code);
-                return (
-                  <button
-                    key={line.code}
-                    type="button"
-                    className="mtr-line-btn"
-                    onClick={() => onToggleMtrLine?.(line.code)}
-                    title={isZh ? `點擊顯示/切換 ${line.name_zh}` : `Toggle ${line.name_en}`}
-                    style={{
-                      background: isSel ? line.color : '#f8fafc',
-                      borderColor: isSel ? line.color : '#cbd5e1',
-                      color: isSel ? '#ffffff' : '#64748b',
-                      opacity: isSel ? 1 : 0.72,
-                      boxShadow: isSel ? `0 1px 5px ${line.color}55` : 'none',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '50%',
-                        background: isSel ? '#ffffff' : line.color,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span>{isZh ? line.name_zh.replace('線', '') : line.code}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {overlays.trunk_routes && (
-            <div className="trunk-selector-bar hud-card">
+          <div className="trunk-selector-bar hud-card">
               <span style={{ fontSize: 11, fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
                 🛣️ {isZh ? '幹線：' : 'Routes:'}
               </span>
@@ -3405,7 +3567,6 @@ export default function HKMapCanvas({
                 {trunkColorMode === 'route' ? (isZh ? '🎨10色' : '🎨10c') : (isZh ? '🚦車速' : '🚦Spd')}
               </button>
             </div>
-          )}
         </div>
       )}
 

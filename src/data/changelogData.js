@@ -1,11 +1,57 @@
-export const APP_VERSION = 'v3.5.0';
+export const APP_VERSION = 'v3.6.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.5.0',
+    version: 'v3.6.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '當眼天氣及暑熱警告橫幅 · 6 大城建商食宗教社福全港資料庫（含業主立案法團）· 全港萬能地址搜尋',
+    titleEn: 'Prominent Weather & Heat Stress Warnings, 6 New Classified HK City Place Layers (w/ OC Status) & Universal HK Gov ALS Search',
+    highlightsZh: '於介面最當眼頂部新增天文台天氣警告與勞工處工作暑熱警告實時橫幅；接入地政總署、土地註冊處、民政事務總署及食環署官方數據，一次過加入全港 49,415 幢分類樓宇（標明業主立案法團編號）、1,371 幢商業大廈、841 間分類商場、9,115 間食環署持牌食肆、1,968 間教會教堂廟宇及 1,394 間社福社工設施；並將搜尋欄升級為全港萬能搜尋（整合全部圖層＋政府地址資料庫 ALS 即時檢索）。',
+    highlightsEn: 'Added high-visibility top banner & drawer status card for active HKO Weather Warnings and Labour Dept Heat Stress at Work Warning; integrated 6 official HK Gov datasets (49,415 buildings w/ Land Registry OC status, 1,371 commercial towers, 841 malls, 9,115 FEHD licensed restaurants, 1,968 religious places, 1,394 social welfare facilities); and upgraded search to cover every layer plus live HK Gov Address Lookup Service (ALS).',
+    items: [
+      {
+        type: 'feat',
+        zh: '當眼天氣警告＋工作暑熱警告橫幅：接駁天文台 `warnsum`/`swt` 及勞工處 `hsww.php`（黃／紅／黑工作暑熱警告），生效時於頁面最頂部高對比醒目橫幅與 KPI 列同步顯示，點擊即開啟詳情。',
+        en: 'Prominent top alert strip & KPI badge for active HKO Weather Warnings, Special Weather Tips, and Labour Dept Heat Stress at Work Warning (Amber/Red/Black).',
+      },
+      {
+        type: 'feat',
+        zh: '全港 49,415 幢樓宇大廈（細分 6 類＋業主立案法團標示）：細分公屋、居屋／資助出售、私人屋苑、單幢私樓／唐樓、工廈／貨倉、村屋／洋房，並交叉核對土地註冊處法團名冊及民政總署，標明是否有業主立案法團（含註冊編號）或業主委員會，支援一鍵按類型及法團狀態篩選。',
+        en: '49,415 HK buildings sub-typed into PRH, HOS, Private Estate, Single-Block, Industrial, and Village with Land Registry Owners\' Corporation (OC) & HAD Owners\' Committee status and filters.',
+      },
+      {
+        type: 'feat',
+        zh: '全港 1,371 幢商業大廈（5 類）與 841 間商場（5 類）：商廈細分甲級寫字樓、商業大廈、商貿／科技工廈、商住兩用及政府辦公大樓（同附法團狀態）；商場細分大型區域商場、港鐵商場、屋邨／領展商場、社區商場及主題特色商場。',
+        en: '1,371 classified commercial/office towers (Grade A, Office, Trade/Tech, Mixed, Gov) and 841 classified shopping malls (Mega, MTR, Estate/Link, Community, Specialty).',
+      },
+      {
+        type: 'feat',
+        zh: '全港 9,115 間食環署持牌食肆（6 大菜系分類）：整合食環署 `LP_Restaurants` 官方持牌名冊與熟食市場，分類為中菜／酒樓／火鍋、茶餐廳／冰室／粉麵、快餐／連鎖、西餐／咖啡／烘焙、日韓／東南亞菜及小食／酒吧／茶飲，並顯示官方牌照類別、編號與有效期。',
+        en: '9,115 official FEHD licensed restaurants & cooked food markets classified into 6 dining categories with licence type, licence number, and expiry date.',
+      },
+      {
+        type: 'feat',
+        zh: '全港 1,968 間教會／教堂／宗教地方（5 類）＋ 1,394 間社福與社工設施（5 類）：宗教細分基督教教會、天主教教堂、佛寺／精舍、道觀／廟宇／祠堂及清真寺／其他宗教；社福細分綜合家庭／社工支援 (IFSC)、社區中心／會堂、青少年／兒童中心、長者中心／安老院及復康支援。',
+        en: '1,968 classified religious places (Protestant, Catholic, Buddhist, Taoist/Temple, Mosque/Other) and 1,394 social welfare facilities (IFSC/Social Work, Community Halls, Youth, Elderly, Rehab).',
+      },
+      {
+        type: 'feat',
+        zh: '全港萬能搜尋（擴展至全部可能性）：搜尋欄即時檢索全部區域／分區／校網、港鐵／輕鐵／巴士／小巴站、學校／醫院／診所／運動設施／油站／充電站／口岸、6 大城建商食宗教社福資料，並同步接駁香港政府官方地址搜尋服務 (ALS) 支援搜尋全港任何街道門牌與大廈。',
+        en: 'Universal search expanded across every local transit, civic, and city-place dataset plus live Hong Kong Government Address Lookup Service (ALS) for any HK building or street address.',
+      },
+      {
+        type: 'ui',
+        zh: '港鐵鐵路線篩選改為左側面板按需要展開：移除地圖上方常駐浮動港鐵列，保留純淨地圖視野；於左側面板「港鐵路網」下按「揀線 ▾」即可隨時展開選擇單條／多條／全部 10 條鐵路線。',
+        en: 'Moved MTR line selector to an on-demand collapsible panel inside the Left Control Panel (removed the always-visible floating bar on the map for a cleaner canvas).',
+      },
+    ],
+  },
+  {
+    version: 'v3.5.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '海岸線 18 區精確邊界 · 全 10 線不中斷路軌＋自由篩選 · 全圖層可點擊 · 運動場實時天氣 · 跨裝置觸控全面優化',
     titleEn: 'Coastline-Clipped 18 Districts, Continuous & Filterable 10 MTR Lines, All-Layer Clickable Pins, Sports Ground Live Weather & Cross-Device UX',
     highlightsZh: '依政府統計處／地政總署海岸線裁切全港 18 區邊界、修復荃灣線／東涌線／機場快線斷軌並新增單選／複選鐵路線、加強 CSDI＋OSRM 巴士／小巴無斷裂走線、全面開放全圖層（含體育館、運動場、24/7 健身及儲物櫃）點擊詳情，於全部田徑運動場加入實時天文台天氣及 AQHI 跑場狀況，並針對手機／平板／桌面跨裝置觸控與響應式排版全面升級。',

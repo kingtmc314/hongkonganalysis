@@ -416,12 +416,13 @@ export async function fetchWeatherForecastSuite(lang = 'zh') {
   const m = now.getMonth() + 1;
   const d = now.getDate();
 
-  const [fndRes, flwRes, warnRes, swtRes, tideRes] = await Promise.allSettled([
+  const [fndRes, flwRes, warnRes, swtRes, tideRes, hswwRes] = await Promise.allSettled([
     fetch(`https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=${hkoLang}`).then((r) => r.json()),
     fetch(`https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=flw&lang=${hkoLang}`).then((r) => r.json()),
     fetch(`https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=${hkoLang}`).then((r) => r.json()),
     fetch(`https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=swt&lang=${hkoLang}`).then((r) => r.json()),
     fetch(`https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?dataType=HLT&station=QUB&year=${y}&month=${m}&day=${d}&rformat=json`).then((r) => r.json()),
+    fetch(`https://data.weather.gov.hk/weatherAPI/opendata/hsww.php?lang=${hkoLang}`).then((r) => r.json()),
   ]);
 
   const fnd = fndRes.status === 'fulfilled' ? fndRes.value : null;
@@ -429,9 +430,35 @@ export async function fetchWeatherForecastSuite(lang = 'zh') {
   const warnRaw = warnRes.status === 'fulfilled' ? warnRes.value : null;
   const swtRaw = swtRes.status === 'fulfilled' ? swtRes.value : null;
   const tideRaw = tideRes.status === 'fulfilled' ? tideRes.value : null;
+  const hswwRaw = hswwRes.status === 'fulfilled' ? hswwRes.value : null;
 
-  const warnings = warnRaw && typeof warnRaw === 'object' ? Object.values(warnRaw) : [];
+  const warnings = warnRaw && typeof warnRaw === 'object' ? Object.values(warnRaw).filter((w) => w && (w.name || w.code)) : [];
   const swt = swtRaw?.swt || [];
+
+  // Parse Labour Department / HKO Heat Stress at Work Warning (工作暑熱警告)
+  let heatStress = null;
+  const hsObj = hswwRaw?.hsww;
+  if (hsObj && hsObj.warningLevel && hsObj.actionCode !== 'CANCEL') {
+    const lvl = String(hsObj.warningLevel).toUpperCase();
+    const metaMap = {
+      AMBER: { zh: '黃色工作暑熱警告', en: 'Amber Heat Stress at Work Warning', bg: '#fef3c7', color: '#92400e', border: '#f59e0b' },
+      RED: { zh: '紅色工作暑熱警告', en: 'Red Heat Stress at Work Warning', bg: '#fee2e2', color: '#991b1b', border: '#ef4444' },
+      BLACK: { zh: '黑色工作暑熱警告', en: 'Black Heat Stress at Work Warning', bg: '#1e293b', color: '#ffffff', border: '#0f172a' },
+    };
+    const meta = metaMap[lvl] || metaMap.AMBER;
+    heatStress = {
+      level: lvl,
+      code: hsObj.code || 'HSWW',
+      desc: hsObj.desc || (lang === 'zh' ? meta.zh : meta.en),
+      issueTime: hsObj.issueTime || '',
+      effectiveTime: hsObj.effectiveTime || '',
+      labelZh: meta.zh,
+      labelEn: meta.en,
+      bg: meta.bg,
+      color: meta.color,
+      border: meta.border,
+    };
+  }
 
   // Parse today's high/low tides from HLT data matrix
   const tides = [];
@@ -454,10 +481,72 @@ export async function fetchWeatherForecastSuite(lang = 'zh') {
     seaTemp: fnd?.seaTemp || null,
     soilTemp: fnd?.soilTemp || [],
     warnings,
+    heatStress,
     specialTips: swt,
     tides,
     updateTime: fnd?.updateTime || flw?.updateTime || '',
   };
+}
+
+/**
+ * Live Hong Kong Government Address Lookup Service (ALS, CORS-enabled)
+ * Resolves any HK building, street, estate, village, pier, or address to WGS84 coordinates.
+ */
+export async function searchHkGovAddress(query, limit = 8) {
+  const q = String(query || '').trim();
+  if (q.length < 2) return [];
+  try {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(
+      `https://www.als.gov.hk/lookup?q=${encodeURIComponent(q)}&n=${limit}`,
+      { headers: { Accept: 'application/json' }, signal: ctrl.signal }
+    );
+    clearTimeout(tid);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = data?.SuggestedAddress || [];
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const pa = list[i]?.Address?.PremisesAddress;
+      const geo = pa?.GeospatialInformation;
+      const lat = Number(geo?.Latitude);
+      const lng = Number(geo?.Longitude);
+      if (!isValidHkLatLng(lat, lng)) continue;
+      const chi = pa?.ChiPremisesAddress || {};
+      const eng = pa?.EngPremisesAddress || {};
+      const chiBldg = chi.BuildingName || chi.ChiEstate?.EstateName || '';
+      const chiStreet = chi.ChiStreet ? `${chi.ChiStreet.StreetName || ''}${chi.ChiStreet.BuildingNoFrom ? `${chi.ChiStreet.BuildingNoFrom}號` : ''}` : '';
+      const chiDist = chi.ChiDistrict?.DcDistrict || '';
+      const engBldg = eng.BuildingName || eng.EngEstate?.EstateName || '';
+      const engStreet = eng.EngStreet ? `${eng.EngStreet.BuildingNoFrom ? `${eng.EngStreet.BuildingNoFrom} ` : ''}${eng.EngStreet.StreetName || ''}` : '';
+      const engDist = eng.EngDistrict?.DcDistrict || '';
+      const zh = chiBldg || chiStreet || engBldg || engStreet || q;
+      const en = engBldg || engStreet || zh;
+      const addrZh = [chiDist, chiStreet, chiBldg].filter(Boolean).join(' ');
+      const addrEn = [engBldg, engStreet, engDist].filter(Boolean).join(', ');
+      const dedupKey = `${zh}|${lat.toFixed(4)}|${lng.toFixed(4)}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      out.push({
+        id: `als_${pa?.GeoAddress || i}`,
+        zh,
+        en,
+        addr: addrZh || addrEn,
+        addrZh,
+        addrEn,
+        district: chiDist || engDist,
+        lat,
+        lng,
+        score: list[i]?.ValidationInformation?.Score ?? 0,
+        overlayKey: 'als_place',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 const TUNNEL_JOURNEY_LABELS = {

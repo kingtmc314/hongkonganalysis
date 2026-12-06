@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -23,8 +23,18 @@ import {
   TrainFront,
 } from 'lucide-react';
 import { APP_VERSION } from '../data/changelogData';
+import {
+  BUILDING_CATS,
+  BUILDING_OC_META,
+  COMMERCIAL_CATS,
+  MALL_CATS,
+  RELIGIOUS_CATS,
+  RESTAURANT_CATS,
+  WELFARE_CATS,
+} from '../data/cityPlacesMeta';
 import { REGIONS } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
+import { searchHkGovAddress } from '../services/cityLiveApi';
 import { formatHaWait } from '../services/realtimeApi';
 import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
 import { haversineKm } from '../utils/metrics';
@@ -45,6 +55,7 @@ const TRUNK_ROUTE_META = [
 
 const HUB_TABS = [
   { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
+  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/食肆', en: 'Places', keys: ['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
@@ -52,6 +63,14 @@ const HUB_TABS = [
 ];
 
 const HUB_LAYERS = {
+  places: [
+    { key: 'buildings', zh: '全港樓宇大廈 (49,415 · 含業主立案法團)', en: 'All HK Buildings (49,415 · OC Status)', dot: '#4f46e5' },
+    { key: 'commercial_buildings', zh: '全港商業大廈 / 寫字樓 (1,371 · 5 類)', en: 'Commercial & Office Towers (1,371)', dot: '#1d4ed8' },
+    { key: 'malls', zh: '全港商場 (841 · 5 大分類)', en: 'Shopping Malls (841 · 5 Types)', dot: '#db2777' },
+    { key: 'restaurants', zh: '全港持牌食肆 (9,115 · 食環署分類)', en: 'FEHD Licensed Restaurants (9,115)', dot: '#dc2626' },
+    { key: 'religious', zh: '全港教會 / 教堂 / 廟宇宗教 (1,968)', en: 'Churches, Temples & Religious (1,968)', dot: '#7c3aed' },
+    { key: 'welfare', zh: '全港社福 / 社工支援 / 社區中心 (1,394)', en: 'Social Welfare & Community (1,394)', dot: '#e11d48' },
+  ],
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
@@ -147,6 +166,17 @@ export default function LeftControlPanel({
   selectedMtrLines,
   onToggleMtrLine,
   onSelectAllMtrLines,
+  cityPlacesData,
+  cityPlaceFilters,
+  setCityPlaceFilters,
+  onEnsureCityPlacesLoaded,
+  busStops,
+  gmbStops,
+  lightRailData,
+  fitnessData,
+  energyStations,
+  borderData,
+  airportData,
   activeHubOverride,
   onFocusPoi,
   sidebarOpen,
@@ -154,7 +184,10 @@ export default function LeftControlPanel({
 }) {
   const isZh = lang === 'zh';
   const [query, setQuery] = useState('');
+  const [alsResults, setAlsResults] = useState([]);
+  const [alsLoading, setAlsLoading] = useState(false);
   const [activeHub, setActiveHub] = useState('transport');
+  const [mtrLinesOpen, setMtrLinesOpen] = useState(false);
   const [medicalSubTab, setMedicalSubTab] = useState('clinics'); // 'clinics' | 'ae' | 'private'
   const [medicalQuery, setMedicalQuery] = useState('');
   const effectiveHub = activeHubOverride || activeHub;
@@ -165,10 +198,47 @@ export default function LeftControlPanel({
 
   const toggleSec = (k) => setOpenSec((p) => ({ ...p, [k]: !p[k] }));
 
+  // Debounced live HK Government Address Lookup Service (ALS) search + lightweight city place preloading
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setAlsResults([]);
+      setAlsLoading(false);
+      return;
+    }
+    onEnsureCityPlacesLoaded?.(['malls', 'commercial_buildings', 'religious', 'welfare']);
+    let cancelled = false;
+    setAlsLoading(true);
+    const tid = setTimeout(async () => {
+      const hits = await searchHkGovAddress(q, 8);
+      if (!cancelled) {
+        setAlsResults(hits);
+        setAlsLoading(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(tid);
+    };
+  }, [query, onEnsureCityPlacesLoaded]);
+
   const searchMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    const areaMatches = allSearchableItems
+    const results = [];
+
+    // 1. MTR Stations
+    MTR_STATION_LIST.filter(
+      (st) =>
+        st.name_en.toLowerCase().includes(q) ||
+        st.name_zh.toLowerCase().includes(q) ||
+        st.code.toLowerCase() === q
+    )
+      .slice(0, 4)
+      .forEach((st) => results.push({ ...st, level: 'mtr' }));
+
+    // 2. Regions / 18 Districts / 54 Sub-Districts / School Nets
+    allSearchableItems
       .filter(
         (item) =>
           item.name_en.toLowerCase().includes(q) ||
@@ -177,19 +247,100 @@ export default function LeftControlPanel({
           (item.tag_zh && item.tag_zh.toLowerCase().includes(q)) ||
           (item.schoolNet && String(item.schoolNet).includes(q))
       )
-      .slice(0, 6);
+      .slice(0, 4)
+      .forEach((item) => results.push(item));
 
-    const mtrMatches = MTR_STATION_LIST.filter(
-      (st) =>
-        st.name_en.toLowerCase().includes(q) ||
-        st.name_zh.toLowerCase().includes(q) ||
-        st.code.toLowerCase() === q
-    )
-      .slice(0, 5)
-      .map((st) => ({ ...st, level: 'mtr' }));
+    // Helper to scan any POI array cleanly
+    const scanPois = (arr, overlayKey, tagZh, tagEn, limit = 4) => {
+      if (!arr?.length || q.length < 2) return;
+      let count = 0;
+      for (let i = 0; i < arr.length && count < limit; i++) {
+        const it = arr[i];
+        const zh = it.name_zh || it.zh || it.name || '';
+        const en = it.name_en || it.en || it.apiName || '';
+        const addr = it.addr || it.addrZh || '';
+        const hay = `${zh} ${en} ${addr} ${it.ocNo || ''}`.toLowerCase();
+        if (hay.includes(q)) {
+          results.push({
+            ...it,
+            name_zh: zh || en,
+            name_en: en || zh,
+            level: 'poi',
+            overlayKey,
+            tagZh,
+            tagEn,
+            subInfo: addr || (it.oc === 1 ? '有業主立案法團' : ''),
+          });
+          count++;
+        }
+      }
+    };
 
-    return [...mtrMatches, ...areaMatches].slice(0, 10);
-  }, [query, allSearchableItems]);
+    // 3. Malls, Commercial Buildings, Religious Places, Social Welfare, Buildings, Restaurants
+    scanPois(cityPlacesData?.malls, 'malls', '🛍️ 商場', '🛍️ Mall', 4);
+    scanPois(cityPlacesData?.commercial_buildings, 'commercial_buildings', '🏢 商廈', '🏢 Office', 4);
+    scanPois(cityPlacesData?.buildings, 'buildings', '🏘️ 樓宇', '🏘️ Bldg', 4);
+    scanPois(cityPlacesData?.restaurants, 'restaurants', '🍜 食肆', '🍜 Dining', 4);
+    scanPois(cityPlacesData?.religious, 'religious', '⛪ 宗教', '⛪ Faith', 3);
+    scanPois(cityPlacesData?.welfare, 'welfare', '🤝 社福', '🤝 Welfare', 3);
+
+    // 4. Hospitals, Private Hospitals, Clinics, Schools, Sports Grounds, Fitness, Transit Stops, Ports, Energy
+    scanPois(liveData?.hospitals, 'hospitals', '🏥 公院', '🏥 A&E', 2);
+    scanPois(privateHospitalsData, 'private_hospitals', '🏥 私院', '🏥 Priv', 2);
+    scanPois(supportData?.clinics, 'clinics', '🩺 診所', '🩺 Clinic', 2);
+    scanPois(schoolsData, 'schools', '🏫 學校', '🏫 School', 3);
+    scanPois(fitnessData?.sports_grounds, 'sports_grounds', '🏟️ 運動場', '🏟️ Track', 2);
+    scanPois(fitnessData?.fitness_247, 'fitness_247', '🏋️ 24/7', '🏋️ Gym', 2);
+    scanPois(lightRailData?.stations, 'light_rail', '🚊 輕鐵', '🚊 LRT', 2);
+    scanPois(busStops, 'bus_stops', '🚌 巴士站', '🚌 Bus', 3);
+    scanPois(gmbStops, 'gmb_stops', '🚐 小巴站', '🚐 GMB', 2);
+    scanPois(borderData?.controlPoints, 'border_ports', '🛂 口岸', '🛂 Border', 2);
+    scanPois(airportData?.facilities, 'airport', '✈️ 機場', '✈️ HKIA', 2);
+    scanPois(energyStations?.petrol_stations, 'petrol_stations', '⛽ 油站', '⛽ Fuel', 2);
+    scanPois(energyStations?.ev_chargers, 'ev_chargers', '⚡ 充電站', '⚡ EV', 2);
+
+    // 5. Live HK Gov ALS Address Lookup results (covers EVERY address/building/street in HK)
+    alsResults.forEach((a) => {
+      const dup = results.some(
+        (r) =>
+          r.lat != null &&
+          Math.abs(r.lat - a.lat) < 0.0005 &&
+          Math.abs(r.lng - a.lng) < 0.0005 &&
+          (r.name_zh || '').toLowerCase() === (a.zh || '').toLowerCase()
+      );
+      if (!dup) {
+        results.push({
+          ...a,
+          name_zh: a.zh,
+          name_en: a.en,
+          level: 'poi',
+          overlayKey: 'als_place',
+          tagZh: '📍 政府地址',
+          tagEn: '📍 HK Gov ALS',
+          subInfo: isZh ? a.addrZh : a.addrEn,
+        });
+      }
+    });
+
+    return results.slice(0, 22);
+  }, [
+    query,
+    allSearchableItems,
+    cityPlacesData,
+    liveData,
+    privateHospitalsData,
+    supportData,
+    schoolsData,
+    fitnessData,
+    lightRailData,
+    busStops,
+    gmbStops,
+    borderData,
+    airportData,
+    energyStations,
+    alsResults,
+    isZh,
+  ]);
 
   const filteredSchoolPreview = useMemo(() => {
     if (!schoolsData?.length || activeHub !== 'schools') return [];
@@ -336,7 +487,11 @@ export default function LeftControlPanel({
       {/* Universal Quick Search */}
       <div className="sidebar-section">
         <div className="section-title">
-          <span>{isZh ? '快速搜尋 (地區 / 分區 / 港鐵站 / 校網)' : 'Quick Search (Areas · MTR · Nets)'}</span>
+          <span>
+            {isZh
+              ? '全港萬能搜尋 (地址 / 樓宇 / 商場 / 食肆 / 車站 / 設施)'
+              : 'Universal HK Search (Places · Buildings · ALS)'}
+          </span>
         </div>
         <div className="search-wrap">
           <Search size={14} className="search-icon" />
@@ -348,20 +503,22 @@ export default function LeftControlPanel({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               isZh
-                ? '輸入中環、沙田站、啟德、34校網…'
-                : 'Search Central, Sha Tin, MTR, Net 11…'
+                ? '輸入任何大廈、商場、食肆、教會、社福、車站、地址…'
+                : 'Search any HK building, mall, dining, church, address…'
             }
           />
         </div>
-        {searchMatches.length > 0 && (
-          <div className="search-results">
-            {searchMatches.map((item) => (
+        {(searchMatches.length > 0 || alsLoading) && (
+          <div className="search-results" style={{ maxHeight: 300, overflowY: 'auto' }}>
+            {searchMatches.map((item, idx) => (
               <button
-                key={`${item.level}-${item.id || item.code}`}
+                key={`${item.level}-${item.overlayKey || ''}-${item.id || item.code || idx}`}
                 className="search-result-row"
                 onClick={() => {
                   if (item.level === 'mtr') {
                     onSelectMtrStation(item.code);
+                  } else if (item.level === 'poi' && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+                    onFocusPoi?.(item.lat, item.lng, item.overlayKey, item);
                   } else {
                     onSelectEntity(item);
                   }
@@ -369,22 +526,31 @@ export default function LeftControlPanel({
                   onCloseSidebar();
                 }}
               >
-                <div>
-                  <div style={{ fontWeight: 600 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {isZh ? item.name_zh : item.name_en}
                     {item.level === 'mtr' ? (isZh ? '站' : ' Stn') : ''}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {isZh ? item.name_en : item.name_zh}
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {item.level === 'poi'
+                      ? (item.subInfo || (isZh ? item.name_en : item.name_zh))
+                      : (isZh ? item.name_en : item.name_zh)}
                     {item.schoolNet ? ` · ${isZh ? '校網' : 'Net'} ${item.schoolNet}` : ''}
                     {item.level === 'mtr'
                       ? ` · ${item.lines.map((l) => (isZh ? l.name_zh : l.code)).join('/')}`
                       : ''}
                   </div>
                 </div>
-                <span className="search-tag">{levelLabels[item.level]}</span>
+                <span className="search-tag" style={{ flexShrink: 0 }}>
+                  {item.level === 'poi' ? (isZh ? item.tagZh : item.tagEn) : levelLabels[item.level]}
+                </span>
               </button>
             ))}
+            {alsLoading && (
+              <div style={{ padding: '6px 10px', fontSize: 11, color: '#0284c7', textAlign: 'center' }}>
+                🔄 {isZh ? '正在同步政府地址資料庫 (ALS)…' : 'Searching HK Gov ALS…'}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -499,8 +665,8 @@ export default function LeftControlPanel({
           )}
         </div>
 
-        {/* 5 Category Hub Tabs */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, marginBottom: 10 }}>
+        {/* 6 Category Hub Tabs */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, marginBottom: 10 }}>
           {HUB_TABS.map((h) => {
             const Icon = h.icon;
             const onCount = h.keys.filter((k) => overlays[k]).length;
@@ -1061,82 +1227,228 @@ export default function LeftControlPanel({
                     />
                   </label>
 
-                  {/* Selectable MTR 10 Lines Sub-Panel */}
-                  {item.key === 'mtr' && overlays.mtr && (
-                    <div
-                      style={{
-                        margin: '3px 2px 6px',
-                        padding: '7px 8px',
-                        borderRadius: 9,
-                        border: '1px solid var(--border-subtle)',
-                        background: '#f8fafc',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <span style={{ fontSize: 10.5, fontWeight: 700, color: '#0f172a' }}>
-                          🚇 {isZh ? '選擇顯示鐵路線（單條 / 多條 / 全部）' : 'Select MTR Lines (1 / Multi / All)'}
-                        </span>
+                  {/* On-Demand Collapsible MTR 10 Lines Sub-Panel */}
+                  {item.key === 'mtr' && overlays.mtr && (() => {
+                    const totalLines = ALL_MTR_LINES.length;
+                    const selCount = selectedMtrLines?.length || totalLines;
+                    const isAll = selCount === totalLines;
+                    const singleLine = selCount === 1 ? ALL_MTR_LINES.find((x) => x.code === selectedMtrLines[0]) : null;
+                    const summaryText = isAll
+                      ? (isZh ? `全部 ${totalLines} 線` : `All ${totalLines}`)
+                      : singleLine
+                      ? (isZh ? singleLine.name_zh : singleLine.code)
+                      : (isZh ? `已選 ${selCount}/${totalLines} 線` : `${selCount}/${totalLines} lines`);
+                    return (
+                      <div
+                        style={{
+                          margin: '3px 2px 6px',
+                          borderRadius: 9,
+                          border: '1px solid var(--border-subtle)',
+                          background: '#f8fafc',
+                          overflow: 'hidden',
+                        }}
+                      >
                         <button
                           type="button"
-                          className={`chip-pill ${(selectedMtrLines?.length || ALL_MTR_LINES.length) === ALL_MTR_LINES.length ? 'active' : ''}`}
-                          style={{ padding: '1px 7px', fontSize: 10 }}
-                          onClick={() => onSelectAllMtrLines?.()}
+                          onClick={() => setMtrLinesOpen((v) => !v)}
+                          aria-expanded={mtrLinesOpen}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 6,
+                            padding: '6px 8px',
+                            border: 'none',
+                            background: 'transparent',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
                         >
-                          {isZh ? '全部 10 線' : 'All 10'}
-                        </button>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4 }}>
-                        {ALL_MTR_LINES.map((line) => {
-                          const isSelected = !selectedMtrLines?.length || selectedMtrLines.includes(line.code);
-                          return (
-                            <button
-                              key={line.code}
-                              type="button"
-                              onClick={() => onToggleMtrLine?.(line.code)}
-                              title={isZh ? `${line.name_zh}（點擊單獨查看；再按可複選）` : `${line.name_en} (Click to toggle)`}
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <span>🚇 {isZh ? '鐵路線篩選' : 'MTR Line Filter'}</span>
+                            <span
                               style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 5,
-                                padding: '4px 6px',
-                                borderRadius: 7,
-                                border: `1.5px solid ${isSelected ? line.color : '#e2e8f0'}`,
-                                background: isSelected ? `${line.color}16` : '#ffffff',
-                                color: isSelected ? '#0f172a' : '#94a3b8',
-                                fontSize: 10.5,
-                                fontWeight: isSelected ? 800 : 600,
-                                cursor: 'pointer',
-                                textAlign: 'left',
-                                opacity: isSelected ? 1 : 0.65,
+                                fontSize: 10,
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                background: singleLine ? `${singleLine.color}1f` : isAll ? '#e2e8f0' : '#dbeafe',
+                                color: singleLine ? singleLine.color : isAll ? '#334155' : '#1d4ed8',
                               }}
                             >
-                              <span
-                                style={{
-                                  width: 8,
-                                  height: 8,
-                                  borderRadius: 999,
-                                  background: line.color,
-                                  flexShrink: 0,
-                                  opacity: isSelected ? 1 : 0.4,
-                                }}
-                              />
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {isZh ? line.name_zh : `${line.code} · ${(line.name_en || line.code).replace(' Line', '')}`}
+                              {summaryText}
+                            </span>
+                          </span>
+                          <span style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>
+                            {mtrLinesOpen ? (isZh ? '收起 ▴' : 'Hide ▴') : (isZh ? '揀線 ▾' : 'Select ▾')}
+                          </span>
+                        </button>
+
+                        {mtrLinesOpen && (
+                          <div style={{ padding: '0 8px 8px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                              <span style={{ fontSize: 10, color: '#64748b' }}>
+                                {isZh ? '點擊單獨查看；再按可複選' : 'Click to isolate or multi-select'}
                               </span>
-                            </button>
-                          );
-                        })}
+                              <button
+                                type="button"
+                                className={`chip-pill ${isAll ? 'active' : ''}`}
+                                style={{ padding: '1px 7px', fontSize: 10 }}
+                                onClick={() => onSelectAllMtrLines?.()}
+                              >
+                                {isZh ? `全部 ${totalLines} 線` : `All ${totalLines}`}
+                              </button>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4 }}>
+                              {ALL_MTR_LINES.map((line) => {
+                                const isSelected = !selectedMtrLines?.length || selectedMtrLines.includes(line.code);
+                                return (
+                                  <button
+                                    key={line.code}
+                                    type="button"
+                                    onClick={() => onToggleMtrLine?.(line.code)}
+                                    title={isZh ? `${line.name_zh}（點擊單獨查看；再按可複選）` : `${line.name_en} (Click to toggle)`}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: 5,
+                                      padding: '4px 6px',
+                                      borderRadius: 7,
+                                      border: `1.5px solid ${isSelected ? line.color : '#e2e8f0'}`,
+                                      background: isSelected ? `${line.color}16` : '#ffffff',
+                                      color: isSelected ? '#0f172a' : '#94a3b8',
+                                      fontSize: 10.5,
+                                      fontWeight: isSelected ? 800 : 600,
+                                      cursor: 'pointer',
+                                      textAlign: 'left',
+                                      opacity: isSelected ? 1 : 0.65,
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        width: 8,
+                                        height: 8,
+                                        borderRadius: 999,
+                                        background: line.color,
+                                        flexShrink: 0,
+                                        opacity: isSelected ? 1 : 0.4,
+                                      }}
+                                    />
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {isZh ? line.name_zh : `${line.code} · ${(line.name_en || line.code).replace(' Line', '')}`}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {singleLine && (
+                              <div style={{ fontSize: 10.5, color: '#0369a1', fontWeight: 600, marginTop: 5 }}>
+                                📍 {isZh ? `僅顯示：${singleLine.name_zh}（${singleLine.stations.length} 站）` : `Showing: ${singleLine.name_en} (${singleLine.stations.length} stns)`}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      {selectedMtrLines?.length === 1 && (
-                        <div style={{ fontSize: 10.5, color: '#0369a1', fontWeight: 600, marginTop: 5 }}>
-                          📍 {(() => {
-                            const m = ALL_MTR_LINES.find((x) => x.code === selectedMtrLines[0]);
-                            return m ? (isZh ? `僅顯示：${m.name_zh}（${m.stations.length} 站）` : `Showing: ${m.name_en} (${m.stations.length} stns)`) : '';
-                          })()}
+                    );
+                  })()}
+
+                  {/* Sub-Category & OC Filters for 6 City Places Layers */}
+                  {['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'].includes(item.key) && overlays[item.key] && (() => {
+                    const cfgMap = {
+                      buildings: { field: 'buildingsCat', cats: BUILDING_CATS, titleZh: '樓宇類型細分', titleEn: 'Building Type', hasOc: true },
+                      commercial_buildings: { field: 'commercialCat', cats: COMMERCIAL_CATS, titleZh: '商業大廈分類', titleEn: 'Commercial Type' },
+                      malls: { field: 'mallsCat', cats: MALL_CATS, titleZh: '商場分類', titleEn: 'Mall Category' },
+                      restaurants: { field: 'restaurantsCat', cats: RESTAURANT_CATS, titleZh: '食肆分類 (食環署)', titleEn: 'Dining Category (FEHD)' },
+                      religious: { field: 'religiousCat', cats: RELIGIOUS_CATS, titleZh: '宗教場所分類', titleEn: 'Religious Category' },
+                      welfare: { field: 'welfareCat', cats: WELFARE_CATS, titleZh: '社福設施分類', titleEn: 'Social Welfare Type' },
+                    };
+                    const cfg = cfgMap[item.key];
+                    const curCat = cityPlaceFilters?.[cfg.field] || 'all';
+                    const curOc = cityPlaceFilters?.buildingsOc || 'all';
+                    const loadedList = cityPlacesData?.[item.key];
+                    return (
+                      <div
+                        style={{
+                          margin: '3px 2px 6px',
+                          padding: '7px 8px',
+                          borderRadius: 9,
+                          border: '1px solid var(--border-subtle)',
+                          background: '#f8fafc',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+                          <span style={{ fontSize: 10.5, fontWeight: 700, color: '#0f172a' }}>
+                            {isZh ? cfg.titleZh : cfg.titleEn}
+                          </span>
+                          <span className="num" style={{ fontSize: 9.5, color: '#64748b' }}>
+                            {loadedList ? `${loadedList.length.toLocaleString()}` : (isZh ? '載入中…' : 'Loading…')}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  )}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                          <button
+                            type="button"
+                            className={`chip-pill ${curCat === 'all' ? 'active' : ''}`}
+                            style={{ padding: '2px 7px', fontSize: 10 }}
+                            onClick={() => setCityPlaceFilters?.((p) => ({ ...p, [cfg.field]: 'all' }))}
+                          >
+                            {isZh ? '全部' : 'All'}
+                          </button>
+                          {Object.entries(cfg.cats).map(([ck, meta]) => {
+                            const active = curCat === ck;
+                            return (
+                              <button
+                                key={ck}
+                                type="button"
+                                onClick={() => setCityPlaceFilters?.((p) => ({ ...p, [cfg.field]: active ? 'all' : ck }))}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 3,
+                                  padding: '2px 7px',
+                                  borderRadius: 999,
+                                  border: `1.5px solid ${active ? meta.color : '#cbd5e1'}`,
+                                  background: active ? meta.color : '#ffffff',
+                                  color: active ? '#ffffff' : '#334155',
+                                  fontSize: 10,
+                                  fontWeight: active ? 800 : 600,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <span>{meta.emoji}</span>
+                                <span>{isZh ? meta.zh : meta.en}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {cfg.hasOc && (
+                          <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #cbd5e1' }}>
+                            <div style={{ fontSize: 10, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                              🏛️ {isZh ? '業主立案法團 (OC) 狀態篩選' : 'Owners\' Corporation (OC) Filter'}
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                              {[
+                                { id: 'all', zh: '全部', en: 'All' },
+                                { id: '1', zh: '✅ 有法團', en: '✅ Has OC' },
+                                { id: '2', zh: '🟡 有業委會', en: '🟡 OComm' },
+                                { id: '0', zh: '⚪ 未見法團', en: '⚪ No OC' },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  className={`chip-pill ${curOc === opt.id ? 'active' : ''}`}
+                                  style={{ padding: '2px 7px', fontSize: 10 }}
+                                  onClick={() => setCityPlaceFilters?.((p) => ({ ...p, buildingsOc: opt.id }))}
+                                >
+                                  {isZh ? opt.zh : opt.en}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Selectable Trunk Routes 1–10 Sub-Panel */}
                   {item.key === 'trunk_routes' && overlays.trunk_routes && (

@@ -10,6 +10,7 @@ import {
   TrainFront,
   X,
 } from 'lucide-react';
+import { BUILDING_OC_META, CITY_PLACE_LAYER_CATS } from '../data/cityPlacesMeta';
 import { DISTRICT_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -75,6 +76,13 @@ const CATEGORY_META = {
   weather: { emoji: '🌡️', zh: '天文台自動氣象站', en: 'HKO Weather Station', color: '#0284c7' },
   aqhi: { emoji: '💨', zh: '環保署空氣質素監測站', en: 'EPD AQHI Station', color: '#0d9488' },
   trunk_routes: { emoji: '🛣️', zh: '香港策略性幹道', en: 'HK Trunk Route', color: '#0b5cab' },
+  buildings: { emoji: '🏘️', zh: '香港樓宇大廈', en: 'HK Building', color: '#4f46e5' },
+  commercial_buildings: { emoji: '🏢', zh: '商業大廈 / 寫字樓', en: 'Commercial / Office Building', color: '#1d4ed8' },
+  malls: { emoji: '🛍️', zh: '購物商場', en: 'Shopping Mall', color: '#db2777' },
+  restaurants: { emoji: '🍜', zh: '持牌食肆 (食環署)', en: 'Licensed Restaurant (FEHD)', color: '#dc2626' },
+  religious: { emoji: '⛪', zh: '教會 / 教堂 / 宗教地方', en: 'Church / Religious Place', color: '#7c3aed' },
+  welfare: { emoji: '🤝', zh: '社福設施 / 社工支援', en: 'Social Welfare Facility', color: '#e11d48' },
+  als_place: { emoji: '📍', zh: '香港政府地址 (ALS)', en: 'HK Gov Address (ALS)', color: '#0b5cab' },
 };
 
 function formatDist(km) {
@@ -281,6 +289,9 @@ export default function PoiDetailDrawer({
         'water_suspensions',
         'power_outages',
         'weather_cams',
+        'buildings',
+        'commercial_buildings',
+        'als_place',
       ].includes(key)
     ) {
       return null;
@@ -676,6 +687,106 @@ export default function PoiDetailDrawer({
                   </div>
                 </div>
               )}
+            </div>
+          );
+        })()}
+
+        {/* 0B. HK CITY PLACES (BUILDINGS w/ OC, COMMERCIAL, MALLS, FEHD RESTAURANTS, RELIGIOUS, WELFARE, ALS) */}
+        {['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'].includes(key) && (() => {
+          const catMap = CITY_PLACE_LAYER_CATS[key] || {};
+          const catInfo = catMap[poi.cat];
+          const ocMeta =
+            key === 'buildings' || key === 'commercial_buildings'
+              ? (BUILDING_OC_META[poi.oc ?? 0] || BUILDING_OC_META[0])
+              : null;
+          return (
+            <div
+              className="stat-card"
+              style={{
+                borderColor: catInfo?.color ? `${catInfo.color}66` : 'var(--border-subtle)',
+                background: '#f8fafc',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                {catInfo && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '2px 9px',
+                      borderRadius: 999,
+                      background: catInfo.color,
+                      color: '#ffffff',
+                      fontSize: 11,
+                      fontWeight: 800,
+                    }}
+                  >
+                    {catInfo.emoji} {isZh ? catInfo.zh : catInfo.en}
+                  </span>
+                )}
+                {poi.st && (
+                  <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#334155' }}>
+                    {isZh ? `樓高約 ${poi.st} 層` : `${poi.st} Storeys`}
+                  </span>
+                )}
+              </div>
+
+              {ocMeta && (
+                <div
+                  style={{
+                    padding: '6px 9px',
+                    borderRadius: 8,
+                    background: ocMeta.bg,
+                    border: `1px solid ${ocMeta.border}`,
+                    color: ocMeta.color,
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    marginBottom: 6,
+                  }}
+                >
+                  <div>{isZh ? ocMeta.zh : ocMeta.en}</div>
+                  {poi.ocNo && (
+                    <div className="num" style={{ fontSize: 10.5, fontWeight: 600, marginTop: 2 }}>
+                      {isZh ? `土地註冊處法團編號：${poi.ocNo}` : `Land Registry OC No.: ${poi.ocNo}`}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {key === 'restaurants' && poi.lic && (
+                <div
+                  style={{
+                    padding: '6px 9px',
+                    borderRadius: 8,
+                    background: '#f0fdfa',
+                    border: '1px solid #99f6e4',
+                    color: '#0f766e',
+                    fontSize: 11,
+                    marginBottom: 6,
+                  }}
+                >
+                  <div style={{ fontWeight: 800 }}>
+                    🧾 {poi.lt === 'RR'
+                      ? (isZh ? '食環署持牌小食食肆 (RR)' : 'FEHD Light Refreshment (RR)')
+                      : poi.lt === 'MR'
+                      ? (isZh ? '食環署持牌水上食肆 (MR)' : 'FEHD Marine Restaurant (MR)')
+                      : (isZh ? '食環署持牌普通食肆 (RL)' : 'FEHD General Restaurant (RL)')}
+                  </div>
+                  <div className="num" style={{ fontSize: 10.5, marginTop: 2 }}>
+                    {isZh ? `牌照編號：${poi.lic}` : `Licence #: ${poi.lic}`}
+                    {poi.exp ? ` · ${isZh ? '有效期至' : 'Exp.'} ${poi.exp}` : ''}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ fontSize: 10, color: '#64748b' }}>
+                {key === 'buildings' || key === 'commercial_buildings'
+                  ? (isZh ? '資料來源：地政總署樓宇數據、土地註冊處法團名冊及民政事務總署' : 'Source: LandsD Buildings, Land Registry OC Index & HAD')
+                  : key === 'restaurants'
+                  ? (isZh ? '資料來源：食物環境衞生署 (FEHD) 持牌食肆開放數據' : 'Source: FEHD Licensed Restaurants Open Data')
+                  : (isZh ? '資料來源：地政總署 iGeoCom 官方地理社區資料庫' : 'Source: LandsD Official iGeoCom Geo-Community DB')}
+              </div>
             </div>
           );
         })()}

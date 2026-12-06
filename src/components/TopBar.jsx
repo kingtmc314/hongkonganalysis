@@ -544,19 +544,33 @@ export default function TopBar({
           </span>
         </button>
 
-        {activeWarnings.length > 0 ? (
-          <button
-            type="button"
-            className="kpi-chip kpi-chip-warn"
-            onClick={() => runNavAction(onOpenWeatherDrawer)}
-            title={activeWarnings.map((w) => w.name).join(' · ')}
+        <button
+          type="button"
+          className={`kpi-chip ${activeWarnings.length > 0 || weatherSuite?.heatStress ? 'kpi-chip-warn' : ''}`}
+          onClick={() => runNavAction(onOpenWeatherDrawer)}
+          title={isZh ? '查看所有當前天文台天氣警告及勞工處工作暑熱警告' : 'View Active HKO Weather & Heat Stress Warnings'}
+        >
+          <AlertTriangle
+            size={12}
+            color={weatherSuite?.heatStress || activeWarnings.length > 0 ? '#dc2626' : '#0284c7'}
+          />
+          <span className="kpi-label">{isZh ? '警告/暑熱' : 'Warn/Heat'}</span>
+          <span
+            className="kpi-value"
+            style={{
+              color: weatherSuite?.heatStress || activeWarnings.length > 0 ? '#dc2626' : '#0f766e',
+              fontWeight: 800,
+            }}
           >
-            <span className="warn-chip">
-              <AlertTriangle size={11} />
-              {activeWarnings.map((w) => w.name).join(' · ')}
-            </span>
-          </button>
-        ) : latestIncident ? (
+            {weatherSuite?.heatStress
+              ? (isZh ? weatherSuite.heatStress.labelZh.replace('工作', '') : weatherSuite.heatStress.level)
+              : activeWarnings.length > 0
+              ? activeWarnings.map((w) => w.name).slice(0, 2).join(' · ')
+              : (isZh ? '無生效' : 'None')}
+          </span>
+        </button>
+
+        {latestIncident && (
           <button
             type="button"
             className="kpi-chip kpi-chip-incident"
@@ -568,8 +582,61 @@ export default function TopBar({
               {latestIncident.zh || latestIncident.en}
             </span>
           </button>
-        ) : null}
+        )}
       </div>
+
+      {/* Prominent High-Visibility Active Weather Warnings & Heat Stress Banner */}
+      {(activeWarnings.length > 0 || weatherSuite?.heatStress || (weatherSuite?.specialTips?.length > 0)) && (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => runNavAction(onOpenWeatherDrawer)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              runNavAction(onOpenWeatherDrawer);
+            }
+          }}
+          className="weather-alert-banner"
+          style={{
+            background:
+              weatherSuite?.heatStress?.level === 'BLACK'
+                ? 'linear-gradient(90deg, #0f172a 0%, #334155 100%)'
+                : weatherSuite?.heatStress?.level === 'RED' ||
+                  activeWarnings.some((w) => /紅|黑|八號|九號|十號|red|black|signal 8|9|10/i.test(`${w.name || ''} ${w.type || ''}`))
+                ? 'linear-gradient(90deg, #991b1b 0%, #dc2626 100%)'
+                : 'linear-gradient(90deg, #b45309 0%, #d97706 100%)',
+          }}
+        >
+          <span className="weather-alert-pulse">⚠️</span>
+          <div className="weather-alert-items">
+            {weatherSuite?.heatStress && (
+              <span
+                className="weather-alert-pill"
+                style={{
+                  background: weatherSuite.heatStress.bg,
+                  color: weatherSuite.heatStress.color,
+                  borderColor: weatherSuite.heatStress.border,
+                }}
+              >
+                🥵 {isZh ? weatherSuite.heatStress.labelZh : weatherSuite.heatStress.labelEn}
+              </span>
+            )}
+            {activeWarnings.map((w, idx) => (
+              <span key={`${w.code || w.name}-${idx}`} className="weather-alert-pill">
+                🌩️ {w.name}{w.type ? `（${w.type}）` : ''}
+              </span>
+            ))}
+            {!activeWarnings.length && !weatherSuite?.heatStress && weatherSuite?.specialTips?.[0] && (
+              <span className="weather-alert-tip">
+                📢 {isZh ? '特別天氣提示：' : 'Special Weather Tip: '}
+                {weatherSuite.specialTips[0].desc}
+              </span>
+            )}
+          </div>
+          <span className="weather-alert-cta">{isZh ? '詳情 ›' : 'Details ›'}</span>
+        </div>
+      )}
     </>
   );
 }
