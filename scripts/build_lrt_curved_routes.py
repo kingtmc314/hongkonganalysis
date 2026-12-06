@@ -179,14 +179,23 @@ def main():
     # Real HK Light Rail multi-platform overrides: (route_code, station_id) -> (lon, lat)
     # Ensures through routes vs terminating routes use their exact real-world platforms!
     PLATFORM_OVERRIDES = {
-        # 兆康 (100): 505/614P/615P use west terminus Platforms 3-6; 610/614/615/751 use east through Platforms 1-2
+        # 青雲 (50): 610/615/615P stay strictly on straight west rail (way#90) toward Ming Kum junction (no bulge!)
+        ("610", 50): (113.96743, 22.39457),
+        ("615", 50): (113.96743, 22.39457),
+        ("615P", 50): (113.96743, 22.39457),
+        # 兆康 (100): 505/614P/615P meet seamlessly on Platform 3-6 curve (614P <-> 615P through-running!);
+        # 610/614/615/751 use east through Platforms 1-2
         ("505", 100): (113.97801, 22.41204),
-        ("614P", 100): (113.97798, 22.41211),
+        ("614P", 100): (113.97801, 22.41204),
         ("615P", 100): (113.97801, 22.41204),
         ("610", 100): (113.97848, 22.41206),
         ("614", 100): (113.97848, 22.41206),
         ("615", 100): (113.97848, 22.41206),
         ("751", 100): (113.97848, 22.41206),
+        # 天榮 (500): 706 & 751(dir2, 天水圍方向) use Platform 6 straight east rail;
+        # 705 & 751(dir1, 天逸/天悅方向) use Platform 4 YOHO WEST podium track in exact parallel!
+        ("705", 500): (114.00229, 22.45948),
+        ("706", 500): (114.00278, 22.45962),
         # 天逸 (550): 751/761P use west terminus Platforms; 705/706 use east through Platforms
         ("751", 550): (113.99868, 22.46687),
         ("761P", 550): (113.99868, 22.46687),
@@ -210,16 +219,43 @@ def main():
         ("505", 920): (113.97736, 22.38249),
     }
 
+    # Direction-specific platform overrides: (route_code, dir_key, station_id) -> (lon, lat)
+    DIR_PLATFORM_OVERRIDES = {
+        # 751 at 天榮 (500): dir1 (往天逸) uses Platform 4 podium (parallel with 705);
+        # dir2 (往友愛/天水圍) uses Platform 6 straight east rail (parallel with 706)
+        ("751", "1", 500): (114.00229, 22.45948),
+        ("751", "2", 500): (114.00278, 22.45962),
+    }
+
     # Exact intermediate OSM rail waypoints for one-way loops & real platform approaches:
     # (route_code, from_station_id, to_station_id) -> list of (lon, lat) waypoints
     HOP_WAYPOINTS = {
+        # 610/615/615P (青雲 50 <-> 鳴琴 200): stay dead-straight on way#90 (no eastward curve bulge!)
+        ("610", 50, 200): [(113.96743, 22.39483), (113.96738, 22.39552)],
+        ("610", 200, 50): [(113.96738, 22.39552), (113.96743, 22.39483)],
+        ("615", 50, 200): [(113.96743, 22.39483), (113.96738, 22.39552)],
+        ("615", 200, 50): [(113.96738, 22.39552), (113.96743, 22.39483)],
+        ("615P", 50, 200): [(113.96743, 22.39483), (113.96738, 22.39552)],
+        ("615P", 200, 50): [(113.96738, 22.39552), (113.96743, 22.39483)],
+        # 614P <-> 615P through-running curve at 兆康 (100) via way#30 (zero sticking-out stub!)
+        ("614P", 340, 100): [(113.97825, 22.41165)],
+        ("614P", 100, 340): [(113.97825, 22.41165)],
+        ("615P", 110, 100): [(113.97781, 22.41216), (113.97794, 22.41210)],
+        ("615P", 100, 110): [(113.97794, 22.41210), (113.97781, 22.41216)],
+        # 天榮 (500) Platform 4 (YOHO WEST podium): 705 & 751 dir1 in exact parallel!
+        ("705", 455, 500): [(114.00273, 22.45900), (114.00229, 22.45936)],
+        ("705", 500, 510): [(114.00247, 22.46003), (114.00218, 22.46061), (114.00191, 22.46109)],
+        ("751", 455, 500): [(114.00273, 22.45900), (114.00229, 22.45936)],
+        ("751", 500, 490): [(114.00247, 22.46003), (114.00218, 22.46061), (114.00197, 22.46076)],
+        # 天榮 (500) Platform 6 (straight east rail, 天水圍方向): 706 & 751 dir2 in exact parallel!
+        ("706", 510, 500): [(114.00196, 22.46107), (114.00247, 22.46016)],
+        ("706", 500, 455): [(114.00298, 22.45926)],
+        ("751", 490, 500): [(114.00196, 22.46107), (114.00247, 22.46016)],
+        ("751", 500, 455): [(114.00298, 22.45926)],
         # 751 southbound (市中心 280 -> 友愛 275): MUST enter via Yau Oi Rd north one-way loop (NOT backwards via On Ting!)
         ("751", 280, 275): [(113.97313, 22.38856), (113.97295, 22.38695)],
         # 751 northbound (友愛 275 -> 安定 270): exits eastbound into On Ting Platform 1
         ("751", 275, 270): [(113.97488, 22.38669)],
-        # 751 at 天榮 (500 -> 翠湖 490 and reverse): uses west branch platform track
-        ("751", 500, 490): [(114.00180, 22.46031)],
-        ("751", 490, 500): [(114.00180, 22.46031)],
         # 505 southbound (兆康 100 -> 青松 120): departs Siu Hong Platform 4 southbound via direct south track
         ("505", 100, 120): [(113.97825, 22.41165), (113.97770, 22.40955), (113.97617, 22.40955)],
         # 610/615/615P into 屯門碼頭 (美樂 10 -> 屯門碼頭 1): enters via outer south terminus loop
@@ -241,14 +277,19 @@ def main():
         ("505", 920, 265): [(113.97650, 22.38259)],
     }
 
-    def get_station_node(code, sid):
+    def get_station_node(code, sid, dir_key=None):
+        if dir_key is not None:
+            d_override = DIR_PLATFORM_OVERRIDES.get((code, dir_key, sid))
+            if d_override:
+                nid, _ = nearest_node(d_override[0], d_override[1])
+                return nid
         override = PLATFORM_OVERRIDES.get((code, sid))
         if override:
             nid, _ = nearest_node(override[0], override[1])
             return nid
         return st_node[sid]
 
-    def route_ids_to_coords(code, id_list):
+    def route_ids_to_coords(code, id_list, dir_key=None):
         clean = []
         for sid in id_list:
             if not clean or clean[-1] != sid:
@@ -259,12 +300,12 @@ def main():
             if not sa or not sb:
                 continue
             wp_list = HOP_WAYPOINTS.get((code, a_id, b_id), [])
-            hop_nodes = [get_station_node(code, a_id)]
+            hop_nodes = [get_station_node(code, a_id, dir_key)]
             for wlon, wlat in wp_list:
                 wnid, _ = nearest_node(wlon, wlat)
                 if wnid != hop_nodes[-1]:
                     hop_nodes.append(wnid)
-            end_nid = get_station_node(code, b_id)
+            end_nid = get_station_node(code, b_id, dir_key)
             if end_nid != hop_nodes[-1]:
                 hop_nodes.append(end_nid)
 
@@ -300,18 +341,20 @@ def main():
 
         if line["circular"]:
             comb_ids = d1_ids + d2_ids
-            c1, _ = route_ids_to_coords(code, comb_ids)
+            c1, _ = route_ids_to_coords(code, comb_ids, dir_key="1")
             c2 = c1
             route_coords, clean_ids = c1, comb_ids
         else:
-            c1, _ = route_ids_to_coords(code, d1_ids)
-            c2, _ = route_ids_to_coords(code, d2_ids)
+            c1, _ = route_ids_to_coords(code, d1_ids, dir_key="1")
+            c2, _ = route_ids_to_coords(code, d2_ids, dir_key="2")
             dir1_set = set(d1_ids)
             has_asymmetry = any(sid not in dir1_set for sid in d2_ids) or any(
                 sid not in set(d2_ids) for sid in d1_ids
             )
             if has_asymmetry:
-                route_coords, clean_ids = route_ids_to_coords(code, d1_ids + d2_ids)
+                # Preserve exact direction-specific platforms (e.g. 751 Platform 4 vs Platform 6 at Tin Wing!)
+                route_coords = c1 + (c2[1:] if c1 and c2 and c1[-1] == c2[0] else c2)
+                clean_ids = d1_ids + d2_ids
             else:
                 route_coords, clean_ids = c1, d1_ids
 

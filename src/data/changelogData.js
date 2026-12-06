@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.1.9';
+export const APP_VERSION = 'v4.1.10';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.9',
+    version: 'v4.1.10',
     date: '2026-12-06',
     latest: true,
+    titleZh: '輕鐵精細走線三項修正：鳴琴直軌消除凸彎 · 兆康 614P/615P 無縫直通運行 · 天榮 6 號直軌（706/751）及 4 號基座月台（705/751）完全並行',
+    titleEn: 'Light Rail Precision Polish: Dead-Straight Ming Kum Approach (610/615/615P), Seamless Siu Hong 614P↔615P Through-Running & Tin Wing Platform 4/6 Parallel Alignment',
+    highlightsZh: '根據實地月台走線精準修正三處關鍵路口：(1) 青雲至鳴琴分叉口 610/615/615P 改行直線主軌，徹底消除向右凸彎；(2) 兆康站 614P（粉紅）與 615P（深藍）於 3–6 號月台曲線 0.00m 無縫銜接直通運行，消除突出尾段；(3) 天榮站（YOHO WEST）消除 751 舊西側繞道，往天水圍方向（706/751）並行 6 號月台直路軌、往天逸／天悅方向（705/751）完全並行 4 號月台基座總站。',
+    highlightsEn: 'Fixed three key Light Rail alignments: (1) straightened 610/615/615P along the exact straight rail south of Ming Kum junction; (2) joined 614P and 615P seamlessly (0.00m gap, zero dead-end stub) for through-running at Siu Hong; (3) aligned Tin Wing (YOHO WEST) Platform 6 straight rail (706 + 751 southbound) and Platform 4 podium track (705 + 751 northbound) in exact 0.00m parallel.',
+    items: [
+      {
+        type: 'fix',
+        zh: '青雲—鳴琴分叉口直線化：610、615、615P 嚴格沿筆直主軌行進，消除分叉口前向右偏移凸彎。',
+        en: 'Straightened 610/615/615P between Tsing Wun and Ming Kum junction onto the exact straight rail.',
+      },
+      {
+        type: 'fix',
+        zh: '兆康 614P／615P 直通運行銜接：兩線於兆康月台曲線精準 0.00m 接軌，消除 614P 突出斷頭。',
+        en: 'Joined 614P and 615P with 0.00m gap on the Siu Hong Platform 3–6 curve for seamless through-running.',
+      },
+      {
+        type: 'fix',
+        zh: '天榮站 6 號／4 號月台分流與並行：往天水圍方向（706、751）完全並行 6 號月台直路軌；往天逸／天悅方向（705、751）完全並行 4 號月台基座總站，移除多餘繞道迴圈。',
+        en: 'Aligned Tin Wing Platform 6 straight rail (706 & 751 southbound) and Platform 4 podium track (705 & 751 northbound) in exact parallel, removing the erroneous west loop.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.9',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵全線真實月台走線及總站迴圈校準（兆康／友愛／屯門碼頭／元朗／天逸／三聖／田景／天榮）',
     titleEn: 'Exact Real Platform & Terminus Loop Alignments Across All Multi-Platform Light Rail Hubs (Siu Hong / Yau Oi / TM Ferry Pier / Yuen Long / Tin Yat / Sam Shing / Tin King / Tin Wing)',
     highlightsZh: '全面校準全部 8 個多月台及總站迴圈輕鐵站的真實走線：751 往友愛方向嚴格經友愛路北段單向迴圈（不再逆行安定）、兆康分流過路月台（1–2 號：610/614/615/751）與總站月台（3–6 號：505/614P/615P）、天逸分流東側過路月台（705/706）與西側總站月台（751/761P）、屯門碼頭 1–6 號真實月台與迴圈、元朗／三聖／田景總站掉頭迴圈及天榮支線月台。',
