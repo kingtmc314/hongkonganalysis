@@ -272,43 +272,66 @@ export default function BorderDrawer({
                   <div
                     style={{
                       marginTop: 7,
-                      padding: '6px 8px',
+                      padding: '7px 9px',
                       borderRadius: 8,
                       background: '#f8fafc',
                       border: '1px solid #e2e8f0',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: 5,
+                      gap: 6,
                     }}
                   >
-                    <div style={{ fontSize: 10.5, fontWeight: 800, color: '#0f172a' }}>
-                      🚌 {isZh ? `口岸全部接駁交通 (${cp.transports.length}類)` : `All Connecting Transport (${cp.transports.length})`}
+                    <div style={{ fontSize: 10.5, fontWeight: 800, color: '#0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>🚌 {isZh ? '口岸全部接駁交通' : 'Connecting Transport'}</span>
+                      <span style={{ fontSize: 9.5, fontWeight: 700, color: '#64748b' }}>
+                        {cp.transports.length} {isZh ? '類交通' : 'modes'}
+                      </span>
                     </div>
-                    {cp.transports.map((tr, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          paddingTop: i > 0 ? 4 : 0,
-                          borderTop: i > 0 ? '1px dashed #e2e8f0' : 'none',
-                          fontSize: 10.5,
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontWeight: 700, color: '#0369a1' }}>
-                            {tr.mode} · {tr.route}
-                          </span>
-                          {tr.fare && tr.fare !== '—' && (
-                            <span className="fare-pill num" style={{ fontSize: 9.5, padding: '1px 6px' }}>
-                              {tr.fare}
-                            </span>
-                          )}
+                    {cp.transports.map((tr, i) => {
+                      const mStr = String(tr.mode || '');
+                      const modeBg =
+                        /港鐵|機鐵|高鐵/.test(mStr)
+                          ? '#0075c2'
+                          : /九巴|城巴|嶼巴|皇巴|金巴|巴士|過境|跨境|機場/.test(mStr)
+                          ? '#dc2626'
+                          : /小巴/.test(mStr)
+                          ? '#16a34a'
+                          : /客輪|快船|渡輪/.test(mStr)
+                          ? '#0284c7'
+                          : /電車/.test(mStr)
+                          ? '#047857'
+                          : '#475569';
+                      return (
+                        <div
+                          key={i}
+                          style={{
+                            paddingTop: i > 0 ? 5 : 0,
+                            borderTop: i > 0 ? '1px dashed #e2e8f0' : 'none',
+                            fontSize: 10.5,
+                            lineHeight: 1.4,
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                              <span style={{ background: modeBg, color: '#fff', fontSize: 9.5, fontWeight: 800, padding: '1px 6px', borderRadius: 4, flexShrink: 0 }}>
+                                {tr.mode}
+                              </span>
+                              <span style={{ fontWeight: 700, color: '#0f172a', fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {tr.route}
+                              </span>
+                            </div>
+                            {tr.fare && tr.fare !== '—' && (
+                              <span style={{ fontSize: 9.5, fontWeight: 700, color: '#0f766e', background: '#f0fdfa', border: '1px solid #99f6e4', padding: '1px 6px', borderRadius: 999, flexShrink: 0 }} className="num">
+                                {tr.fare}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ color: '#475569', marginTop: 2 }}>
+                            {isZh ? tr.detailZh : tr.detailEn}
+                          </div>
                         </div>
-                        <div style={{ color: '#475569', marginTop: 1 }}>
-                          {isZh ? tr.detailZh : tr.detailEn}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div style={{ fontSize: 10.5, color: '#0369a1', marginTop: 5, fontWeight: 600 }}>

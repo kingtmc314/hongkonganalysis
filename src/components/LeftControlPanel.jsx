@@ -55,9 +55,9 @@ const HUB_LAYERS = {
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
-    { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (5,586)', en: 'KMB · CTB · NLB · MTR Bus Live (5,586)', dot: '#dc2626', live: true },
+    { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (5,572)', en: 'KMB · CTB · NLB · MTR Bus Live (5,572)', dot: '#dc2626', live: true },
     { key: 'gmb_stops', zh: '綠色專線小巴 實時站 (4,776)', en: 'Green Minibus Stops Live (4,776)', dot: '#059669', live: true },
-    { key: 'live_vehicles', zh: '全港交通工具 實時推算位置', en: 'Estimated Live Vehicle Positions', dot: '#4f46e5', live: true },
+    { key: 'live_vehicles', zh: '實時推算車輛位置 (跟隨交通圖層)', en: 'Live Vehicles (Follows Transit Layers)', dot: '#4f46e5', live: true },
     { key: 'traffic_incidents', zh: '交通意外及特別交通消息', en: 'Traffic Accidents & Special News', dot: '#ef4444', live: true },
     { key: 'roadworks', zh: '運輸署道路工程 / 封路維修', en: 'TD Roadworks & Lane Closures', dot: '#f59e0b', live: true },
     { key: 'trunk_routes', zh: '1–10號公路幹線 + 實時擠塞路況', en: 'Routes 1–10 + Live Traffic Speed', dot: '#16a34a', live: true },

@@ -71,6 +71,8 @@ export default function NearbyLocationDrawer({
   districts,
   subdistricts,
   liveData,
+  trafficData,
+  weatherSuite,
   fitnessData,
   supportData,
   schoolsData,
@@ -82,10 +84,11 @@ export default function NearbyLocationDrawer({
   onSelectMtrStation,
   onSelectRunRoute,
   onFocusPoi,
+  onShowNearbyAlertLayers,
   onClose,
 }) {
   const isZh = lang === 'zh';
-  const [tab, setTab] = useState('all'); // 'all' | 'transport' | 'fitness' | 'medical' | 'civic'
+  const [tab, setTab] = useState('all'); // 'all' | 'alerts' | 'transport' | 'fitness' | 'medical' | 'civic'
   const [extraData, setExtraData] = useState({
     civic: null,
     banks: null,
@@ -103,8 +106,8 @@ export default function NearbyLocationDrawer({
       fetch('./data/hk-civic-pois.json').then((r) => r.json()),
       fetch('./data/hk-banks.json').then((r) => r.json()),
       fetch('./data/hk-light-rail.json?v=2').then((r) => r.json()),
-      fetch('./data/hk-tram-ferry.json?v=2').then((r) => r.json()),
-      fetch('./data/hk-bus-stops.json?v=7').then((r) => r.json()),
+      fetch('./data/hk-tram-ferry.json?v=3').then((r) => r.json()),
+      fetch('./data/hk-bus-stops.json?v=8').then((r) => r.json()),
       fetch('./data/hk-traffic-cctv.json').then((r) => r.json()),
       fetch('./data/hk-extra-pois.json').then((r) => r.json()),
     ]).then(([civic, banks, lightRail, tramFerry, busStops, cctv, extraPois]) => {
@@ -253,6 +256,43 @@ export default function NearbyLocationDrawer({
     );
     const nearestNature = topNearest(extraData.civic?.nature, pt, 2);
 
+    const dNameZh = nearestDistrict?.name_zh || '';
+    const dNameEn = nearestDistrict?.name_en || '';
+
+    const nearbyWater = (cityLive?.waterSuspensions || [])
+      .map((w) => ({ ...w, distKm: haversineKm(pt, [w.lat, w.lng]) }))
+      .filter((w) => w.distKm <= 3.5 || (dNameZh && w.districtZh === dNameZh) || (dNameEn && w.districtEn === dNameEn))
+      .sort((a, b) => {
+        const emDiff = (b.natureEn === 'Emergency' ? 1 : 0) - (a.natureEn === 'Emergency' ? 1 : 0);
+        return emDiff !== 0 ? emDiff : a.distKm - b.distKm;
+      })
+      .slice(0, 14);
+
+    const nearbyPower = (cityLive?.powerOutages || [])
+      .map((p) => ({ ...p, distKm: haversineKm(pt, [p.lat, p.lng]) }))
+      .filter((p) => p.distKm <= 5.0 || (dNameZh && String(p.desc || '').includes(dNameZh)))
+      .sort((a, b) => a.distKm - b.distKm)
+      .slice(0, 8);
+
+    const nearbyIncidents = (trafficData?.incidents || [])
+      .map((it) => ({ ...it, distKm: haversineKm(pt, [it.lat, it.lng]) }))
+      .filter((it) => it.distKm <= 5.0 || (dNameZh && String(it.desc || '').includes(dNameZh)))
+      .sort((a, b) => {
+        const clDiff = (a.kind === 'cleared' ? 1 : 0) - (b.kind === 'cleared' ? 1 : 0);
+        return clDiff !== 0 ? clDiff : a.distKm - b.distKm;
+      })
+      .slice(0, 10);
+
+    const nearbyRoadworks = (trafficData?.roadworks || [])
+      .map((rw) => ({ ...rw, distKm: haversineKm(pt, [rw.lat, rw.lng]) }))
+      .filter((rw) => rw.distKm <= 3.0)
+      .sort((a, b) => a.distKm - b.distKm)
+      .slice(0, 8);
+
+    const nearbyCams = topNearest(cityLive?.weatherCams, pt, 2, 14);
+    const activeIncCount = nearbyIncidents.filter((it) => it.kind !== 'cleared').length;
+    const nearbyAlertTotal = activeIncCount + nearbyWater.length + nearbyPower.length;
+
     return {
       inHK,
       nearestSub,
@@ -291,8 +331,14 @@ export default function NearbyLocationDrawer({
       nearestPost,
       nearestSchools,
       nearestNature,
+      nearbyWater,
+      nearbyPower,
+      nearbyIncidents,
+      nearbyRoadworks,
+      nearbyCams,
+      nearbyAlertTotal,
     };
-  }, [userLocation, districts, subdistricts, liveData, fitnessData, supportData, schoolsData, privateHospitalsData, extraData, gmbStops, energyStations]);
+  }, [userLocation, districts, subdistricts, liveData, trafficData, fitnessData, supportData, schoolsData, privateHospitalsData, extraData, gmbStops, energyStations, cityLive]);
 
   const aqhiStyle = getAqhiBadgeStyle(nearby?.nearestAqhi?.aqhi);
 
@@ -573,6 +619,7 @@ export default function NearbyLocationDrawer({
         <div style={{ display: 'flex', gap: 4, marginTop: 10, flexWrap: 'wrap' }}>
           {[
             { id: 'all', zh: '全部最近', en: 'All' },
+            { id: 'alerts', zh: '🚨 附近突發', en: '🚨 Alerts', count: nearby?.nearbyAlertTotal || 0 },
             { id: 'transport', zh: '交通泊車', en: 'Transport' },
             { id: 'fitness', zh: '跑步/廁所/水', en: 'Run/WC/Water' },
             { id: 'medical', zh: '醫院診所', en: 'Medical' },
@@ -582,9 +629,25 @@ export default function NearbyLocationDrawer({
               key={t.id}
               className={`pill-btn ${tab === t.id ? 'active' : ''}`}
               onClick={() => setTab(t.id)}
-              style={{ fontSize: 11.5, padding: '3px 8px' }}
+              style={{ fontSize: 11.5, padding: '3px 8px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
             >
-              {isZh ? t.zh : t.en}
+              <span>{isZh ? t.zh : t.en}</span>
+              {t.count > 0 && (
+                <span
+                  className="num"
+                  style={{
+                    background: tab === t.id ? '#fff' : '#dc2626',
+                    color: tab === t.id ? '#dc2626' : '#fff',
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    padding: '0 5px',
+                    borderRadius: 999,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {t.count}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -705,6 +768,319 @@ export default function NearbyLocationDrawer({
                 </div>
               </div>
             )}
+
+            {/* === NEARBY SAFETY, UTILITY & TRAFFIC ALERTS (停水/停電/交通意外/工程) === */}
+            {(tab === 'all' || tab === 'alerts') && (() => {
+              const activeNearbyIncidents = nearby.nearbyIncidents.filter((it) => it.kind !== 'cleared');
+              const showDetailed = tab === 'alerts';
+              const waterList = showDetailed ? nearby.nearbyWater : nearby.nearbyWater.slice(0, 2);
+              const incList = showDetailed ? nearby.nearbyIncidents : nearby.nearbyIncidents.slice(0, 2);
+              const powerList = showDetailed ? nearby.nearbyPower : nearby.nearbyPower.slice(0, 2);
+              const rwList = showDetailed ? nearby.nearbyRoadworks : nearby.nearbyRoadworks.slice(0, 2);
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {/* 4-Tile Safety Summary + 1-Click Map Alert Overlay Toggle */}
+                  <div
+                    className="stat-card"
+                    style={{
+                      padding: '9px 10px',
+                      borderColor: nearby.nearbyAlertTotal > 0 ? '#fca5a5' : 'var(--border-subtle)',
+                      background: nearby.nearbyAlertTotal > 0 ? '#fff7f7' : 'var(--bg-surface)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 7 }}>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: '#0f172a' }}>
+                        🛡️ {isZh ? '附近突發與停水電安全速覽' : 'Nearby Safety & Utility Status'}
+                      </span>
+                      {onShowNearbyAlertLayers && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={onShowNearbyAlertLayers}
+                          style={{ padding: '2px 7px', fontSize: 10.5, fontWeight: 700, borderColor: '#fca5a5', color: '#b91c1c', background: '#fff' }}
+                        >
+                          🗺️ {isZh ? '地圖顯示影響範圍' : 'Show Zones on Map'}
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 5 }}>
+                      {[
+                        {
+                          lbl: isZh ? '停水範圍' : 'Water',
+                          icon: '🚰',
+                          cnt: nearby.nearbyWater.length,
+                          col: nearby.nearbyWater.length > 0 ? '#0284c7' : '#0f766e',
+                          bg: nearby.nearbyWater.length > 0 ? '#e0f2fe' : '#f0fdf4',
+                        },
+                        {
+                          lbl: isZh ? '停電事故' : 'Power',
+                          icon: '⚡',
+                          cnt: nearby.nearbyPower.length,
+                          col: nearby.nearbyPower.length > 0 ? '#b45309' : '#0f766e',
+                          bg: nearby.nearbyPower.length > 0 ? '#fef3c7' : '#f0fdf4',
+                        },
+                        {
+                          lbl: isZh ? '交通意外' : 'Traffic',
+                          icon: '🚨',
+                          cnt: activeNearbyIncidents.length,
+                          col: activeNearbyIncidents.length > 0 ? '#dc2626' : '#0f766e',
+                          bg: activeNearbyIncidents.length > 0 ? '#fee2e2' : '#f0fdf4',
+                        },
+                        {
+                          lbl: isZh ? '道路維修' : 'Works',
+                          icon: '🚧',
+                          cnt: nearby.nearbyRoadworks.length,
+                          col: nearby.nearbyRoadworks.length > 0 ? '#b45309' : '#64748b',
+                          bg: nearby.nearbyRoadworks.length > 0 ? '#fffbeb' : '#f8fafc',
+                        },
+                      ].map((tile) => (
+                        <button
+                          key={tile.lbl}
+                          type="button"
+                          onClick={() => setTab('alerts')}
+                          style={{
+                            border: `1px solid ${tile.col}33`,
+                            background: tile.bg,
+                            borderRadius: 8,
+                            padding: '5px 4px',
+                            textAlign: 'center',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ fontSize: 13 }}>{tile.icon}</div>
+                          <div className="num" style={{ fontSize: 13.5, fontWeight: 800, color: tile.col, lineHeight: 1.15 }}>
+                            {tile.cnt}
+                          </div>
+                          <div style={{ fontSize: 9.8, fontWeight: 700, color: '#334155', whiteSpace: 'nowrap' }}>
+                            {tile.lbl}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    {weatherSuite?.warnings?.length > 0 && (
+                      <div style={{ marginTop: 6, padding: '4px 8px', borderRadius: 7, background: '#fef3c7', border: '1px solid #fde68a', fontSize: 11, fontWeight: 700, color: '#92400e' }}>
+                        ⚠️ {isZh ? '天文台生效警告：' : 'HKO Warning: '}
+                        {weatherSuite.warnings.map((w) => w.name).join(' · ')}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Nearby Traffic Incidents / Accidents / Burst Mains */}
+                  {incList.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div className="section-title" style={{ marginBottom: 2 }}>
+                        <span style={{ color: '#dc2626' }}>
+                          🚨 {isZh ? `附近交通意外 / 特別交通消息 (${nearby.nearbyIncidents.length})` : `Nearby Traffic Incidents (${nearby.nearbyIncidents.length})`}
+                        </span>
+                      </div>
+                      {incList.map((it) => {
+                        const isCleared = it.kind === 'cleared';
+                        const badgeCol = isCleared
+                          ? '#16a34a'
+                          : it.kind === 'accident'
+                          ? '#dc2626'
+                          : it.kind === 'water_burst'
+                          ? '#0284c7'
+                          : it.kind === 'closure'
+                          ? '#ea580c'
+                          : '#4f46e5';
+                        const badgeLbl = isCleared
+                          ? (isZh ? '✅ 已解封' : '✅ Re-opened')
+                          : it.kind === 'accident'
+                          ? (isZh ? '🚨 交通意外' : '🚨 Accident')
+                          : it.kind === 'water_burst'
+                          ? (isZh ? '💦 爆水管' : '💦 Water Burst')
+                          : it.kind === 'closure'
+                          ? (isZh ? '⛔ 封路/改道' : '⛔ Closure')
+                          : (isZh ? '📢 交通消息' : '📢 Notice');
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            className="child-row"
+                            onClick={() => onFocusPoi(it.lat, it.lng, 'traffic_incidents', it)}
+                            style={{
+                              alignItems: 'flex-start',
+                              textAlign: 'left',
+                              borderColor: isCleared ? '#bbf7d0' : '#fca5a5',
+                              background: isCleared ? '#f0fdf4' : '#fef2f2',
+                            }}
+                          >
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 3 }}>
+                                <span style={{ background: `${badgeCol}1a`, color: badgeCol, fontWeight: 800, fontSize: 10, padding: '1px 6px', borderRadius: 999 }}>
+                                  {badgeLbl}
+                                </span>
+                                <span className="num" style={{ fontSize: 10.5, fontWeight: 700, color: badgeCol }}>
+                                  {formatDist(it.distKm)}
+                                </span>
+                              </div>
+                              {it.matchedLocation && (
+                                <div style={{ fontSize: 10.5, fontWeight: 700, color: '#0f172a', marginBottom: 2 }}>
+                                  📍 {it.matchedLocation}
+                                </div>
+                              )}
+                              <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.4, color: '#1e293b' }}>
+                                {isZh ? it.zh : it.en}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : showDetailed ? (
+                    <div className="stat-card" style={{ fontSize: 11.5, color: '#15803d', background: '#f0fdf4', borderColor: '#bbf7d0' }}>
+                      🟢 {isZh ? '附近 5 公里內暫無嚴重交通意外或封路通報' : 'No active traffic accidents within 5 km'}
+                    </div>
+                  ) : null}
+
+                  {/* Nearby WSD Water Suspensions (Full Affected Address & Range) */}
+                  {waterList.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div className="section-title" style={{ marginBottom: 2 }}>
+                        <span style={{ color: '#0284c7' }}>
+                          🚰 {isZh ? `附近水務署停水範圍 (${nearby.nearbyWater.length})` : `Nearby Water Suspensions (${nearby.nearbyWater.length})`}
+                        </span>
+                      </div>
+                      {waterList.map((w) => {
+                        const isEm = w.natureEn === 'Emergency';
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            className="child-row"
+                            onClick={() => onFocusPoi(w.lat, w.lng, 'water_suspensions', { ...w, zh: `${w.districtZh} ${w.waterTypeZh}停水`, en: `${w.districtEn} Water Suspension` })}
+                            style={{
+                              alignItems: 'flex-start',
+                              textAlign: 'left',
+                              borderColor: isEm ? '#fca5a5' : '#7dd3fc',
+                              background: isEm ? '#fef2f2' : '#f0f9ff',
+                            }}
+                          >
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 3 }}>
+                                <span style={{ background: isEm ? '#dc2626' : '#0284c7', color: '#fff', fontWeight: 800, fontSize: 10, padding: '1px 6px', borderRadius: 999 }}>
+                                  🚰 {isZh ? `${w.waterTypeZh || '食水'} · ${w.natureZh || '停水'}` : `${w.waterTypeEn || 'Water'} · ${w.natureEn || 'Suspension'}`}
+                                </span>
+                                <span className="num" style={{ fontSize: 10.5, fontWeight: 700, color: '#0369a1' }}>
+                                  {formatDist(w.distKm)}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0c4a6e', lineHeight: 1.45 }}>
+                                {isZh ? `影響範圍：${w.addrZh}` : `Range: ${w.addrEn}`}
+                              </div>
+                              <div className="num" style={{ fontSize: 10.5, color: '#0369a1', marginTop: 2 }}>
+                                ⏰ {w.startTime || '—'} → {w.resumeTime || (isZh ? '待更新' : 'TBA')} · {isZh ? w.statusZh : w.statusEn}
+                              </div>
+                              {w.causeZh && (
+                                <div style={{ fontSize: 10, color: '#475569', marginTop: 1 }}>
+                                  {isZh ? `原因：${w.causeZh} · ` : `Cause: ${w.causeEn} · `}☎️ WSD 2824 5000
+                                </div>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : showDetailed ? (
+                    <div className="stat-card" style={{ fontSize: 11.5, color: '#0369a1', background: '#f0f9ff', borderColor: '#bae6fd' }}>
+                      💧 {isZh ? '附近暫無水務署停水範圍通知（24h 熱線 2824 5000）' : 'No WSD water suspensions nearby (Hotline: 2824 5000)'}
+                    </div>
+                  ) : null}
+
+                  {/* Nearby Power Outages / Grid Monitor */}
+                  {powerList.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div className="section-title" style={{ marginBottom: 2 }}>
+                        <span style={{ color: '#b45309' }}>
+                          ⚡ {isZh ? `附近電力事故 (${nearby.nearbyPower.length})` : `Nearby Power Outages (${nearby.nearbyPower.length})`}
+                        </span>
+                      </div>
+                      {powerList.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="child-row"
+                          onClick={() => onFocusPoi(p.lat, p.lng, 'power_outages', p)}
+                          style={{ alignItems: 'flex-start', textAlign: 'left', borderColor: '#fde047', background: '#fefce8' }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+                              <span style={{ fontWeight: 800, fontSize: 10.5, color: '#854d0e' }}>⚡ {p.provider || (isZh ? '供電事故' : 'Power Alert')}</span>
+                              <span className="num" style={{ fontSize: 10.5, fontWeight: 700, color: '#b45309' }}>{formatDist(p.distKm)}</span>
+                            </div>
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#713f12' }}>{isZh ? p.zh : p.en}</div>
+                            {p.desc && <div style={{ fontSize: 10.5, color: '#854d0e', marginTop: 1 }}>{p.desc}</div>}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : showDetailed ? (
+                    <div className="stat-card" style={{ fontSize: 11.5, color: '#854d0e', background: '#fefce8', borderColor: '#fde68a' }}>
+                      <div style={{ fontWeight: 700 }}>
+                        🟢 {isZh ? '附近供電網運作正常 · 暫無停電通報' : 'Power grid operating normally nearby'}
+                      </div>
+                      <div style={{ fontSize: 10.5, marginTop: 3 }}>
+                        ☎️ {isZh ? '中電緊急熱線 ' : 'CLP '}<a href="tel:27288333" style={{ fontWeight: 700, color: '#854d0e' }}>2728 8333</a>
+                        {' · '}
+                        {isZh ? '港燈緊急熱線 ' : 'HKE '}<a href="tel:25554999" style={{ fontWeight: 700, color: '#854d0e' }}>2555 4999</a>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Nearby TD Roadworks */}
+                  {rwList.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div className="section-title" style={{ marginBottom: 2 }}>
+                        <span style={{ color: '#b45309' }}>
+                          🚧 {isZh ? `附近道路維修工程 (${nearby.nearbyRoadworks.length})` : `Nearby Roadworks (${nearby.nearbyRoadworks.length})`}
+                        </span>
+                      </div>
+                      {rwList.map((rw) => (
+                        <button
+                          key={rw.id}
+                          type="button"
+                          className="child-row"
+                          onClick={() => onFocusPoi(rw.lat, rw.lng, 'roadworks', rw)}
+                          style={{ alignItems: 'flex-start', textAlign: 'left', borderColor: '#fcd34d', background: '#fffbeb' }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+                              <span style={{ fontWeight: 700, fontSize: 11.5, color: '#78350f' }}>🚧 {isZh ? rw.zh : rw.en}</span>
+                              <span className="num" style={{ fontSize: 10.5, fontWeight: 700, color: '#b45309' }}>{formatDist(rw.distKm)}</span>
+                            </div>
+                            {(rw.locDetailZh || rw.locDetailEn) && (
+                              <div style={{ fontSize: 10.5, color: '#92400e' }}>{isZh ? rw.locDetailZh : rw.locDetailEn}</div>
+                            )}
+                            {(rw.start || rw.end) && (
+                              <div className="num" style={{ fontSize: 10, color: '#78350f', marginTop: 1 }}>{rw.start || ''} → {rw.end || ''}</div>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Nearest HKO Live Webcam (in Alerts view) */}
+                  {showDetailed && nearby.nearbyCams?.[0] && (
+                    <div className="stat-card" style={{ padding: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, fontWeight: 700, marginBottom: 5 }}>
+                        <span>📷 {isZh ? `最近天文台實時鏡頭：${nearby.nearbyCams[0].zh}` : `Nearest HKO Cam: ${nearby.nearbyCams[0].en}`}</span>
+                        <span className="num" style={{ fontSize: 10.5, color: '#0369a1' }}>{formatDist(nearby.nearbyCams[0].distKm)}</span>
+                      </div>
+                      <img
+                        src={`${nearby.nearbyCams[0].url}?t=${Math.floor(Date.now() / 60000)}`}
+                        alt={nearby.nearbyCams[0].zh}
+                        style={{ width: '100%', height: 115, objectFit: 'cover', borderRadius: 7, display: 'block', background: '#0f172a' }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* === TRANSPORT (WITH DIRECT LIVE ROUTES & SCHEDULES) === */}
             {(tab === 'all' || tab === 'transport') && (

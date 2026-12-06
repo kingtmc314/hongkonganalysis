@@ -77,22 +77,25 @@ export default function CityAlertsDrawer({
               </div>
             ) : (
               incidents.map((it) => {
-                const badgeCol =
-                  it.kind === 'accident'
-                    ? '#dc2626'
-                    : it.kind === 'water_burst'
-                    ? '#0284c7'
-                    : it.kind === 'closure'
-                    ? '#ea580c'
-                    : '#4f46e5';
-                const badgeLbl =
-                  it.kind === 'accident'
-                    ? isZh ? '🚨 交通意外' : '🚨 Accident'
-                    : it.kind === 'water_burst'
-                    ? isZh ? '💦 爆水管/封路' : '💦 Water Burst'
-                    : it.kind === 'closure'
-                    ? isZh ? '🚧 緊急維修/封路' : '🚧 Closure'
-                    : isZh ? '📢 交通公告' : '📢 Notice';
+                const isCleared = it.kind === 'cleared';
+                const badgeCol = isCleared
+                  ? '#16a34a'
+                  : it.kind === 'accident'
+                  ? '#dc2626'
+                  : it.kind === 'water_burst'
+                  ? '#0284c7'
+                  : it.kind === 'closure'
+                  ? '#ea580c'
+                  : '#4f46e5';
+                const badgeLbl = isCleared
+                  ? isZh ? '✅ 已解封' : '✅ Re-opened'
+                  : it.kind === 'accident'
+                  ? isZh ? '🚨 交通意外' : '🚨 Accident'
+                  : it.kind === 'water_burst'
+                  ? isZh ? '💦 爆水管/封路' : '💦 Water Burst'
+                  : it.kind === 'closure'
+                  ? isZh ? '🚧 緊急維修/封路' : '🚧 Closure'
+                  : isZh ? '📢 交通公告' : '📢 Notice';
                 return (
                   <button
                     key={it.id}
@@ -101,10 +104,13 @@ export default function CityAlertsDrawer({
                     style={{ alignItems: 'flex-start', textAlign: 'left' }}
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, flexWrap: 'wrap' }}>
                         <span style={{ background: `${badgeCol}18`, color: badgeCol, fontWeight: 800, fontSize: 10, padding: '1px 6px', borderRadius: 999 }}>
                           {badgeLbl}
                         </span>
+                        {it.matchedLocation && (
+                          <span style={{ fontSize: 10, fontWeight: 700, color: '#0f172a' }}>📍 {it.matchedLocation}</span>
+                        )}
                         {it.refDate && <span className="num" style={{ fontSize: 10, color: 'var(--text-muted)' }}>{it.refDate}</span>}
                       </div>
                       <div style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.4 }}>{it.zh}</div>

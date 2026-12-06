@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   Clock,
@@ -6,24 +6,41 @@ import {
   LocateFixed,
   MapPin,
   Navigation,
-  TrainFront,
   X,
 } from 'lucide-react';
 import { DISTRICTS, SUBDISTRICTS } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
-import { planHongKongJourney } from '../utils/journeyPlanner';
+import { planHongKongJourney, resolveJourneyRealGeometry } from '../utils/journeyPlanner';
 
 export default function JourneyPlannerDrawer({
   lang,
   userLocation,
   busStops,
   gmbStops,
+  mtrGeoJson: mtrGeoJsonProp,
   initialDest,
   onSetJourneyOverlay,
   onLocateMe,
   onClose,
 }) {
   const isZh = lang === 'zh';
+
+  // Lazy-load curved MTR GeoJSON tracks for exact per-line rail stitching
+  const [loadedMtrGeo, setLoadedMtrGeo] = useState(null);
+  const mtrGeoJson = mtrGeoJsonProp || loadedMtrGeo;
+  useEffect(() => {
+    if (mtrGeoJsonProp || loadedMtrGeo) return;
+    let cancelled = false;
+    fetch('./data/hk-mtr-routes.geojson?v=6')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((geo) => {
+        if (!cancelled && geo) setLoadedMtrGeo(geo);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [mtrGeoJsonProp, loadedMtrGeo]);
 
   // Quick-searchable HK landmarks, MTR stations, districts & subdistricts
   const places = useMemo(() => {
@@ -40,8 +57,8 @@ export default function JourneyPlannerDrawer({
     out.push(
       { id: 'hkia', zh: '香港國際機場 (一號客運大樓)', en: 'HK International Airport (T1)', lat: 22.3145, lng: 113.9365 },
       { id: 'hzmb', zh: '港珠澳大橋香港口岸', en: 'HZMB HK Port', lat: 22.3164, lng: 113.9511 },
-      { id: 'szb', zh: '深圳灣口岸', en: 'Shenzhen Bay Control Point', lat: 22.4995, lng: 113.9448 },
-      { id: 'hyw', zh: '香園圍 / 蓮塘口岸', en: 'Heung Yuen Wai Control Point', lat: 22.5535, lng: 114.1526 },
+      { id: 'szb', zh: '深圳灣口岸', en: 'Shenzhen Bay Control Point', lat: 22.50155, lng: 113.94518 },
+      { id: 'hyw', zh: '香園圍 / 蓮塘口岸', en: 'Heung Yuen Wai Control Point', lat: 22.55188, lng: 114.15386 },
       { id: 'wek', zh: '香港高鐵西九龍站', en: 'West Kowloon High Speed Rail', lat: 22.3035, lng: 114.1652 }
     );
     return out;
@@ -64,6 +81,9 @@ export default function JourneyPlannerDrawer({
   const [pickingFor, setPickingFor] = useState(null); // null | 'origin' | 'dest'
   const [placeQuery, setPlaceQuery] = useState('');
   const [selectedPlanId, setSelectedPlanId] = useState(null);
+  const [resolvedMap, setResolvedMap] = useState({});
+  const [resolvingKey, setResolvingKey] = useState(null);
+  const resolvedRef = useRef({});
 
   useEffect(() => {
     if (initialDest) {
@@ -88,12 +108,40 @@ export default function JourneyPlannerDrawer({
     [origin, dest, busStops, gmbStops, lang]
   );
 
+  const buildPlanKey = (p) =>
+    `${origin?.lat?.toFixed(5)},${origin?.lng?.toFixed(5)}|${dest?.lat?.toFixed(5)},${dest?.lng?.toFixed(5)}|${p.id}|${mtrGeoJson ? '1' : '0'}|${lang}`;
+
   useEffect(() => {
     if (!plans.length) return;
     const chosen = plans.find((p) => p.id === selectedPlanId) || plans[0];
     setSelectedPlanId(chosen.id);
+
+    const k = buildPlanKey(chosen);
+    const cached = resolvedRef.current[k];
+    if (cached) {
+      onSetJourneyOverlay?.({ origin, dest, plan: cached });
+      return;
+    }
+
     onSetJourneyOverlay?.({ origin, dest, plan: chosen });
-  }, [plans, selectedPlanId, origin, dest, onSetJourneyOverlay]);
+    let cancelled = false;
+    setResolvingKey(k);
+    resolveJourneyRealGeometry(chosen, { mtrGeoJson, lang })
+      .then((resolved) => {
+        if (cancelled) return;
+        resolvedRef.current[k] = resolved;
+        setResolvedMap((prev) => ({ ...prev, [k]: resolved }));
+        setResolvingKey((cur) => (cur === k ? null : cur));
+        onSetJourneyOverlay?.({ origin, dest, plan: resolved });
+      })
+      .catch(() => {
+        if (!cancelled) setResolvingKey((cur) => (cur === k ? null : cur));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [plans, selectedPlanId, origin, dest, mtrGeoJson, lang, onSetJourneyOverlay]);
 
   const handleClose = () => {
     onSetJourneyOverlay?.(null);
@@ -235,8 +283,11 @@ export default function JourneyPlannerDrawer({
                 : `${plans.length} multimodal options (walk + transit + fare)`}
             </div>
 
-            {plans.map((p) => {
+            {plans.map((rawPlan) => {
+              const k = buildPlanKey(rawPlan);
+              const p = resolvedMap[k] || rawPlan;
               const active = p.id === selectedPlanId;
+              const isResolving = resolvingKey === k;
               return (
                 <div
                   key={p.id}
@@ -267,14 +318,25 @@ export default function JourneyPlannerDrawer({
 
                   <div style={{ fontSize: 12, fontWeight: 600, marginTop: 4 }}>{p.summary}</div>
 
-                  {p.walkMins > 0 && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: '#0d9488', fontWeight: 700, marginTop: 4 }}>
-                      <Footprints size={11} />
-                      <span>
-                        {isZh ? `共步行約 ${p.walkMins} 分鐘 (${p.walkMeters}m)` : `Total walk ${p.walkMins}m (${p.walkMeters}m)`}
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                    {p.walkMins > 0 && (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: '#0d9488', fontWeight: 700 }}>
+                        <Footprints size={11} />
+                        <span>
+                          {isZh ? `共步行約 ${p.walkMins} 分鐘 (${p.walkMeters}m)` : `Total walk ${p.walkMins}m (${p.walkMeters}m)`}
+                        </span>
+                      </div>
+                    )}
+                    {isResolving ? (
+                      <span style={{ fontSize: 10, fontWeight: 700, color: '#0369a1', background: '#e0f2fe', padding: '1px 6px', borderRadius: 999 }}>
+                        {isZh ? '⏳ 計算真實路線中…' : '⏳ Routing real path…'}
                       </span>
-                    </div>
-                  )}
+                    ) : p.geometrySource === 'real' ? (
+                      <span style={{ fontSize: 10, fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '1px 6px', borderRadius: 999 }}>
+                        {isZh ? '🛣️ 已貼合真實路面/鐵路' : '🛣️ Real Road & Rail'}
+                      </span>
+                    ) : null}
+                  </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--border-subtle)' }}>
                     {p.steps.map((s, idx) => (

@@ -1,11 +1,57 @@
-export const APP_VERSION = 'v3.1.0';
+export const APP_VERSION = 'v3.2.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.1.0',
+    version: 'v3.2.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '導覽列架構重塑 · 精準路網/海道/突發座標 · 巴士目的地分區 · 口岸統一優化',
+    titleEn: 'Navbar Restructure, Exact Road/Sea/Incident Routing, Bus Area Filters & Border Hub Unification',
+    highlightsZh: '重構 6 大導覽分頁及下拉選單、實時車輛按交通圖層連動且嚴格貼合路軌與海上航道、49 條渡輪零穿越陸地、所有巴士站支援目的地分區篩選與分組、4 級交通意外精準地理編碼及整合口岸接駁卡片。',
+    highlightsEn: 'Restructured 6-item dropdown navigation, transit-layer-linked & path-locked live vehicles, zero-land-crossing ferries, destination-area grouping at all bus stops, 4-tier HK incident geocoding, and unified border transit cards.',
+    items: [
+      {
+        type: 'feat',
+        zh: '頂部導覽列架構重塑與 KPI 修復：簡化為 6 大導覽（互動地圖、交通出行 ▾、城市監察 ▾、多區對比、智能選區、排名數據），修復英文 Border Pax 顯示為 1.04M、顯示天文台當日高低氣溫範圍，並統一單行防裁切 KPI 膠囊。',
+        en: 'Restructured 6-tab TopBar with Transit & City Live dropdown popovers, fixed Border Pax formatting (1.04M), live HKO min-max temperature range, and compact non-clipping KPI chips.',
+      },
+      {
+        type: 'feat',
+        zh: '附近實時安全與停水電預警：「實時定位 · 附近所有設施」新增「🚨 附近突發」分頁、4 格安全速覽（停水範圍/停電/交通意外/工程）及一鍵在地圖繪製影響範圍半徑光環。',
+        en: 'Added Nearby Safety & Utility Alerts tab and 4-tile monitor (Water Suspensions, Power Outages, Traffic Accidents, Roadworks) with 1-click affected-zone radius halos.',
+      },
+      {
+        type: 'fix',
+        zh: '全港 49 條渡輪航線零穿越陸地 & 口岸巴士站修正：使用 hk-18-districts 精確海岸線多邊形 A* 重算海道（0/49 條穿過陸地）；修正深圳灣嶼巴 152 等飄浮座標並合併 7 大口岸巴士總站為精確交匯處座標。',
+        en: 'Rebuilt all 49 ferry fairways via exact vector-coastline A* (0/49 land crossings) and merged misplaced border port bus stops onto exact PTI coordinates.',
+      },
+      {
+        type: 'fix',
+        zh: '實時推算車輛改用道路/路軌鎖定 + 跟隨已開交通圖層：僅推算地圖上目前開啟的圖層（港鐵/輕鐵/巴士/小巴/電車/渡輪），並嚴格沿彎曲鐵路及上游街道插值移動。',
+        en: 'Live estimated vehicles now follow enabled transit layers (MTR/LRT/Bus/GMB/Tram/Ferry) and lock onto curved tracks, tramways, ferries, and street segments.',
+      },
+      {
+        type: 'feat',
+        zh: '真實行人路 / 行車路 / 鐵路車程規劃：「車程/步行/車資計算」接入 OSRM 真實步行路網、行車路/過海隧道及分線彎曲港鐵路軌，動態重算步行米數、路面公里數與的士錶費。',
+        en: 'Journey Planner now resolves real footpaths (OSRM routed-foot), roads (routed-car), and per-line curved MTR tracks with recalculated distances, durations, and taxi fares.',
+      },
+      {
+        type: 'feat',
+        zh: '所有巴士站目的地分區功能 & 口岸接駁統一：點擊任何巴士站即可按「目的地分區」篩選/分組路線；修復 12 個出入境口岸接駁交通欄位並統一多模式交通卡片設計。',
+        en: 'Every bus stop detail drawer now groups & filters routes by destination area; fixed and unified border control point connecting transport cards.',
+      },
+      {
+        type: 'fix',
+        zh: '交通意外 4 級精準定位：以首句地標＋政府地理資訊服務 (ALS)＋Nominatim 取代模糊區中心與大範圍隨機偏移，並區分綠色「✅ 已解封」路段。',
+        en: '4-tier incident geocoder combining exact HK landmarks, HK Gov ALS, and Nominatim eliminates cross-district misplacements and marks cleared lanes distinctly.',
+      },
+    ],
+  },
+  {
+    version: 'v3.1.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '城市實時情報 · 專線小巴 · 路線搜尋 · 車程車資 · 全面升級',
     titleEn: 'City Intelligence, Live GMB, Route Search, Journey Planner & Major Upgrades',
     highlightsZh: '加入城市突發停水電/意外/工程監察、9天預報鏡頭、專線小巴、全港路線搜尋、車程車資計算、油站消委會油價、推算車輛位置、自動GPS追蹤及幾何修正。',

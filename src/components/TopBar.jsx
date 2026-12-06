@@ -1,7 +1,8 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
-  BookOpen,
+  ChevronDown,
   CloudSun,
   Compass,
   Fuel,
@@ -12,12 +13,21 @@ import {
   Menu,
   Plane,
   RefreshCw,
-  Search,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { APP_VERSION } from '../data/changelogData';
 import { getAqhiBadgeStyle } from '../utils/metrics';
+
+function formatBorderPax(total, isZh) {
+  if (!total) return '—';
+  if (isZh) {
+    return total >= 10000 ? `${(total / 10000).toFixed(1)}萬` : total.toLocaleString();
+  }
+  if (total >= 1_000_000) return `${(total / 1_000_000).toFixed(2)}M`;
+  if (total >= 1_000) return `${(total / 1_000).toFixed(1)}k`;
+  return total.toLocaleString();
+}
 
 export default function TopBar({
   lang,
@@ -36,15 +46,41 @@ export default function TopBar({
   territorySummary,
   onToggleSidebar,
   onQuickAction,
+  overlays,
+  setOverlays,
+  activeDrawer,
+  onLocateMe,
   onOpenWeatherDrawer,
   onOpenAlertsDrawer,
   onOpenRouteSearch,
   onOpenJourneyPlanner,
+  onOpenRunningDrawer,
+  onOpenAirportDrawer,
+  onOpenBorderDrawer,
   onOpenChangelog,
   hasUnreadVersion,
 }) {
   const isZh = lang === 'zh';
   const aqhiStyle = getAqhiBadgeStyle(territorySummary.avgAqhi);
+  const [openMenu, setOpenMenu] = useState(null); // null | 'transit' | 'monitor'
+  const navRef = useRef(null);
+
+  useEffect(() => {
+    const onDocDown = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   const liveCount =
     2 + // MTR + Bus live APIs
@@ -62,12 +98,19 @@ export default function TopBar({
   const activeWarnings = weatherSuite?.warnings?.length ? weatherSuite.warnings : (liveData?.warnings || []);
   const warningCount = activeWarnings.length;
   const incidents = trafficData?.incidents || [];
-  const latestIncident = incidents.find((i) => i.kind === 'accident' || i.kind === 'closure') || incidents[0] || null;
-  const roadworksCount = trafficData?.roadworks?.length || 0;
+  const activeIncidents = incidents.filter((i) => i.kind !== 'cleared');
+  const latestIncident =
+    activeIncidents.find((i) => i.kind === 'accident' || i.kind === 'water_burst' || i.kind === 'closure') ||
+    activeIncidents[0] ||
+    null;
   const waterCount = cityLive?.waterSuspensions?.length || 0;
   const powerCount = cityLive?.powerOutages?.length || 0;
-  const alertCount = incidents.length + waterCount + powerCount;
-  const topTunnel = (trafficData?.journeyTimes || [])[0] || null;
+  const alertCount = activeIncidents.length + waterCount + powerCount;
+
+  const todayForecast = weatherSuite?.nineDay?.[0];
+  const minT = todayForecast?.forecastMintemp?.value;
+  const maxT = todayForecast?.forecastMaxtemp?.value;
+  const forecastRange = minT != null && maxT != null ? `${minT}–${maxT}°C` : null;
 
   let lowestPetrol = null;
   if (cityLive?.fuelPrices?.byBrand) {
@@ -78,6 +121,21 @@ export default function TopBar({
       }
     });
   }
+
+  const runNavAction = (fn) => {
+    setOpenMenu(null);
+    if (activeView !== 'map') setActiveView('map');
+    fn?.();
+  };
+
+  const toggleOverlay = (key) => {
+    setOpenMenu(null);
+    if (activeView !== 'map') setActiveView('map');
+    setOverlays?.((p) => ({ ...p, [key]: !p[key] }));
+  };
+
+  const transitDrawerActive = ['route', 'journey', 'nearby', 'airport', 'border'].includes(activeDrawer);
+  const monitorDrawerActive = ['alerts', 'weather', 'running'].includes(activeDrawer);
 
   return (
     <>
@@ -98,45 +156,219 @@ export default function TopBar({
             </h1>
             <div className="brand-subtitle">
               {isZh
-                ? '地政地圖 · 港鐵/巴士/航班/口岸實時 · 3區/18區/54分區互聯'
-                : 'LandsD GIS · Live Rail/Bus/Flights/Border · 3R/18D/54Sub'}
+                ? '18區54分區 · 交通實時 · 突發停水電 · 車程車資'
+                : '18D/54Sub · Live Transit · Alerts · Journey Planner'}
             </div>
           </div>
         </div>
 
-        <nav className="nav-tabs" aria-label="Main Views">
+        <nav className="nav-tabs" ref={navRef} aria-label="Main Navigation">
           <button
             id="tab-map"
-            className={`nav-tab ${activeView === 'map' ? 'active' : ''}`}
-            onClick={() => setActiveView('map')}
+            type="button"
+            className={`nav-tab ${activeView === 'map' && !transitDrawerActive && !monitorDrawerActive ? 'active' : ''}`}
+            onClick={() => {
+              setOpenMenu(null);
+              setActiveView('map');
+            }}
           >
-            <MapIcon size={15} />
+            <MapIcon size={14} />
             <span>{isZh ? '互動地圖' : 'Map'}</span>
           </button>
+
+          {/* Transit Dropdown */}
+          <div className="nav-dropdown-wrap">
+            <button
+              id="tab-transit-menu"
+              type="button"
+              className={`nav-tab ${openMenu === 'transit' || transitDrawerActive ? 'active' : ''}`}
+              onClick={() => setOpenMenu((m) => (m === 'transit' ? null : 'transit'))}
+              aria-expanded={openMenu === 'transit'}
+            >
+              <Compass size={14} />
+              <span>{isZh ? '交通出行' : 'Transit'}</span>
+              <ChevronDown size={12} />
+            </button>
+            {openMenu === 'transit' && (
+              <div className="nav-dropdown-menu" role="menu">
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'route' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenRouteSearch)}
+                >
+                  <span>🔍 {isZh ? '搜尋全港路線 (2,296+)' : 'Search All Routes'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'journey' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenJourneyPlanner)}
+                >
+                  <span>🧭 {isZh ? '車程 / 步行 / 車資計算' : 'Journey, Walk & Fare'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'nearby' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onLocateMe)}
+                >
+                  <span>📍 {isZh ? '我的實時位置與附近' : 'My Live Location'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${overlays?.live_vehicles ? 'active' : ''}`}
+                  onClick={() => toggleOverlay('live_vehicles')}
+                >
+                  <span>📡 {isZh ? '實時車輛位置 (跟交通圖層)' : 'Live Vehicles (By Layer)'}</span>
+                  <span className={`nav-dropdown-badge ${overlays?.live_vehicles ? 'on' : ''}`}>
+                    {overlays?.live_vehicles ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'airport' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenAirportDrawer)}
+                >
+                  <span>✈️ {isZh ? '香港國際機場航班' : 'HKIA Flights'}</span>
+                  {totalFlights > 0 && <span className="nav-dropdown-badge num">{totalFlights}</span>}
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'border' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenBorderDrawer)}
+                >
+                  <span>🛂 {isZh ? '12 口岸實時人流' : '12 Border Ports'}</span>
+                  {totalBorderPax > 0 && (
+                    <span className="nav-dropdown-badge num">{formatBorderPax(totalBorderPax, isZh)}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${overlays?.trunk_routes ? 'active' : ''}`}
+                  onClick={() => toggleOverlay('trunk_routes')}
+                >
+                  <span>🛣️ {isZh ? '1–10 號公路幹線' : 'Trunk Routes 1–10'}</span>
+                  <span className={`nav-dropdown-badge ${overlays?.trunk_routes ? 'on' : ''}`}>
+                    {overlays?.trunk_routes ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* City Monitor Dropdown */}
+          <div className="nav-dropdown-wrap">
+            <button
+              id="tab-monitor-menu"
+              type="button"
+              className={`nav-tab ${openMenu === 'monitor' || monitorDrawerActive ? 'active' : ''}`}
+              onClick={() => setOpenMenu((m) => (m === 'monitor' ? null : 'monitor'))}
+              aria-expanded={openMenu === 'monitor'}
+            >
+              <CloudSun size={14} />
+              <span>{isZh ? '城市監察' : 'City Live'}</span>
+              {alertCount > 0 && (
+                <span className="nav-tab-badge-alert num">{alertCount}</span>
+              )}
+              <ChevronDown size={12} />
+            </button>
+            {openMenu === 'monitor' && (
+              <div className="nav-dropdown-menu" role="menu">
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'alerts' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenAlertsDrawer)}
+                >
+                  <span>🚨 {isZh ? '交通意外 / 維修 / 停水電' : 'Accidents, Water & Power'}</span>
+                  <span className={`nav-dropdown-badge num ${alertCount > 0 ? 'alert' : ''}`}>
+                    {alertCount}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'weather' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenWeatherDrawer)}
+                >
+                  <span>🌦️ {isZh ? '9 天天氣預報 / 潮汐 / 鏡頭' : '9-Day Forecast & Cams'}</span>
+                  {warningCount > 0 && <span className="nav-dropdown-badge alert">⚠️ {warningCount}</span>}
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${overlays?.petrol_stations || overlays?.ev_chargers ? 'active' : ''}`}
+                  onClick={() => runNavAction(() => onQuickAction?.('energy'))}
+                >
+                  <span>⛽ {isZh ? '油站牌價 & EV 充電站' : 'Fuel Prices & EV'}</span>
+                  <span className={`nav-dropdown-badge ${overlays?.petrol_stations ? 'on' : ''}`}>
+                    {overlays?.petrol_stations ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${overlays?.hospitals ? 'active' : ''}`}
+                  onClick={() => runNavAction(() => onQuickAction?.('hospitals'))}
+                >
+                  <span>🏥 {isZh ? '公/私院急症室 & 夜診' : 'Hospitals & A&E'}</span>
+                  <span className={`nav-dropdown-badge ${overlays?.hospitals ? 'on' : ''}`}>
+                    {overlays?.hospitals ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${overlays?.carparks ? 'active' : ''}`}
+                  onClick={() => runNavAction(() => onQuickAction?.('carparks'))}
+                >
+                  <span>🅿️ {isZh ? '全港實時停車場空位' : 'Live Parking Spaces'}</span>
+                  <span className={`nav-dropdown-badge ${overlays?.carparks ? 'on' : ''}`}>
+                    {overlays?.carparks ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'running' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenRunningDrawer)}
+                >
+                  <span>🏃 {isZh ? '全港跑步徑 / 行山徑' : 'Running & Hiking Trails'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             id="tab-compare"
+            type="button"
             className={`nav-tab ${activeView === 'compare' ? 'active' : ''}`}
-            onClick={() => setActiveView('compare')}
+            onClick={() => {
+              setOpenMenu(null);
+              setActiveView('compare');
+            }}
           >
-            <GitCompareArrows size={15} />
+            <GitCompareArrows size={14} />
             <span>{isZh ? '多區對比' : 'Compare'}</span>
             {compareCount > 0 && <span className="tab-badge">{compareCount}</span>}
           </button>
+
           <button
             id="tab-finder"
+            type="button"
             className={`nav-tab ${activeView === 'finder' ? 'active' : ''}`}
-            onClick={() => setActiveView('finder')}
+            onClick={() => {
+              setOpenMenu(null);
+              setActiveView('finder');
+            }}
           >
-            <Sparkles size={15} />
-            <span>{isZh ? '智能選區' : 'Smart Finder'}</span>
+            <Sparkles size={14} />
+            <span>{isZh ? '智能選區' : 'Finder'}</span>
           </button>
+
           <button
             id="tab-analytics"
+            type="button"
             className={`nav-tab ${activeView === 'analytics' ? 'active' : ''}`}
-            onClick={() => setActiveView('analytics')}
+            onClick={() => {
+              setOpenMenu(null);
+              setActiveView('analytics');
+            }}
           >
-            <BarChart3 size={15} />
-            <span>{isZh ? '排名與實時' : 'Analytics'}</span>
+            <BarChart3 size={14} />
+            <span>{isZh ? '排名數據' : 'Rankings'}</span>
           </button>
         </nav>
 
@@ -150,14 +382,8 @@ export default function TopBar({
             }
           >
             <span className="live-dot" />
-            <span>
-              {loadingLive
-                ? isZh
-                  ? '同步中…'
-                  : 'Syncing…'
-                : isZh
-                ? `實時 ${liveCount}/8 源`
-                : `Live ${liveCount}/8 APIs`}
+            <span className="num">
+              {loadingLive ? (isZh ? '同步' : 'Sync') : `${liveCount}/8`}
             </span>
           </div>
 
@@ -167,7 +393,7 @@ export default function TopBar({
               type="button"
               className="btn btn-sm ver-badge-btn"
               onClick={() => onOpenChangelog('changelog')}
-              title={isZh ? `查看版本歷程 (${APP_VERSION}) 及使用說明書` : `View Changelog (${APP_VERSION}) & User Guide`}
+              title={isZh ? `查看版本歷程 (${APP_VERSION}) 及使用說明書` : `Changelog (${APP_VERSION}) & User Guide`}
             >
               <History size={13} />
               <span className="num">{APP_VERSION}</span>
@@ -175,290 +401,172 @@ export default function TopBar({
             </button>
           )}
 
-          {onOpenChangelog && (
-            <button
-              id="btn-user-guide"
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onOpenChangelog('guide')}
-              title={isZh ? '點用？打開網站使用說明書' : 'Open User Manual'}
-            >
-              <BookOpen size={13} color="#0284c7" />
-              <span>{isZh ? '說明書' : 'Guide'}</span>
-            </button>
-          )}
-
           <button
             id="btn-refresh-live"
+            type="button"
             className="btn btn-sm"
             onClick={onRefreshLive}
             disabled={loadingLive}
             title={isZh ? '重新載入官方實時數據' : 'Refresh HK Gov Live Data'}
+            style={{ padding: '4px 7px' }}
           >
-            <RefreshCw size={14} className={loadingLive ? 'spin' : ''} />
-            <span>{isZh ? '更新' : 'Refresh'}</span>
+            <RefreshCw size={13} className={loadingLive ? 'spin' : ''} />
           </button>
 
           <button
             id="btn-lang-toggle"
+            type="button"
             className="btn btn-sm"
             onClick={() => setLang(isZh ? 'en' : 'zh')}
           >
-            <Globe size={14} />
+            <Globe size={13} />
             <span>{isZh ? 'EN' : '繁中'}</span>
           </button>
         </div>
       </header>
 
-      {/* Interactive Live Command Ribbon — 1-Click Jump to Any Live Module */}
+      {/* Unified Compact KPI Strip — Non-Clipping Live Chips */}
       <div className="kpi-ribbon" aria-label="Hong Kong Live Indicators">
         <button
           type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('population')}
-          title={isZh ? '點擊切換人口熱力圖' : 'Switch to Population Map'}
+          className="kpi-chip"
+          onClick={() => runNavAction(onOpenWeatherDrawer)}
+          title={isZh ? '打開香港天文台 9 天天氣預報、警告與鏡頭' : 'Open HKO 9-Day Forecast & Webcams'}
         >
-          <span className="kpi-label">{isZh ? '全港人口' : 'HK Pop.'}</span>
-          <span className="kpi-value num">
-            {(territorySummary.totalPop / 1_000_000).toFixed(2)}M
-          </span>
-        </button>
-        <div className="kpi-divider" />
-
-        <button
-          type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('weather')}
-          title={isZh ? '點擊顯示天文台實時氣溫站' : 'Toggle HKO Live Weather'}
-        >
-          <span className="kpi-label">{isZh ? '天文台氣溫' : 'Live Temp'}</span>
+          <CloudSun size={12} color="#0284c7" />
+          <span className="kpi-label">{isZh ? '氣溫' : 'Temp'}</span>
           <span className="kpi-value num">
             {territorySummary.avgTemp != null ? `${territorySummary.avgTemp}°C` : '—'}
           </span>
-          {liveData?.humidity != null && (
-            <span className="kpi-label num">({liveData.humidity}%)</span>
+          {forecastRange && (
+            <span className="kpi-sub num">{forecastRange}</span>
           )}
         </button>
-        <div className="kpi-divider" />
 
         <button
           type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('aqhi')}
-          title={isZh ? '點擊顯示環保署空氣質素站' : 'Toggle EPD AQHI'}
+          className="kpi-chip"
+          onClick={() => runNavAction(() => onQuickAction?.('aqhi'))}
+          title={isZh ? '點擊顯示環保署空氣質素站' : 'Toggle EPD AQHI Stations'}
         >
-          <span className="kpi-label">{isZh ? '空氣 AQHI' : 'Avg AQHI'}</span>
+          <span className="kpi-label">AQHI</span>
           <span
             className="kpi-value num"
             style={{
               background: aqhiStyle.bg,
               color: aqhiStyle.color,
-              padding: '1px 7px',
-              borderRadius: '4px',
-              fontSize: '11.5px',
+              padding: '0 6px',
+              borderRadius: 4,
+              fontSize: 11,
             }}
           >
             {territorySummary.avgAqhi != null
-              ? `${territorySummary.avgAqhi} · ${isZh ? aqhiStyle.label_zh : aqhiStyle.label_en}`
+              ? `${territorySummary.avgAqhi}·${isZh ? aqhiStyle.label_zh : aqhiStyle.label_en}`
               : '—'}
           </span>
         </button>
-        <div className="kpi-divider" />
 
         <button
           type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('hospitals')}
-          title={isZh ? '點擊顯示公立及私家醫院' : 'Show Public & Private Hospitals'}
+          className="kpi-chip"
+          onClick={() => runNavAction(() => onQuickAction?.('hospitals'))}
+          title={isZh ? '顯示公立及私家醫院急症室輪候' : 'Show Public & Private Hospitals'}
         >
-          <span className="kpi-label">{isZh ? '急症輪候' : 'Avg A&E'}</span>
+          <span className="kpi-label">{isZh ? '急症' : 'A&E'}</span>
           <span className="kpi-value num" style={{ color: '#b91c1c' }}>
-            {territorySummary.avgAedWaitHrs != null
-              ? `${territorySummary.avgAedWaitHrs}h`
-              : '—'}
+            {territorySummary.avgAedWaitHrs != null ? `${territorySummary.avgAedWaitHrs}h` : '—'}
           </span>
         </button>
-        <div className="kpi-divider" />
 
         <button
           type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('airport')}
-          title={isZh ? '點擊打開香港國際機場實時航班及巴士樞紐' : 'Open HKIA Live Flights & Buses'}
+          className="kpi-chip"
+          onClick={() => runNavAction(onOpenAlertsDrawer)}
+          title={isZh ? '查看全港意外、道路維修、停水、停電通知' : 'View Live Traffic, Water & Power Alerts'}
         >
-          <Plane size={12} color="#0369a1" />
-          <span className="kpi-label">{isZh ? '今日航班' : 'Flights'}</span>
-          <span className="kpi-value num" style={{ color: '#0369a1' }}>
-            {totalFlights ? `${totalFlights}` : '—'}
-          </span>
-        </button>
-        <div className="kpi-divider" />
-
-        <button
-          type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('border')}
-          title={isZh ? '點擊打開全港出入境口岸實時輪候與人流' : 'Open Border Control Points Live Flow'}
-        >
-          <ShieldCheck size={12} color="#0f766e" />
-          <span className="kpi-label">{isZh ? '口岸人流' : 'Border Pax'}</span>
-          <span className="kpi-value num" style={{ color: '#0f766e' }}>
-            {totalBorderPax ? `${(totalBorderPax / 10000).toFixed(1)}${isZh ? '萬' : '0k'}` : '—'}
-          </span>
-        </button>
-        <div className="kpi-divider" />
-
-        <button
-          type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('carparks')}
-          title={isZh ? '點擊顯示全港實時停車場空位' : 'Show Live Carparks'}
-        >
-          <span className="kpi-label">{isZh ? '實時車位' : 'Live Park'}</span>
-          <span className="kpi-value num">
-            {territorySummary.totalParking != null
-              ? territorySummary.totalParking.toLocaleString()
-              : '—'}
-          </span>
-        </button>
-        <div className="kpi-divider" />
-
-        <button
-          type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onOpenWeatherDrawer?.()}
-          title={isZh ? '打開香港天文台 9 天天氣預報、警告與鏡頭' : 'Open HKO 9-Day Weather Forecast & Cams'}
-        >
-          <CloudSun size={12} color="#0284c7" />
-          <span className="kpi-label">{isZh ? '9天預報' : '9-Day'}</span>
-          <span className="kpi-value num" style={{ color: warningCount > 0 ? '#b45309' : '#0284c7' }}>
-            {warningCount > 0 ? `⚠️ ${warningCount}` : (isZh ? '查看' : 'View')}
-          </span>
-        </button>
-        <div className="kpi-divider" />
-
-        <button
-          type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onOpenAlertsDrawer?.()}
-          title={isZh ? '打開交通意外、道路維修、停水、停電即時監察' : 'Open Live Traffic, Water & Power Alerts'}
-        >
-          <AlertTriangle size={12} color={alertCount > 0 ? '#dc2626' : '#64748b'} />
-          <span className="kpi-label">{isZh ? '意外/停水電' : 'Alerts'}</span>
+          <AlertTriangle size={12} color={alertCount > 0 ? '#dc2626' : '#0f766e'} />
+          <span className="kpi-label">{isZh ? '突發' : 'Alerts'}</span>
           <span className="kpi-value num" style={{ color: alertCount > 0 ? '#dc2626' : '#0f766e' }}>
             {alertCount}
           </span>
         </button>
-        <div className="kpi-divider" />
 
         <button
           type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('energy')}
-          title={isZh ? '顯示全港油站、消委會牌價及 EV 充電站' : 'Show Petrol Stations & EV Chargers'}
+          className="kpi-chip"
+          onClick={() => runNavAction(() => (onOpenAirportDrawer ? onOpenAirportDrawer() : onQuickAction?.('airport')))}
+          title={isZh ? '打開香港國際機場實時航班及巴士樞紐' : 'Open HKIA Live Flights'}
+        >
+          <Plane size={12} color="#0369a1" />
+          <span className="kpi-label">{isZh ? '航班' : 'Flights'}</span>
+          <span className="kpi-value num" style={{ color: '#0369a1' }}>
+            {totalFlights || '—'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-chip"
+          onClick={() => runNavAction(() => (onOpenBorderDrawer ? onOpenBorderDrawer() : onQuickAction?.('border')))}
+          title={isZh ? '打開 12 口岸實時出入境人流' : 'Open 12 Border Ports Live Flow'}
+        >
+          <ShieldCheck size={12} color="#0f766e" />
+          <span className="kpi-label">{isZh ? '口岸' : 'Border'}</span>
+          <span className="kpi-value num" style={{ color: '#0f766e' }}>
+            {formatBorderPax(totalBorderPax, isZh)}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-chip"
+          onClick={() => runNavAction(() => onQuickAction?.('carparks'))}
+          title={isZh ? '顯示全港實時停車場空位' : 'Show Live Carpark Vacancies'}
+        >
+          <span className="kpi-label">{isZh ? '車位' : 'Park'}</span>
+          <span className="kpi-value num">
+            {territorySummary.totalParking != null ? territorySummary.totalParking.toLocaleString() : '—'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-chip"
+          onClick={() => runNavAction(() => onQuickAction?.('energy'))}
+          title={isZh ? '顯示全港油站、消委會牌價及 EV 充電站' : 'Show Petrol & EV Stations'}
         >
           <Fuel size={12} color="#ea580c" />
-          <span className="kpi-label">{isZh ? '無鉛油價' : 'Petrol'}</span>
+          <span className="kpi-label">{isZh ? '油價' : 'Fuel'}</span>
           <span className="kpi-value num" style={{ color: '#ea580c' }}>
-            {lowestPetrol ? `$${lowestPetrol.toFixed(2)}/L` : '211站'}
-          </span>
-        </button>
-        <div className="kpi-divider" />
-
-        <button
-          type="button"
-          className="kpi-item kpi-btn"
-          onClick={() => onQuickAction?.('finder')}
-          title={isZh ? '點擊打開買樓/租樓預算與校網選區器' : 'Open Smart Property & School Net Finder'}
-        >
-          <span className="kpi-label">{isZh ? '呎價 / 選區' : 'Price / Finder'}</span>
-          <span className="kpi-value num">
-            HK${territorySummary.avgPriceSqft.toLocaleString()} ({territorySummary.avgYield}%)
+            {lowestPetrol ? `$${lowestPetrol.toFixed(2)}` : '211站'}
           </span>
         </button>
 
-        {activeWarnings.length > 0 && (
-          <>
-            <div className="kpi-divider" />
-            <button
-              type="button"
-              className="kpi-item kpi-btn"
-              onClick={() => onOpenWeatherDrawer?.()}
-            >
-              <span className="warn-chip">
-                <AlertTriangle size={12} />
-                {activeWarnings.map((w) => w.name).join(' · ')}
-              </span>
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Live City & Traffic Ticker Strip */}
-      <div className="city-ticker" aria-label="Live City Alerts & Transit Ticker">
-        <button
-          type="button"
-          className="city-ticker-item ticker-action"
-          onClick={() => onOpenRouteSearch?.()}
-        >
-          <Search size={11} />
-          <span>{isZh ? '全港搜尋路線 (2,296)' : 'Search Routes'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="city-ticker-item ticker-action"
-          onClick={() => onOpenJourneyPlanner?.()}
-        >
-          <Compass size={11} />
-          <span>{isZh ? '車程/步行/車資計算' : 'Journey & Fare'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="city-ticker-item"
-          onClick={() => onOpenAlertsDrawer?.()}
-          style={{ color: incidents.length > 0 ? '#dc2626' : '#0f766e' }}
-        >
-          <span>
-            {latestIncident
-              ? `🚨 ${isZh ? '特別交通：' : 'Traffic: '}${latestIncident.zh || latestIncident.en}`
-              : `🟢 ${isZh ? '全港主幹道交通消息正常' : 'Traffic News Normal'}`}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="city-ticker-item"
-          onClick={() => onOpenAlertsDrawer?.()}
-        >
-          <span>
-            🚰 {isZh ? `停水通知 ${waterCount}` : `Water Notices ${waterCount}`} · 🚧 {isZh ? `道路工程 ${roadworksCount}` : `Roadworks ${roadworksCount}`} · ⚡ {isZh ? `停電 ${powerCount}` : `Power ${powerCount}`}
-          </span>
-        </button>
-
-        {topTunnel && (
+        {activeWarnings.length > 0 ? (
           <button
             type="button"
-            className="city-ticker-item num"
-            onClick={() => onOpenAlertsDrawer?.()}
+            className="kpi-chip kpi-chip-warn"
+            onClick={() => runNavAction(onOpenWeatherDrawer)}
+            title={activeWarnings.map((w) => w.name).join(' · ')}
           >
-            <span>
-              🚇 {isZh ? topTunnel.labelZh : topTunnel.labelEn}: <strong>{topTunnel.mins}{isZh ? '分' : 'm'}</strong>
+            <span className="warn-chip">
+              <AlertTriangle size={11} />
+              {activeWarnings.map((w) => w.name).join(' · ')}
             </span>
           </button>
-        )}
-
-        {activeWarnings.length > 0 && (
+        ) : latestIncident ? (
           <button
             type="button"
-            className="city-ticker-item"
-            style={{ color: '#b45309', background: '#fffbeb', borderColor: '#fde68a' }}
-            onClick={() => onOpenWeatherDrawer?.()}
+            className="kpi-chip kpi-chip-incident"
+            onClick={() => runNavAction(onOpenAlertsDrawer)}
+            title={latestIncident.desc || latestIncident.zh}
           >
-            <span>⚠️ {activeWarnings.map((w) => w.name).join(' · ')}</span>
+            <span style={{ color: '#dc2626', fontWeight: 700 }}>
+              🚨 {latestIncident.matchedLocation ? `${latestIncident.matchedLocation} · ` : ''}
+              {latestIncident.zh || latestIncident.en}
+            </span>
           </button>
-        )}
+        ) : null}
       </div>
     </>
   );

@@ -1,8 +1,19 @@
-// Live Transit Vehicle Position Estimator across Hong Kong (Req #10)
+// Live Transit Vehicle Position Estimator across Hong Kong (Path-Locked v3.2.0)
 // Projects approaching MTR trains, Light Rail trams, Buses, Green Minibuses, and Ferries
-// onto genuine track/road/sea geometries using live official ETA feeds.
+// strictly onto verified OSM rail tracks, marine sea-lanes, and street stop-to-stop segments.
 import { ALL_MTR_LINES, MTR_STATIONS } from '../data/mtrData';
 import { haversineKm } from './metrics';
+
+export function isValidHkCoord(lat, lng) {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= 22.14 &&
+    lat <= 22.56 &&
+    lng >= 113.83 &&
+    lng <= 114.43
+  );
+}
 
 function bearingBetween(p1, p2) {
   const lat1 = (p1[0] * Math.PI) / 180;
@@ -13,6 +24,10 @@ function bearingBetween(p1, p2) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
+function angleDiff(a, b) {
+  return Math.abs(((a - b + 540) % 360) - 180);
+}
+
 function movePointByBearing(lat, lng, bearingDeg, meters) {
   const R = 6371000;
   const br = (bearingDeg * Math.PI) / 180;
@@ -20,8 +35,156 @@ function movePointByBearing(lat, lng, bearingDeg, meters) {
   const lng1 = (lng * Math.PI) / 180;
   const dR = meters / R;
   const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dR) + Math.cos(lat1) * Math.sin(dR) * Math.cos(br));
-  const lng2 = lng1 + Math.atan2(Math.sin(br) * Math.sin(dR) * Math.cos(lat1), Math.cos(dR) - Math.sin(lat1) * Math.sin(lat2));
+  const lng2 =
+    lng1 +
+    Math.atan2(Math.sin(br) * Math.sin(dR) * Math.cos(lat1), Math.cos(dR) - Math.sin(lat1) * Math.sin(lat2));
   return [(lat2 * 180) / Math.PI, (lng2 * 180) / Math.PI];
+}
+
+export function polylineLengthMeters(path) {
+  if (!Array.isArray(path) || path.length < 2) return 0;
+  let total = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    total += haversineKm(path[i], path[i + 1]) * 1000;
+  }
+  return total;
+}
+
+export function samplePointAlongPath(path, distM) {
+  if (!Array.isArray(path) || path.length === 0) return null;
+  if (path.length === 1) return { lat: path[0][0], lng: path[0][1], bearing: 0 };
+
+  const totalLen = polylineLengthMeters(path);
+  if (totalLen <= 0.5) {
+    return {
+      lat: path[0][0],
+      lng: path[0][1],
+      bearing: bearingBetween(path[0], path[path.length - 1]),
+    };
+  }
+
+  const target = Math.max(0, Math.min(totalLen, distM));
+  let acc = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i];
+    const b = path[i + 1];
+    const segM = haversineKm(a, b) * 1000;
+    if (acc + segM >= target || i === path.length - 2) {
+      const t = segM > 0.01 ? Math.max(0, Math.min(1, (target - acc) / segM)) : 0;
+      return {
+        lat: a[0] + (b[0] - a[0]) * t,
+        lng: a[1] + (b[1] - a[1]) * t,
+        bearing: bearingBetween(a, b),
+      };
+    }
+    acc += segM;
+  }
+  const last = path[path.length - 1];
+  return { lat: last[0], lng: last[1], bearing: bearingBetween(path[path.length - 2], last) };
+}
+
+export function clipMtrTrackSegment(mtrGeoJson, lineCode, prevSt, curSt) {
+  const fallback = [
+    [prevSt.lat, prevSt.lng],
+    [curSt.lat, curSt.lng],
+  ];
+  const feats = mtrGeoJson?.features;
+  if (!feats?.length) return fallback;
+
+  const feat = feats.find((f) => f.properties?.code === lineCode);
+  if (!feat?.geometry?.coordinates) return fallback;
+
+  const chains =
+    feat.geometry.type === 'MultiLineString' ? feat.geometry.coordinates : [feat.geometry.coordinates];
+  const prevPt = [prevSt.lat, prevSt.lng];
+  const curPt = [curSt.lat, curSt.lng];
+  const straightM = haversineKm(prevPt, curPt) * 1000;
+
+  let bestPath = null;
+  let bestScore = Infinity;
+
+  chains.forEach((rawChain) => {
+    if (!rawChain || rawChain.length < 2) return;
+    const pts = rawChain.map(([lng, lat]) => [lat, lng]);
+    let pIdx = -1;
+    let cIdx = -1;
+    let pMin = Infinity;
+    let cMin = Infinity;
+    pts.forEach((pt, idx) => {
+      const dp = haversineKm(pt, prevPt) * 1000;
+      const dc = haversineKm(pt, curPt) * 1000;
+      if (dp < pMin) {
+        pMin = dp;
+        pIdx = idx;
+      }
+      if (dc < cMin) {
+        cMin = dc;
+        cIdx = idx;
+      }
+    });
+    if (pMin <= 220 && cMin <= 220 && pIdx !== cIdx) {
+      const slice =
+        pIdx < cIdx ? pts.slice(pIdx, cIdx + 1) : pts.slice(cIdx, pIdx + 1).reverse();
+      const lenM = polylineLengthMeters(slice);
+      if (lenM > 20 && lenM <= Math.max(straightM * 2.2, straightM + 250) && pMin + cMin < bestScore) {
+        bestScore = pMin + cMin;
+        bestPath = slice;
+      }
+    }
+  });
+
+  return bestPath || fallback;
+}
+
+function extractLrtTrackSubpath(lrtChains, stPt, maxLenM, reverseSide) {
+  if (!lrtChains?.length) return null;
+
+  let bestChain = null;
+  let bestIdx = -1;
+  let bestDistM = Infinity;
+
+  lrtChains.forEach((pts) => {
+    if (!pts || pts.length < 2) return;
+    pts.forEach((pt, idx) => {
+      const dM = haversineKm(pt, stPt) * 1000;
+      if (dM < bestDistM) {
+        bestDistM = dM;
+        bestChain = pts;
+        bestIdx = idx;
+      }
+    });
+  });
+
+  if (!bestChain || bestDistM > 80) return null;
+
+  // Walk backward or forward from bestIdx along the real curved OSM track so the path ends AT station
+  const canForward = bestIdx < bestChain.length - 1;
+  const canBackward = bestIdx > 0;
+  let walkForward = reverseSide ? canForward : !canBackward;
+  if (walkForward && !canForward) walkForward = false;
+  if (!walkForward && !canBackward) walkForward = true;
+
+  const collected = [bestChain[bestIdx]];
+  let accumM = 0;
+  if (walkForward) {
+    for (let i = bestIdx + 1; i < bestChain.length; i++) {
+      const segM = haversineKm(collected[collected.length - 1], bestChain[i]) * 1000;
+      accumM += segM;
+      collected.push(bestChain[i]);
+      if (accumM >= maxLenM) break;
+    }
+  } else {
+    for (let i = bestIdx - 1; i >= 0; i--) {
+      const segM = haversineKm(collected[collected.length - 1], bestChain[i]) * 1000;
+      accumM += segM;
+      collected.push(bestChain[i]);
+      if (accumM >= maxLenM) break;
+    }
+  }
+
+  if (collected.length < 2) return null;
+  // Reverse so index 0 is away from station and last point is AT the station
+  return collected.reverse();
 }
 
 // Strategic MTR anchor stations covering all 10 MTR lines in minimal calls
@@ -47,6 +210,7 @@ const MTR_ANCHORS = [
 const LRT_ANCHORS = [1, 100, 212, 260, 380, 460, 520, 600];
 
 export async function estimateAllLiveVehicles({
+  mtrGeoJson,
   tramFerryData,
   lightRailData,
   busStops,
@@ -54,69 +218,96 @@ export async function estimateAllLiveVehicles({
   mapBounds,
   zoom = 12,
   lang = 'zh',
+  enabledModes,
 }) {
   const isZh = lang === 'zh';
+  const modes = enabledModes || { mtr: true, lrt: true, ferry: true, tram: true, bus: true, gmb: true };
   const vehicles = [];
   const lineMap = Object.fromEntries(ALL_MTR_LINES.map((l) => [l.code, l]));
 
-  // 1. Project live MTR trains from real getSchedule.php across all lines
-  const mtrSettled = await Promise.allSettled(
-    MTR_ANCHORS.map((a) =>
-      fetch(`https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=${a.line}&sta=${a.code}&lang=TC`)
-        .then((r) => r.json())
-        .then((d) => ({ anchor: a, data: d }))
-    )
-  );
+  // 1. Project live MTR trains strictly onto rail track polylines between stations
+  if (modes.mtr) {
+    const mtrSettled = await Promise.allSettled(
+      MTR_ANCHORS.map((a) =>
+        fetch(`https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=${a.line}&sta=${a.code}&lang=TC`)
+          .then((r) => r.json())
+          .then((d) => ({ anchor: a, data: d }))
+      )
+    );
 
-  const seenMtrKeys = new Set();
-  mtrSettled.forEach((res) => {
-    if (res.status !== 'fulfilled') return;
-    const { anchor, data } = res.value;
-    const slot = data?.data?.[`${anchor.line}-${anchor.code}`];
-    if (!slot) return;
-    const lineDef = lineMap[anchor.line];
-    const stCur = MTR_STATIONS[anchor.code];
-    if (!lineDef || !stCur) return;
-    const seq = lineDef.stations;
-    const idx = seq.indexOf(anchor.code);
-    if (idx === -1) return;
+    const seenMtrKeys = new Set();
+    mtrSettled.forEach((res) => {
+      if (res.status !== 'fulfilled') return;
+      const { anchor, data } = res.value;
+      const slot = data?.data?.[`${anchor.line}-${anchor.code}`];
+      if (!slot) return;
+      const lineDef = lineMap[anchor.line];
+      const stCur = MTR_STATIONS[anchor.code];
+      if (!lineDef || !stCur) return;
+      const seq = lineDef.stations;
+      const idx = seq.indexOf(anchor.code);
+      if (idx === -1) return;
 
-    const processDir = (trains, dir) => {
-      const prevCode = dir === 'UP' ? seq[Math.max(0, idx - 1)] : seq[Math.min(seq.length - 1, idx + 1)];
-      const stPrev = MTR_STATIONS[prevCode];
-      if (!stPrev || prevCode === anchor.code) return;
-      (trains || []).slice(0, 2).forEach((t, tIdx) => {
-        const mins = Math.max(0, Math.min(8, Number(t.ttnt || 0)));
-        const frac = Math.min(0.95, mins / 5.0);
-        const lat = stCur.lat + (stPrev.lat - stCur.lat) * frac;
-        const lng = stCur.lng + (stPrev.lng - stCur.lng) * frac;
-        const destSt = MTR_STATIONS[t.dest];
-        const key = `${anchor.line}-${anchor.code}-${dir}-${mins}`;
-        if (seenMtrKeys.has(key)) return;
-        seenMtrKeys.add(key);
-        const brg = bearingBetween([stPrev.lat, stPrev.lng], [stCur.lat, stCur.lng]);
-        vehicles.push({
-          id: `mtr-${key}-${tIdx}`,
-          mode: 'mtr',
-          emoji: '🚇',
-          route: isZh ? lineDef.name_zh.replace('線', '') : lineDef.code,
-          dest: destSt ? (isZh ? destSt.name_zh : destSt.name_en) : t.dest,
-          lat,
-          lng,
-          bearing: brg,
-          speedMps: 11.5,
-          color: lineDef.color,
-          etaMins: mins,
-          label: `${isZh ? lineDef.name_zh : lineDef.code} → ${destSt ? (isZh ? destSt.name_zh : destSt.name_en) : t.dest} (${mins <= 0 ? (isZh ? '到站' : 'Arr') : `${mins}m`})`,
+      const processDir = (trains, dir) => {
+        const prevCode = dir === 'UP' ? seq[Math.max(0, idx - 1)] : seq[Math.min(seq.length - 1, idx + 1)];
+        const stPrev = MTR_STATIONS[prevCode];
+        if (!stPrev || prevCode === anchor.code) return;
+        const trackPath = clipMtrTrackSegment(mtrGeoJson, anchor.line, stPrev, stCur);
+        const pathLenM = polylineLengthMeters(trackPath);
+
+        (trains || []).slice(0, 2).forEach((t, tIdx) => {
+          const mins = Math.max(0, Number(t.ttnt || 0));
+          if (mins > 5) return;
+          const key = `${anchor.line}-${anchor.code}-${dir}-${mins}`;
+          if (seenMtrKeys.has(key)) return;
+          seenMtrKeys.add(key);
+
+          const frac = Math.max(0.08, 1 - Math.min(0.92, mins / 4.5));
+          const distM = pathLenM * frac;
+          const pos = samplePointAlongPath(trackPath, distM);
+          if (!pos || !isValidHkCoord(pos.lat, pos.lng)) return;
+
+          const destSt = MTR_STATIONS[t.dest];
+          vehicles.push({
+            id: `mtr-${key}-${tIdx}`,
+            mode: 'mtr',
+            emoji: '🚇',
+            route: isZh ? lineDef.name_zh.replace('線', '') : lineDef.code,
+            dest: destSt ? (isZh ? destSt.name_zh : destSt.name_en) : t.dest,
+            lat: pos.lat,
+            lng: pos.lng,
+            bearing: pos.bearing,
+            speedMps: 11.5,
+            color: lineDef.color,
+            etaMins: mins,
+            path: trackPath,
+            pathLenM,
+            distM,
+            loop: false,
+            label: `${isZh ? lineDef.name_zh : lineDef.code} → ${destSt ? (isZh ? destSt.name_zh : destSt.name_en) : t.dest} (${mins <= 0 ? (isZh ? '到站' : 'Arr') : `${mins}m`})`,
+          });
         });
-      });
-    };
-    processDir(slot.UP, 'UP');
-    processDir(slot.DOWN, 'DOWN');
-  });
+      };
+      processDir(slot.UP, 'UP');
+      processDir(slot.DOWN, 'DOWN');
+    });
+  }
 
-  // 2. Project live Light Rail trains from official LRT stations
-  if (lightRailData?.stations?.length) {
+  // 2. Project live Light Rail trains strictly onto genuine curved OSM light-rail tracks
+  if (modes.lrt && lightRailData?.stations?.length) {
+    const lrtChains = [];
+    (lightRailData.tracks?.features || []).forEach((f) => {
+      const coords = f.geometry?.coordinates;
+      if (!coords?.length) return;
+      if (f.geometry.type === 'MultiLineString') {
+        coords.forEach((line) => {
+          if (line.length >= 2) lrtChains.push(line.map(([lng, lat]) => [lat, lng]));
+        });
+      } else {
+        lrtChains.push(coords.map(([lng, lat]) => [lat, lng]));
+      }
+    });
+
     const lrtSettled = await Promise.allSettled(
       LRT_ANCHORS.map((id) =>
         fetch(`https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule?station_id=${id}`)
@@ -128,49 +319,78 @@ export async function estimateAllLiveVehicles({
       if (res.status !== 'fulfilled') return;
       const st = lightRailData.stations.find((s) => s.id === res.value.id);
       if (!st) return;
+      const stPt = [st.lat, st.lng];
+
       (res.value.data?.platform_list || []).forEach((p) => {
         const t = (p.route_list || [])[0];
         if (!t?.route_no) return;
         const minsMatch = String(t.time_en || '').match(/(\d+)/);
-        const mins = minsMatch ? Math.min(8, Number(minsMatch[1])) : 1;
-        const offsetM = mins * 180;
-        const heading = (p.platform_id % 2 === 0 ? 15 : 195);
-        const [lat, lng] = movePointByBearing(st.lat, st.lng, (heading + 180) % 360, offsetM * 0.35);
+        const mins = minsMatch ? Number(minsMatch[1]) : 1;
+        if (mins > 5) return;
+
+        let trackPath = extractLrtTrackSubpath(
+          lrtChains,
+          stPt,
+          Math.max(120, Math.min(650, mins * 140)),
+          p.platform_id % 2 === 0
+        );
+
+        if (!trackPath) {
+          // Fallback: nearest adjacent Light Rail stop within 900m rather than guessing angle
+          const adj = lightRailData.stations
+            .filter((s) => s.id !== st.id)
+            .map((s) => ({ ...s, distM: haversineKm(stPt, [s.lat, s.lng]) * 1000 }))
+            .filter((s) => s.distM >= 80 && s.distM <= 900)
+            .sort((a, b) => a.distM - b.distM)[p.platform_id % 2 === 0 ? 0 : 1];
+          if (!adj) return;
+          trackPath = [[adj.lat, adj.lng], stPt];
+        }
+
+        const pathLenM = polylineLengthMeters(trackPath);
+        const distM = mins === 0 ? pathLenM : Math.max(0, pathLenM - Math.min(pathLenM * 0.9, mins * 120));
+        const pos = samplePointAlongPath(trackPath, distM);
+        if (!pos || !isValidHkCoord(pos.lat, pos.lng)) return;
+
         vehicles.push({
           id: `lrt-${st.id}-${p.platform_id}-${t.route_no}`,
           mode: 'lrt',
           emoji: '🚊',
           route: t.route_no,
           dest: isZh ? t.dest_ch : t.dest_en,
-          lat,
-          lng,
-          bearing: heading,
+          lat: pos.lat,
+          lng: pos.lng,
+          bearing: pos.bearing,
           speedMps: 7.0,
           color: '#d97706',
           etaMins: mins,
+          path: trackPath,
+          pathLenM,
+          distM,
+          loop: false,
           label: `🚊 ${t.route_no} → ${isZh ? t.dest_ch : t.dest_en} (${isZh ? t.time_ch : t.time_en})`,
         });
       });
     });
   }
 
-  // 3. Project Ferries smoothly along corrected maritime sea-lane polylines
-  if (tramFerryData?.routes?.features?.length) {
+  // 3. Project Ferries smoothly along corrected maritime sea-lane polylines (0 land crossings)
+  if (modes.ferry && tramFerryData?.routes?.features?.length) {
     const nowPhase = ((Date.now() / 1000) % 900) / 900; // 15-min cycle
     const ferryFeatures = tramFerryData.routes.features.filter((f) => f.properties?.mode === 'ferry');
     ferryFeatures.slice(0, 24).forEach((f, idx) => {
-      const coords = f.geometry?.coordinates;
-      if (!coords || coords.length < 2) return;
-      const phase = (nowPhase + idx * 0.17) % 1;
+      const raw = f.geometry?.coordinates;
+      if (!raw || raw.length < 2) return;
+      const basePts = raw.map(([lng, lat]) => [lat, lng]);
       const forward = idx % 2 === 0;
-      const t = forward ? phase : 1 - phase;
-      const segIdx = Math.min(coords.length - 2, Math.floor(t * (coords.length - 1)));
-      const subT = t * (coords.length - 1) - segIdx;
-      const p1 = coords[segIdx];
-      const p2 = coords[segIdx + 1];
-      const lng = p1[0] + (p2[0] - p1[0]) * subT;
-      const lat = p1[1] + (p2[1] - p1[1]) * subT;
-      const brg = bearingBetween([p1[1], p1[0]], [p2[1], p2[0]]);
+      const seaPath = forward ? basePts : [...basePts].reverse();
+      const pathLenM = polylineLengthMeters(seaPath);
+      if (pathLenM < 50) return;
+
+      const phase = (nowPhase + idx * 0.17) % 1;
+      const distM = phase * pathLenM;
+      const pos = samplePointAlongPath(seaPath, distM);
+      if (!pos || !isValidHkCoord(pos.lat, pos.lng)) return;
+
       const routeName = isZh ? f.properties.name_zh : f.properties.name_en;
       vehicles.push({
         id: `ferry-${idx}`,
@@ -178,27 +398,80 @@ export async function estimateAllLiveVehicles({
         emoji: '⛴️',
         route: '⛴️',
         dest: routeName,
-        lat,
-        lng,
-        bearing: brg,
+        lat: pos.lat,
+        lng: pos.lng,
+        bearing: pos.bearing,
         speedMps: 8.5,
         color: '#0284c7',
         etaMins: null,
+        path: seaPath,
+        pathLenM,
+        distM,
+        loop: true,
         label: `⛴️ ${routeName}`,
       });
     });
   }
 
-  // 4. Project live Buses & Green Minibuses around the current map center (back-projected along directional stop bearing)
+  // 3b. Project HK Tramways along curved Hong Kong Island tram tracks
+  if (modes.tram && tramFerryData?.routes?.features?.length) {
+    const nowPhase = ((Date.now() / 1000) % 720) / 720; // 12-min cycle
+    const tramFeatures = tramFerryData.routes.features.filter((f) => f.properties?.mode === 'tram');
+    tramFeatures.forEach((f, idx) => {
+      const raw = f.geometry?.coordinates;
+      if (!raw || raw.length < 2) return;
+      const basePts =
+        f.geometry?.type === 'MultiLineString'
+          ? (raw[0] || []).map(([lng, lat]) => [lat, lng])
+          : raw.map(([lng, lat]) => [lat, lng]);
+      if (basePts.length < 2) return;
+
+      const fullName = isZh ? (f.properties?.name_zh || '電車') : (f.properties?.name_en || 'Tram');
+      const parts = fullName.replace(/線$/, '').split(/\s*[-–→]\s*/);
+
+      [true, false].forEach((forward, dirIdx) => {
+        const tramPath = forward ? basePts : [...basePts].reverse();
+        const pathLenM = polylineLengthMeters(tramPath);
+        if (pathLenM < 50) return;
+
+        const phase = (nowPhase + idx * 0.13 + dirIdx * 0.48) % 1;
+        const distM = phase * pathLenM;
+        const pos = samplePointAlongPath(tramPath, distM);
+        if (!pos || !isValidHkCoord(pos.lat, pos.lng)) return;
+
+        const dest = parts.length >= 2 ? (forward ? parts[parts.length - 1] : parts[0]) : fullName;
+        vehicles.push({
+          id: `tram-${idx}-${forward ? 'fwd' : 'rev'}`,
+          mode: 'tram',
+          emoji: '🚋',
+          route: isZh ? '電車' : 'Tram',
+          dest,
+          lat: pos.lat,
+          lng: pos.lng,
+          bearing: pos.bearing,
+          speedMps: 5.5,
+          color: '#059669',
+          etaMins: null,
+          path: tramPath,
+          pathLenM,
+          distM,
+          loop: true,
+          label: `🚋 ${fullName}`,
+        });
+      });
+    });
+  }
+
+  // 4. Project live Buses strictly snapped to upstream street-stop segments around current viewport
   const center = mapBounds?.getCenter?.() || { lat: 22.3193, lng: 114.1694 };
   const cPt = [center.lat, center.lng];
   const busSampleCount = zoom >= 14 ? 8 : 5;
 
-  if (busStops?.length) {
+  if (modes.bus && busStops?.length) {
     const nearStops = busStops
       .filter((s) => s.dir != null)
       .map((s) => ({ ...s, distKm: haversineKm(cPt, [s.lat, s.lng]) }))
-      .filter((s) => s.distKm <= 3.5)
+      .filter((s) => s.distKm <= 3.0)
       .sort((a, b) => a.distKm - b.distKm)
       .slice(0, busSampleCount);
 
@@ -219,19 +492,57 @@ export async function estimateAllLiveVehicles({
     );
     const now = Date.now();
     const seenBus = new Set();
+
     busSettled.forEach((res) => {
       if (res.status !== 'fulfilled') return;
       const { stop, rows } = res.value;
+      const stopPt = [stop.lat, stop.lng];
+      const reverseBrg = (stop.dir + 180) % 360;
+
+      // Find nearest upstream street bus stop behind this stop in matching travel direction
+      let upstream = null;
+      let bestUpScore = Infinity;
+      for (const cand of busStops) {
+        if (cand.id === stop.id) continue;
+        const dM = haversineKm(stopPt, [cand.lat, cand.lng]) * 1000;
+        if (dM < 90 || dM > 850) continue;
+        const brgToCand = bearingBetween(stopPt, [cand.lat, cand.lng]);
+        if (angleDiff(brgToCand, reverseBrg) > 50) continue;
+        if (cand.dir != null && angleDiff(cand.dir, stop.dir) > 65) continue;
+        if (dM < bestUpScore) {
+          bestUpScore = dM;
+          upstream = cand;
+        }
+      }
+
       rows.forEach((e) => {
         if (e.eta_seq !== 1 || !e.eta) return;
         const mins = Math.round((new Date(e.eta).getTime() - now) / 60000);
-        if (mins < 0 || mins > 7) return;
+        if (mins < 0 || mins > 5) return;
         const key = `${e.route}-${e.dir}-${stop.id}`;
-        if (seenBus.has(key) || seenBus.size > 28) return;
+        if (seenBus.has(key) || seenBus.size > 24) return;
+
+        let path;
+        let pathLenM;
+        let distM;
+        if (upstream) {
+          path = [[upstream.lat, upstream.lng], stopPt];
+          pathLenM = polylineLengthMeters(path);
+          const frac = Math.max(0.08, 1 - Math.min(0.92, mins / 4.0));
+          distM = pathLenM * frac;
+        } else {
+          if (mins > 2) return; // Don't guess long offset without upstream road stop
+          const backM = Math.min(140, Math.max(25, mins * 65));
+          const startPt = movePointByBearing(stop.lat, stop.lng, reverseBrg, backM);
+          path = [startPt, stopPt];
+          pathLenM = backM;
+          distM = 0;
+        }
+
+        const pos = samplePointAlongPath(path, distM);
+        if (!pos || !isValidHkCoord(pos.lat, pos.lng)) return;
+
         seenBus.add(key);
-        const reverseBrg = (stop.dir + 180) % 360;
-        const backDistM = Math.max(25, mins * 260);
-        const [lat, lng] = movePointByBearing(stop.lat, stop.lng, reverseBrg, backDistM);
         const dest = isZh ? (e.dest_tc || e.dest_en) : (e.dest_en || e.dest_tc);
         vehicles.push({
           id: `bus-${key}`,
@@ -239,23 +550,38 @@ export async function estimateAllLiveVehicles({
           emoji: '🚌',
           route: e.route,
           dest,
-          lat,
-          lng,
-          bearing: stop.dir,
-          speedMps: 7.5,
+          lat: pos.lat,
+          lng: pos.lng,
+          bearing: pos.bearing,
+          speedMps: upstream ? 7.2 : 5.0,
           color: '#dc2626',
           etaMins: mins,
+          path,
+          pathLenM,
+          distM,
+          loop: false,
           label: `🚌 ${e.route} → ${dest} (約${mins}分抵 ${isZh ? stop.zh : stop.en})`,
         });
       });
     });
   }
 
-  // 5. Project live Green Minibuses in viewport area
-  if (gmbStops?.length) {
+  // 5. Project live Green Minibuses strictly onto real (rid, seq) prevStop -> currentStop street segments
+  if (modes.gmb && gmbStops?.length) {
+    const gmbRouteStopsMap = new Map();
+    gmbStops.forEach((st) => {
+      (st.routes || []).forEach((r) => {
+        if (r.rid == null) return;
+        const key = `${r.rid}|${r.seq || 1}`;
+        if (!gmbRouteStopsMap.has(key)) gmbRouteStopsMap.set(key, []);
+        gmbRouteStopsMap.get(key).push({ sseq: r.sseq || 0, st });
+      });
+    });
+    gmbRouteStopsMap.forEach((arr) => arr.sort((a, b) => a.sseq - b.sseq));
+
     const nearGmb = gmbStops
       .map((s) => ({ ...s, distKm: haversineKm(cPt, [s.lat, s.lng]) }))
-      .filter((s) => s.distKm <= 3.0)
+      .filter((s) => s.distKm <= 2.5)
       .sort((a, b) => a.distKm - b.distKm)
       .slice(0, 5);
 
@@ -269,25 +595,59 @@ export async function estimateAllLiveVehicles({
     gmbSettled.forEach((res) => {
       if (res.status !== 'fulfilled') return;
       const { stop, rows } = res.value;
+      const stopPt = [stop.lat, stop.lng];
+
       rows.slice(0, 2).forEach((item, idx) => {
         const eta = item.eta?.[0];
-        if (!eta || eta.diff > 8 || eta.diff < 0) return;
-        const meta = (stop.routes || []).find((r) => r.rid === item.route_id);
+        if (!eta || eta.diff > 5 || eta.diff < 0) return;
+        const meta =
+          (stop.routes || []).find((r) => r.rid === item.route_id && r.seq === item.route_seq) ||
+          (stop.routes || []).find((r) => r.rid === item.route_id);
         const rno = meta?.rno || String(item.route_id);
-        const brg = ((idx * 65 + stop.id) % 360);
-        const [lat, lng] = movePointByBearing(stop.lat, stop.lng, (brg + 180) % 360, Math.max(20, eta.diff * 280));
+
+        const seqList = gmbRouteStopsMap.get(`${item.route_id}|${item.route_seq || 1}`) || [];
+        const curIdx = seqList.findIndex((x) => x.st.id === stop.id);
+        const prevEntry = curIdx > 0 ? seqList[curIdx - 1].st : null;
+
+        let path;
+        let pathLenM;
+        let distM;
+        let speedMps = 7.5;
+        if (prevEntry) {
+          const dM = haversineKm([prevEntry.lat, prevEntry.lng], stopPt) * 1000;
+          if (dM >= 40 && dM <= 1400) {
+            path = [[prevEntry.lat, prevEntry.lng], stopPt];
+            pathLenM = dM;
+            distM = dM * Math.max(0.08, 1 - Math.min(0.92, eta.diff / 4.0));
+          }
+        }
+        if (!path) {
+          if (eta.diff > 1) return; // Only snap at terminus if no valid upstream segment exists
+          path = [stopPt, stopPt];
+          pathLenM = 0;
+          distM = 0;
+          speedMps = 0;
+        }
+
+        const pos = samplePointAlongPath(path, distM);
+        if (!pos || !isValidHkCoord(pos.lat, pos.lng)) return;
+
         vehicles.push({
           id: `gmb-${stop.id}-${rno}-${idx}`,
           mode: 'gmb',
           emoji: '🚐',
           route: rno,
           dest: meta ? (isZh ? meta.destZh : meta.destEn) : '',
-          lat,
-          lng,
-          bearing: brg,
-          speedMps: 8.2,
+          lat: pos.lat,
+          lng: pos.lng,
+          bearing: pos.bearing,
+          speedMps,
           color: '#16a34a',
           etaMins: eta.diff,
+          path,
+          pathLenM,
+          distM,
+          loop: false,
           label: `🚐 ${rno} (${eta.diff <= 0 ? (isZh ? '到站' : 'Now') : `${eta.diff}分`}抵 ${isZh ? stop.zh : stop.en})`,
         });
       });
@@ -299,8 +659,24 @@ export async function estimateAllLiveVehicles({
 
 export function advanceVehiclesTick(vehicles, dtSec = 2.0) {
   return vehicles.map((v) => {
-    if (!v.speedMps || v.bearing == null) return v;
-    const [lat, lng] = movePointByBearing(v.lat, v.lng, v.bearing, v.speedMps * dtSec * 0.45);
-    return { ...v, lat, lng };
+    if (!v.path || v.path.length < 2 || !v.pathLenM || v.pathLenM <= 1 || !v.speedMps) {
+      return v;
+    }
+    const stepM = v.speedMps * dtSec * 0.5;
+    let nextDist = (v.distM || 0) + stepM;
+    if (v.loop) {
+      nextDist = nextDist % v.pathLenM;
+    } else {
+      nextDist = Math.min(v.pathLenM, nextDist);
+    }
+    const pos = samplePointAlongPath(v.path, nextDist);
+    if (!pos || !isValidHkCoord(pos.lat, pos.lng)) return v;
+    return {
+      ...v,
+      lat: pos.lat,
+      lng: pos.lng,
+      bearing: pos.bearing,
+      distM: nextDist,
+    };
   });
 }

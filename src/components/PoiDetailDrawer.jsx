@@ -16,6 +16,7 @@ import { formatHaWait } from '../services/realtimeApi';
 import { getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
 import {
   BUS_OP_META,
+  classifyDestinationArea,
   fetchBusStopLiveEtas,
   fetchGmbStopLiveEtas,
   fetchLightRailLiveEtas,
@@ -30,6 +31,7 @@ import {
   LIGHT_RAIL_FARE,
   TRAM_FARE,
 } from '../utils/transportFares';
+import { getQueueBadge } from './BorderDrawer';
 
 const CATEGORY_META = {
   bus_stops: { emoji: '🚌', zh: '巴士站', en: 'Bus Stop', color: '#dc2626' },
@@ -96,6 +98,7 @@ export default function PoiDetailDrawer({
 }) {
   const isZh = lang === 'zh';
   const [busLive, setBusLive] = useState({ loading: false, cards: [], inactiveRoutes: [], updatedAt: '' });
+  const [busAreaFilter, setBusAreaFilter] = useState('all');
   const [gmbLive, setGmbLive] = useState({ loading: false, cards: [], updatedAt: '' });
   const [lrtLive, setLrtLive] = useState({ loading: false, trains: [], updatedAt: '' });
   const [cctvTick, setCctvTick] = useState(0);
@@ -213,6 +216,7 @@ export default function PoiDetailDrawer({
   }, [key, poi?.id]);
 
   useEffect(() => {
+    setBusAreaFilter('all');
     if (key === 'bus_stops') {
       loadBusEtas();
       const t = setInterval(loadBusEtas, 30000);
@@ -459,101 +463,211 @@ export default function PoiDetailDrawer({
               )}
             </div>
 
-            {busLive.cards.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {busLive.cards.map((c, idx) => {
-                  const m = BUS_OP_META[c.op] || BUS_OP_META.kmb;
-                  const fare = getBusRouteFare(c.route, c.op.toUpperCase(), lang);
-                  const rmkText = c.arrivals[0]?.rmk;
-                  return (
-                    <div
-                      key={`${c.op}-${c.route}-${c.dest}-${idx}`}
-                      style={{
-                        padding: '7px 9px',
-                        borderRadius: 8,
-                        background: 'var(--bg-subtle)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                          <span style={{ background: m.bg, color: '#fff', padding: '1px 7px', borderRadius: 5, fontWeight: 800, fontSize: 12, flexShrink: 0 }}>
-                            {c.route}
-                          </span>
-                          <span style={{ fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            → {c.dest}
-                          </span>
-                        </div>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: '#0f766e', background: '#f0fdfa', border: '1px solid #99f6e4', padding: '1px 6px', borderRadius: 999, flexShrink: 0 }}>
+            {(() => {
+              const areaMap = new Map();
+              const addToArea = (dest) => {
+                if (!dest) return;
+                const a = classifyDestinationArea(dest);
+                if (!areaMap.has(a.id)) areaMap.set(a.id, { ...a, count: 0 });
+                areaMap.get(a.id).count += 1;
+              };
+              busLive.cards.forEach((c) => addToArea(c.dest));
+              busLive.inactiveRoutes.forEach((ir) => {
+                if (ir.dest) addToArea(ir.dest);
+              });
+              const areaList = Array.from(areaMap.values()).sort((a, b) => b.count - a.count);
+              const filteredCards =
+                busAreaFilter === 'all'
+                  ? busLive.cards
+                  : busLive.cards.filter((c) => classifyDestinationArea(c.dest).id === busAreaFilter);
+              const filteredInactive =
+                busAreaFilter === 'all'
+                  ? busLive.inactiveRoutes
+                  : busLive.inactiveRoutes.filter((ir) => !ir.dest || classifyDestinationArea(ir.dest).id === busAreaFilter);
+
+              const cardAreasMap = new Map();
+              filteredCards.forEach((c) => {
+                const a = classifyDestinationArea(c.dest);
+                if (!cardAreasMap.has(a.id)) cardAreasMap.set(a.id, { area: a, items: [] });
+                cardAreasMap.get(a.id).items.push(c);
+              });
+              const cardGroups = Array.from(cardAreasMap.values());
+              const shouldGroup = busAreaFilter === 'all' && cardGroups.length >= 2;
+
+              const renderBusCard = (c, idx) => {
+                const m = BUS_OP_META[c.op] || BUS_OP_META.kmb;
+                const fare = getBusRouteFare(c.route, c.op.toUpperCase(), lang);
+                const rmkText = c.arrivals[0]?.rmk;
+                const area = classifyDestinationArea(c.dest);
+                return (
+                  <div
+                    key={`${c.op}-${c.route}-${c.dest}-${idx}`}
+                    style={{
+                      padding: '7px 9px',
+                      borderRadius: 8,
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                        <span style={{ background: m.bg, color: '#fff', padding: '1px 7px', borderRadius: 5, fontWeight: 800, fontSize: 12, flexShrink: 0 }}>
+                          {c.route}
+                        </span>
+                        <span style={{ fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          → {c.dest}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                        <span style={{ fontSize: 9.5, fontWeight: 700, color: area.color, background: `${area.color}14`, border: `1px solid ${area.color}33`, padding: '1px 5px', borderRadius: 999 }}>
+                          {isZh ? area.zh : area.en}
+                        </span>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: '#0f766e', background: '#f0fdfa', border: '1px solid #99f6e4', padding: '1px 6px', borderRadius: 999 }}>
                           {fare}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 5 }}>
-                        {c.arrivals.map((a, aIdx) => (
-                          <span
-                            key={aIdx}
-                            className="num"
-                            style={{
-                              padding: '2px 7px',
-                              borderRadius: 6,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              background: aIdx === 0 ? '#dcfce7' : 'var(--bg-surface)',
-                              color: aIdx === 0 ? '#15803d' : 'var(--text-secondary)',
-                              border: aIdx === 0 ? '1px solid #86efac' : '1px solid var(--border-subtle)',
-                            }}
-                          >
-                            {a.mins === 0 ? (isZh ? '即將到站' : 'Now') : `${a.mins}${isZh ? '分' : 'm'}`}
-                            {a.clock && <span style={{ opacity: 0.72, fontWeight: 500, marginLeft: 3 }}>({a.clock})</span>}
-                          </span>
-                        ))}
-                        {rmkText && (
-                          <span style={{ fontSize: 10, color: '#b45309', background: '#fef3c7', padding: '1px 6px', borderRadius: 4 }}>
-                            {rmkText}
-                          </span>
-                        )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 5 }}>
+                      {c.arrivals.map((a, aIdx) => (
+                        <span
+                          key={aIdx}
+                          className="num"
+                          style={{
+                            padding: '2px 7px',
+                            borderRadius: 6,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            background: aIdx === 0 ? '#dcfce7' : 'var(--bg-surface)',
+                            color: aIdx === 0 ? '#15803d' : 'var(--text-secondary)',
+                            border: aIdx === 0 ? '1px solid #86efac' : '1px solid var(--border-subtle)',
+                          }}
+                        >
+                          {a.mins === 0 ? (isZh ? '即將到站' : 'Now') : `${a.mins}${isZh ? '分' : 'm'}`}
+                          {a.clock && <span style={{ opacity: 0.72, fontWeight: 500, marginLeft: 3 }}>({a.clock})</span>}
+                        </span>
+                      ))}
+                      {rmkText && (
+                        <span style={{ fontSize: 10, color: '#b45309', background: '#fef3c7', padding: '1px 6px', borderRadius: 4 }}>
+                          {rmkText}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              };
+
+              return (
+                <>
+                  {areaList.length > 0 && (
+                    <div style={{ marginBottom: 8 }}>
+                      <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 4 }}>
+                        🧭 {isZh ? '按目的地分區篩選 / 分類：' : 'Filter by Destination Area:'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                        <button
+                          type="button"
+                          className={`pill-btn ${busAreaFilter === 'all' ? 'active' : ''}`}
+                          onClick={() => setBusAreaFilter('all')}
+                          style={{ fontSize: 10.5, padding: '2px 7px' }}
+                        >
+                          {isZh ? `全部 (${busLive.cards.length})` : `All (${busLive.cards.length})`}
+                        </button>
+                        {areaList.map((ar) => {
+                          const active = busAreaFilter === ar.id;
+                          return (
+                            <button
+                              key={ar.id}
+                              type="button"
+                              className={`pill-btn ${active ? 'active' : ''}`}
+                              onClick={() => setBusAreaFilter(ar.id)}
+                              style={{
+                                fontSize: 10.5,
+                                padding: '2px 7px',
+                                borderColor: active ? ar.color : `${ar.color}44`,
+                                background: active ? ar.color : `${ar.color}0d`,
+                                color: active ? '#fff' : ar.color,
+                                fontWeight: 700,
+                              }}
+                            >
+                              {isZh ? ar.zh : ar.en} ({ar.count})
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="stat-card" style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
-                {busLive.loading
-                  ? isZh ? '正在同步所有巴士路線實時到站…' : 'Loading live bus arrivals…'
-                  : isZh ? '暫無實時班次（或非服務時段）' : 'No live arrivals right now'}
-              </div>
-            )}
+                  )}
 
-            {busLive.inactiveRoutes.length > 0 && (
-              <div style={{ marginTop: 8 }}>
-                <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginBottom: 4 }}>
-                  {isZh ? '其他途經路線（暫無班次／非服務時段）：' : 'Other routes at this stop:'}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                  {busLive.inactiveRoutes.map((ir, idx) => {
-                    const m = BUS_OP_META[ir.op] || BUS_OP_META.kmb;
-                    return (
-                      <span
-                        key={`${ir.op}-${ir.route}-${idx}`}
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                          padding: '1px 6px',
-                          borderRadius: 5,
-                          border: `1px solid ${m.bg}`,
-                          color: m.bg,
-                          background: 'var(--bg-surface)',
-                        }}
-                      >
-                        {ir.route}
-                        {ir.dest ? ` → ${ir.dest}` : ''}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+                  {filteredCards.length > 0 ? (
+                    shouldGroup ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {cardGroups.map((grp) => (
+                          <div key={grp.area.id} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                fontSize: 11,
+                                fontWeight: 800,
+                                color: grp.area.color,
+                                borderLeft: `3px solid ${grp.area.color}`,
+                                paddingLeft: 7,
+                              }}
+                            >
+                              <span>📍 {isZh ? `往 ${grp.area.zh}` : `To ${grp.area.en}`}</span>
+                              <span className="num" style={{ fontSize: 10, opacity: 0.85 }}>{grp.items.length}</span>
+                            </div>
+                            {grp.items.map((c, idx) => renderBusCard(c, idx))}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {filteredCards.map((c, idx) => renderBusCard(c, idx))}
+                      </div>
+                    )
+                  ) : (
+                    <div className="stat-card" style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
+                      {busLive.loading
+                        ? isZh ? '正在同步所有巴士路線實時到站…' : 'Loading live bus arrivals…'
+                        : busAreaFilter !== 'all'
+                        ? isZh ? '此分區暫無實時即將到站班次' : 'No live arrivals for this destination area'
+                        : isZh ? '暫無實時班次（或非服務時段）' : 'No live arrivals right now'}
+                    </div>
+                  )}
+
+                  {filteredInactive.length > 0 && (
+                    <div style={{ marginTop: 8 }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginBottom: 4 }}>
+                        {isZh ? '其他途經路線（暫無班次／非服務時段）：' : 'Other routes at this stop:'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                        {filteredInactive.map((ir, idx) => {
+                          const m = BUS_OP_META[ir.op] || BUS_OP_META.kmb;
+                          return (
+                            <span
+                              key={`${ir.op}-${ir.route}-${idx}`}
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 5,
+                                border: `1px solid ${m.bg}`,
+                                color: m.bg,
+                                background: 'var(--bg-surface)',
+                              }}
+                            >
+                              {ir.route}
+                              {ir.dest ? ` → ${ir.dest}` : ''}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         )}
 
@@ -789,31 +903,159 @@ export default function PoiDetailDrawer({
           );
         })()}
 
-        {/* 8. BORDER CONTROL POINT */}
-        {key === 'border_ports' && (
-          <div className="stat-card" style={{ fontSize: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span style={{ fontWeight: 700 }}>{isZh ? '過關輪候狀況' : 'Queue Status'}</span>
-              <span style={{ fontWeight: 700, color: '#0369a1' }}>{isZh ? (poi.queueZh || '正常') : (poi.queueEn || 'Normal')}</span>
-            </div>
-            {(poi.arrTotal != null || poi.depTotal != null) && (
-              <div className="num" style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                {isZh ? '全日入境' : 'Arr'}: {(poi.arrTotal || 0).toLocaleString()} · {isZh ? '出境' : 'Dep'}: {(poi.depTotal || 0).toLocaleString()}
-              </div>
-            )}
-            {poi.transports?.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
-                <div style={{ fontWeight: 700, fontSize: 11 }}>{isZh ? '接駁交通：' : 'Connecting Transport:'}</div>
-                {poi.transports.map((t, i) => (
-                  <div key={i} style={{ fontSize: 11, padding: '3px 6px', borderRadius: 6, background: 'var(--bg-subtle)' }}>
-                    <strong>{isZh ? t.modeZh : t.modeEn}</strong> · {isZh ? t.routesZh : t.routesEn}
-                    {t.fareZh && <span style={{ color: '#0f766e', marginLeft: 4 }}>({isZh ? t.fareZh : t.fareEn})</span>}
+        {/* 8. BORDER CONTROL POINT (UNIFIED MULTI-MODAL CONNECTING TRANSIT UI) */}
+        {key === 'border_ports' && (() => {
+          const isClosed = poi.status === 'closed' || poi.depQueue === 99;
+          const depSt = getQueueBadge(poi.depQueue, lang, isClosed);
+          const arrSt = getQueueBadge(poi.arrQueue, lang, isClosed);
+          const depTot = poi.depPax?.total || 0;
+          const arrTot = poi.arrPax?.total || 0;
+          const sumTot = depTot + arrTot;
+          const depPct = sumTot > 0 ? Math.round((depTot / sumTot) * 100) : 50;
+          const mtrLinks = {
+            LWS: { code: 'LOW', zh: '羅湖站港鐵實時', en: 'Lo Wu MTR Live' },
+            LSC: { code: 'LMC', zh: '落馬洲站港鐵實時', en: 'Lok Ma Chau MTR Live' },
+            HGP: { code: 'AUS', zh: '柯士甸站港鐵實時', en: 'Austin MTR Live' },
+            AIR: { code: 'AIR', zh: '機場快綫實時', en: 'AEL Live' },
+            MAC: { code: 'SHW', zh: '上環站港鐵實時', en: 'Sheung Wan MTR Live' },
+            CFT: { code: 'TST', zh: '尖沙咀站港鐵實時', en: 'TST MTR Live' },
+          };
+          const mtrLink = mtrLinks[poi.code];
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
+              <div className="stat-card" style={{ borderColor: isClosed ? '#fecaca' : '#99f6e4', background: isClosed ? '#fef2f2' : '#f0fdfa' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontWeight: 800, color: isClosed ? '#991b1b' : '#0f766e' }}>
+                    🛂 {isZh ? '實時過關輪候狀況' : 'Live Clearance Queue'}
+                  </span>
+                  {(poi.hoursZh || poi.hoursEn) && (
+                    <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', fontWeight: 600 }}>
+                      🕒 {isZh ? poi.hoursZh : poi.hoursEn}
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  <div style={{ padding: '5px 8px', borderRadius: 7, background: depSt.bg, color: depSt.color, fontSize: 11, fontWeight: 700 }}>
+                    <div style={{ fontSize: 9.5, opacity: 0.8 }}>{isZh ? '出境過關輪候' : 'Departure Queue'}</div>
+                    <div>{depSt.text}</div>
                   </div>
-                ))}
+                  <div style={{ padding: '5px 8px', borderRadius: 7, background: arrSt.bg, color: arrSt.color, fontSize: 11, fontWeight: 700 }}>
+                    <div style={{ fontSize: 9.5, opacity: 0.8 }}>{isZh ? '入境過關輪候' : 'Arrival Queue'}</div>
+                    <div>{arrSt.text}</div>
+                  </div>
+                </div>
+
+                {sumTot > 0 && (
+                  <div style={{ marginTop: 8 }}>
+                    <div className="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                      <span style={{ color: '#be123c', fontWeight: 700 }}>
+                        ↗ {isZh ? '單日出境' : 'Dep'} {depTot.toLocaleString()}
+                      </span>
+                      <span style={{ color: '#15803d', fontWeight: 700 }}>
+                        ↙ {isZh ? '單日入境' : 'Arr'} {arrTot.toLocaleString()}
+                      </span>
+                    </div>
+                    <div style={{ height: 6, borderRadius: 999, background: '#dcfce7', overflow: 'hidden', display: 'flex' }}>
+                      <div style={{ width: `${depPct}%`, background: '#f43f5e' }} />
+                      <div style={{ flex: 1, background: '#10b981' }} />
+                    </div>
+                    <div className="num" style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 3 }}>
+                      {isZh
+                        ? `港人 ${((poi.depPax?.hk || 0) + (poi.arrPax?.hk || 0)).toLocaleString()} · 內地客 ${((poi.depPax?.mainland || 0) + (poi.arrPax?.mainland || 0)).toLocaleString()} · 其他 ${((poi.depPax?.other || 0) + (poi.arrPax?.other || 0)).toLocaleString()}`
+                        : `HK ${((poi.depPax?.hk || 0) + (poi.arrPax?.hk || 0)).toLocaleString()} · Mainland ${((poi.depPax?.mainland || 0) + (poi.arrPax?.mainland || 0)).toLocaleString()}`}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        )}
+
+              {poi.transports?.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="section-title" style={{ marginBottom: 0 }}>
+                    <span style={{ color: '#0369a1' }}>
+                      🚌 {isZh ? `口岸接駁交通指南 (${poi.transports.length}類)` : `Connecting Transport (${poi.transports.length})`}
+                    </span>
+                  </div>
+                  {poi.transports.map((tr, i) => {
+                    const mStr = String(tr.mode || '');
+                    const modeBg =
+                      /港鐵|機鐵|高鐵/.test(mStr)
+                        ? '#0075c2'
+                        : /九巴|城巴|嶼巴|皇巴|金巴|巴士|過境|跨境|機場/.test(mStr)
+                        ? '#dc2626'
+                        : /小巴/.test(mStr)
+                        ? '#16a34a'
+                        : /客輪|快船|渡輪/.test(mStr)
+                        ? '#0284c7'
+                        : /電車/.test(mStr)
+                        ? '#047857'
+                        : '#475569';
+                    return (
+                      <div
+                        key={i}
+                        style={{
+                          padding: '7px 9px',
+                          borderRadius: 8,
+                          background: 'var(--bg-subtle)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                            <span style={{ background: modeBg, color: '#fff', padding: '1px 7px', borderRadius: 5, fontWeight: 800, fontSize: 10.5, flexShrink: 0 }}>
+                              {tr.mode}
+                            </span>
+                            <span style={{ fontWeight: 700, fontSize: 11.5, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {tr.route}
+                            </span>
+                          </div>
+                          {tr.fare && tr.fare !== '—' && (
+                            <span style={{ fontSize: 10, fontWeight: 700, color: '#0f766e', background: '#f0fdfa', border: '1px solid #99f6e4', padding: '1px 6px', borderRadius: 999, flexShrink: 0 }} className="num">
+                              {tr.fare}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.4 }}>
+                          {isZh ? tr.detailZh : tr.detailEn}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (poi.transportZh || poi.transportEn) ? (
+                <div className="stat-card" style={{ fontSize: 11.5, color: '#0369a1', fontWeight: 600 }}>
+                  🚌 {isZh ? poi.transportZh : poi.transportEn}
+                </div>
+              ) : null}
+
+              {!isClosed && (mtrLink || onSimulateLocation) && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                  {mtrLink && onSelectMtrStation && (
+                    <button
+                      type="button"
+                      className="connect-pill"
+                      onClick={() => onSelectMtrStation(mtrLink.code)}
+                    >
+                      <TrainFront size={11} color="#0075c2" />
+                      <span>{isZh ? mtrLink.zh : mtrLink.en}</span>
+                    </button>
+                  )}
+                  {onSimulateLocation && hasCoords && (
+                    <button
+                      type="button"
+                      className="connect-pill"
+                      onClick={() => onSimulateLocation(lat, lng)}
+                    >
+                      <MapPin size={11} color="#2563eb" />
+                      <span>{isZh ? '查看口岸巴士站實時到站' : 'Live Nearby Port Buses'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* 9. GREEN MINIBUS (GMB) LIVE ETAS */}
         {key === 'gmb_stops' && (
@@ -835,7 +1077,9 @@ export default function PoiDetailDrawer({
             </div>
             {gmbLive.cards.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {gmbLive.cards.map((c, idx) => (
+                {gmbLive.cards.map((c, idx) => {
+                  const area = classifyDestinationArea(c.dest);
+                  return (
                   <div
                     key={`${c.route}-${c.dest}-${idx}`}
                     style={{
@@ -854,11 +1098,18 @@ export default function PoiDetailDrawer({
                           → {c.dest}
                         </span>
                       </div>
-                      {c.reg && (
-                        <span style={{ fontSize: 9.5, fontWeight: 700, color: '#047857', background: '#fff', padding: '1px 6px', borderRadius: 999 }}>
-                          {c.reg}
-                        </span>
-                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                        {c.dest && (
+                          <span style={{ fontSize: 9.5, fontWeight: 700, color: area.color, background: '#fff', border: `1px solid ${area.color}44`, padding: '1px 5px', borderRadius: 999 }}>
+                            {isZh ? area.zh : area.en}
+                          </span>
+                        )}
+                        {c.reg && (
+                          <span style={{ fontSize: 9.5, fontWeight: 700, color: '#047857', background: '#fff', padding: '1px 6px', borderRadius: 999 }}>
+                            {c.reg}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                       {c.arrivals.map((a, aIdx) => (
@@ -884,7 +1135,8 @@ export default function PoiDetailDrawer({
                       <div style={{ fontSize: 10, color: '#047857', marginTop: 4 }}>{c.arrivals[0].rmk}</div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div style={{ fontSize: 11.5, color: 'var(--text-muted)', padding: '8px 0' }}>
@@ -1011,19 +1263,47 @@ export default function PoiDetailDrawer({
         )}
 
         {/* 12. TRAFFIC INCIDENTS / SPECIAL TRAFFIC NEWS */}
-        {key === 'traffic_incidents' && (
-          <div className="stat-card" style={{ borderColor: '#fca5a5', background: '#fef2f2' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#991b1b' }}>
-                🚨 {poi.kind === 'accident' ? (isZh ? '交通意外警報' : 'Traffic Accident') : poi.kind === 'water_burst' ? (isZh ? '爆水管影響交通' : 'Water Main Burst') : poi.kind === 'closure' ? (isZh ? '封路 / 改道通知' : 'Road Closure') : (isZh ? '特別交通消息' : 'Special Traffic News')}
-              </span>
-              {poi.refDate && <span className="num" style={{ fontSize: 10, color: '#7f1d1d' }}>{poi.refDate}</span>}
+        {key === 'traffic_incidents' && (() => {
+          const isCleared = poi.kind === 'cleared';
+          return (
+            <div
+              className="stat-card"
+              style={{
+                borderColor: isCleared ? '#86efac' : '#fca5a5',
+                background: isCleared ? '#f0fdf4' : '#fef2f2',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: isCleared ? '#15803d' : '#991b1b' }}>
+                  {isCleared
+                    ? (isZh ? '✅ 道路已解封 / 恢復通車' : '✅ Lane Re-opened / Cleared')
+                    : `🚨 ${
+                        poi.kind === 'accident'
+                          ? isZh ? '交通意外警報' : 'Traffic Accident'
+                          : poi.kind === 'water_burst'
+                          ? isZh ? '爆水管影響交通' : 'Water Main Burst'
+                          : poi.kind === 'closure'
+                          ? isZh ? '封路 / 改道通知' : 'Road Closure'
+                          : isZh ? '特別交通消息' : 'Special Traffic News'
+                      }`}
+                </span>
+                {poi.refDate && (
+                  <span className="num" style={{ fontSize: 10, color: isCleared ? '#166534' : '#7f1d1d' }}>
+                    {poi.refDate}
+                  </span>
+                )}
+              </div>
+              {poi.matchedLocation && (
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                  📍 {isZh ? `位置：${poi.matchedLocation}` : `Location: ${poi.matchedLocation}`}
+                </div>
+              )}
+              <div style={{ fontSize: 12, lineHeight: 1.55, color: isCleared ? '#14532d' : '#7f1d1d', whiteSpace: 'pre-wrap' }}>
+                {poi.desc || primaryTitle}
+              </div>
             </div>
-            <div style={{ fontSize: 12, lineHeight: 1.55, color: '#7f1d1d', whiteSpace: 'pre-wrap' }}>
-              {poi.desc || primaryTitle}
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* 13. TD ROADWORKS LOCATION */}
         {key === 'roadworks' && (

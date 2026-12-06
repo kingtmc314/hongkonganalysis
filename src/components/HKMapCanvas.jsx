@@ -2,21 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
-  AlertTriangle,
-  Car,
-  CloudSun,
   Compass,
-  Cross,
-  Footprints,
-  Fuel,
   LocateFixed,
-  Plane,
   Radio,
   Search,
-  ShieldCheck,
-  TrainFront,
   Trash2,
-  Wind,
 } from 'lucide-react';
 import { REGION_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
@@ -258,7 +248,7 @@ export default function HKMapCanvas({
   // Lazy-load Tram/Ferry, Civic POIs, HKMA Banks, Bus Stops, TD CCTV, Trunk Routes & Extra POIs
   useEffect(() => {
     if ((overlays.tram || overlays.ferry || overlays.live_vehicles) && !tramFerryData) {
-      fetch('./data/hk-tram-ferry.json?v=2')
+      fetch('./data/hk-tram-ferry.json?v=3')
         .then((r) => r.json())
         .then((d) => setTramFerryData(d))
         .catch(() => {});
@@ -294,7 +284,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if ((overlays.bus_stops || overlays.live_vehicles) && !busStops) {
-      fetch('./data/hk-bus-stops.json?v=7')
+      fetch('./data/hk-bus-stops.json?v=8')
         .then((r) => r.json())
         .then((d) => setBusStops(d))
         .catch(() => {});
@@ -2392,16 +2382,42 @@ export default function HKMapCanvas({
     const group = L.layerGroup();
     list.forEach((it) => {
       if (!Number.isFinite(it.lat) || !Number.isFinite(it.lng)) return;
-      const bg = it.kind === 'accident' ? '#dc2626' : it.kind === 'water_burst' ? '#0284c7' : it.kind === 'closure' ? '#ea580c' : '#4f46e5';
-      const iconChar = it.kind === 'accident' ? '🚨' : it.kind === 'water_burst' ? '💦' : it.kind === 'closure' ? '⛔' : '📢';
+      const isCleared = it.kind === 'cleared';
+      const bg = isCleared
+        ? '#16a34a'
+        : it.kind === 'accident'
+        ? '#dc2626'
+        : it.kind === 'water_burst'
+        ? '#0284c7'
+        : it.kind === 'closure'
+        ? '#ea580c'
+        : '#4f46e5';
+      const iconChar = isCleared ? '✅' : it.kind === 'accident' ? '🚨' : it.kind === 'water_burst' ? '💦' : it.kind === 'closure' ? '⛔' : '📢';
+
+      if (it.kind === 'accident' || it.kind === 'water_burst') {
+        L.circle([it.lat, it.lng], {
+          radius: 220,
+          color: bg,
+          weight: 1.2,
+          dashArray: '4 4',
+          fillColor: bg,
+          fillOpacity: 0.14,
+          interactive: false,
+          pane: 'mtrTrackPane',
+        }).addTo(group);
+      }
+
       const icon = L.divIcon({
         className: '',
         html: `<div class="hk-incident-dot" style="background:${bg};color:${bg}">${iconChar}</div>`,
         iconSize: [24, 24],
         iconAnchor: [12, 12],
       });
-      const m = L.marker([it.lat, it.lng], { icon, pane: 'mtrStationPane', zIndexOffset: 650 });
-      m.bindPopup(`<strong>${iconChar} ${isZh ? it.zh : it.en}</strong><div style="font-size:11px;margin-top:3px;max-width:260px">${it.desc || ''}</div>`);
+      const m = L.marker([it.lat, it.lng], { icon, pane: 'mtrStationPane', zIndexOffset: isCleared ? 420 : 650 });
+      const locLine = it.matchedLocation
+        ? `<div style="font-size:10.5px;font-weight:700;color:#0f172a;margin-top:2px">📍 ${it.matchedLocation}</div>`
+        : '';
+      m.bindPopup(`<strong>${iconChar} ${isZh ? it.zh : it.en}</strong>${locLine}<div style="font-size:11px;margin-top:3px;max-width:260px">${it.desc || ''}</div>`);
       m.on('click', () => onSelectPoiRef.current?.({ ...it, overlayKey: 'traffic_incidents' }));
       m.addTo(group);
     });
@@ -2441,7 +2457,7 @@ export default function HKMapCanvas({
     roadworksLayerRef.current = group;
   }, [overlays.roadworks, trafficData, isZh]);
 
-  // Render WSD Active Water Suspensions
+  // Render WSD Active Water Suspensions (with affected radius halos)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -2457,11 +2473,21 @@ export default function HKMapCanvas({
     list.forEach((w) => {
       if (!Number.isFinite(w.lat) || !Number.isFinite(w.lng)) return;
       const isEmergency = w.natureEn === 'Emergency';
+      const col = isEmergency ? '#dc2626' : '#0284c7';
+      L.circle([w.lat, w.lng], {
+        radius: 260,
+        color: col,
+        weight: 1,
+        fillColor: col,
+        fillOpacity: isEmergency ? 0.14 : 0.1,
+        interactive: false,
+        pane: 'mtrTrackPane',
+      }).addTo(group);
       const m = L.circleMarker([w.lat, w.lng], {
         renderer,
         pane: 'poiPane',
         radius: isEmergency ? 6.5 : 5.2,
-        fillColor: isEmergency ? '#dc2626' : '#0284c7',
+        fillColor: col,
         color: '#ffffff',
         weight: 1.6,
         fillOpacity: 0.92,
@@ -2474,7 +2500,7 @@ export default function HKMapCanvas({
     waterLayerRef.current = group;
   }, [overlays.water_suspensions, cityLive, isZh]);
 
-  // Render Power Outage Alerts
+  // Render Power Outage Alerts (with affected zone halos)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -2488,6 +2514,16 @@ export default function HKMapCanvas({
     const group = L.layerGroup();
     list.forEach((p) => {
       if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
+      L.circle([p.lat, p.lng], {
+        radius: 360,
+        color: '#eab308',
+        weight: 1.2,
+        dashArray: '4 4',
+        fillColor: '#facc15',
+        fillOpacity: 0.16,
+        interactive: false,
+        pane: 'mtrTrackPane',
+      }).addTo(group);
       const icon = L.divIcon({
         className: '',
         html: `<div class="hk-incident-dot" style="background:#eab308;color:#eab308">⚡</div>`,
@@ -2579,7 +2615,7 @@ export default function HKMapCanvas({
     }
   }, [activeRouteOverlay, isZh]);
 
-  // Render Active Journey Planner Route & Legs (Req #5)
+  // Render Active Journey Planner Route & Legs (Real Footpaths, Streets & Curved Rail)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -2595,13 +2631,36 @@ export default function HKMapCanvas({
     (plan?.legs || []).forEach((leg) => {
       if (!leg.coords?.length) return;
       leg.coords.forEach((c) => allCoords.push(c));
+      if (leg.type !== 'walk') {
+        L.polyline(leg.coords, {
+          color: '#ffffff',
+          weight: 8.5,
+          opacity: 0.85,
+          pane: 'mtrTrackPane',
+        }).addTo(group);
+      }
       L.polyline(leg.coords, {
         color: leg.color || '#0b5cab',
-        weight: leg.type === 'walk' ? 4 : 5.5,
+        weight: leg.type === 'walk' ? 4 : 5.2,
         dashArray: leg.type === 'walk' ? '6 6' : undefined,
-        opacity: 0.92,
+        opacity: 0.94,
         pane: 'mtrTrackPane',
       }).addTo(group);
+    });
+
+    (plan?.mtrStops || []).forEach((st, idx, arr) => {
+      if (!Number.isFinite(st?.lat) || !Number.isFinite(st?.lng)) return;
+      const isEnd = idx === 0 || idx === arr.length - 1;
+      L.circleMarker([st.lat, st.lng], {
+        radius: isEnd ? 5.5 : 3.5,
+        fillColor: '#ffffff',
+        color: '#0075c2',
+        weight: isEnd ? 2.5 : 1.8,
+        fillOpacity: 1,
+        pane: 'mtrStationPane',
+      })
+        .bindTooltip(isZh ? st.name_zh : st.name_en, { direction: 'top', offset: [0, -5] })
+        .addTo(group);
     });
 
     const origIcon = L.divIcon({
@@ -2629,9 +2688,9 @@ export default function HKMapCanvas({
         // ignore bounds error
       }
     }
-  }, [activeJourneyOverlay]);
+  }, [activeJourneyOverlay, isZh]);
 
-  // Render Live Estimated Vehicle Positions Across All Modes (Req #10)
+  // Render Live Estimated Vehicle Positions Filtered Strictly by Enabled Transit Layers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -2640,7 +2699,16 @@ export default function HKMapCanvas({
       liveVehiclesLayerRef.current = null;
     }
     liveVehiclesStateRef.current = { vehicles: [], markerMap: new Map() };
-    if (!overlays.live_vehicles) return;
+    const enabledModes = {
+      mtr: !!overlays.mtr,
+      lrt: !!overlays.light_rail,
+      ferry: !!overlays.ferry,
+      tram: !!overlays.tram,
+      bus: !!overlays.bus_stops,
+      gmb: !!overlays.gmb_stops,
+    };
+    const anyModeEnabled = Object.values(enabledModes).some(Boolean);
+    if (!overlays.live_vehicles || !anyModeEnabled) return;
 
     const group = L.layerGroup().addTo(map);
     liveVehiclesLayerRef.current = group;
@@ -2650,6 +2718,7 @@ export default function HKMapCanvas({
     const syncVehicles = async () => {
       if (cancelled) return;
       const list = await estimateAllLiveVehicles({
+        mtrGeoJson,
         tramFerryData,
         lightRailData,
         busStops,
@@ -2657,6 +2726,7 @@ export default function HKMapCanvas({
         mapBounds: map.getBounds(),
         zoom: map.getZoom(),
         lang,
+        enabledModes,
       });
       if (cancelled) return;
       group.clearLayers();
@@ -2708,7 +2778,22 @@ export default function HKMapCanvas({
       }
       liveVehiclesStateRef.current = { vehicles: [], markerMap: new Map() };
     };
-  }, [overlays.live_vehicles, tramFerryData, lightRailData, busStops, gmbStops, lang, isZh]);
+  }, [
+    overlays.live_vehicles,
+    overlays.mtr,
+    overlays.light_rail,
+    overlays.ferry,
+    overlays.tram,
+    overlays.bus_stops,
+    overlays.gmb_stops,
+    mtrGeoJson,
+    tramFerryData,
+    lightRailData,
+    busStops,
+    gmbStops,
+    lang,
+    isZh,
+  ]);
 
   // Render User Live GPS Marker + Accuracy Circle
   // Render User Live GPS Marker + Accuracy Circle + Heading Beacon
@@ -2770,7 +2855,7 @@ export default function HKMapCanvas({
     <div className="map-stage">
       <div ref={mapElRef} className="leaflet-container" />
 
-      {/* Top-Left Effortless One-Click Quick Action Toolbar */}
+      {/* Streamlined Top-Left Map Quick Toolbar (Other Tools Moved to Restructured TopBar Dropdowns) */}
       <div className="map-toolbar-top">
         <button
           id="btn-my-location"
@@ -2801,78 +2886,26 @@ export default function HKMapCanvas({
         </button>
 
         <button
-          id="btn-weather-forecast"
-          className={`btn btn-sm hud-card ${showWeatherDrawer ? 'btn-active' : ''}`}
-          onClick={onOpenWeatherDrawer}
-        >
-          <CloudSun size={14} color="#0284c7" />
-          <span>{isZh ? '天氣預報' : 'Forecast'}</span>
-        </button>
-
-        <button
-          id="btn-city-alerts"
-          className={`btn btn-sm hud-card ${showAlertsDrawer ? 'btn-active' : ''}`}
-          onClick={onOpenAlertsDrawer}
-        >
-          <AlertTriangle size={14} color="#dc2626" />
-          <span>{isZh ? '意外/停水電' : 'Alerts'}</span>
-        </button>
-
-        <button
           id="btn-live-vehicles"
           className={`btn btn-sm hud-card ${overlays.live_vehicles ? 'btn-active' : ''}`}
           onClick={() => setOverlays((p) => ({ ...p, live_vehicles: !p.live_vehicles }))}
+          title={isZh ? '推算實時車輛位置（僅顯示地圖上已開啟的交通圖層）' : 'Live estimated vehicles (follows active transit overlays)'}
         >
           <Radio size={14} color="#4f46e5" />
-          <span>{isZh ? '推算車輛位置' : 'Live Vehicles'}</span>
-        </button>
-
-        <button
-          id="btn-smart-running"
-          className={`btn btn-sm hud-card ${showRunningDrawer ? 'btn-active' : ''}`}
-          onClick={onOpenRunningDrawer}
-        >
-          <Footprints size={14} color="#ea580c" />
-          <span>{isZh ? '跑步/行山' : 'Run/Hike'}</span>
-        </button>
-
-        <button
-          id="btn-hk-airport"
-          className={`btn btn-sm hud-card ${showAirportDrawer ? 'btn-active' : ''}`}
-          onClick={onOpenAirportDrawer}
-        >
-          <Plane size={14} color="#0369a1" />
-          <span>{isZh ? '機場/航班' : 'Airport'}</span>
-        </button>
-
-        <button
-          id="btn-hk-border"
-          className={`btn btn-sm hud-card ${showBorderDrawer ? 'btn-active' : ''}`}
-          onClick={onOpenBorderDrawer}
-        >
-          <ShieldCheck size={14} color="#0f766e" />
-          <span>{isZh ? '口岸人流' : 'Borders'}</span>
-        </button>
-
-        <button
-          id="btn-reset-map"
-          className="btn btn-sm hud-card"
-          onClick={handleResetView}
-        >
-          <Compass size={14} />
-          <span>{isZh ? '全港視圖' : 'Reset HK'}</span>
-        </button>
-
-        <button
-          id="btn-quick-mtr"
-          className={`btn btn-sm hud-card ${selectedMtrStation ? 'btn-active' : ''}`}
-          onClick={() => {
-            if (!overlays.mtr) setOverlays((p) => ({ ...p, mtr: true }));
-            onSelectMtrStation(selectedMtrStation || 'CEN');
-          }}
-        >
-          <TrainFront size={14} color="#0075c2" />
-          <span>{isZh ? '實時港鐵到站' : 'Live MTR'}</span>
+          <span>
+            {isZh ? '實時車輛' : 'Live Vehicles'}
+            {overlays.live_vehicles && (() => {
+              const icons = [
+                overlays.mtr && '🚇',
+                overlays.light_rail && '🚊',
+                overlays.bus_stops && '🚌',
+                overlays.gmb_stops && '🚐',
+                overlays.tram && '🚋',
+                overlays.ferry && '⛴️',
+              ].filter(Boolean);
+              return icons.length ? ` ${icons.join('')}` : '';
+            })()}
+          </span>
         </button>
 
         <button
@@ -2885,40 +2918,25 @@ export default function HKMapCanvas({
         </button>
 
         <button
-          id="btn-quick-parking"
-          className={`btn btn-sm hud-card ${overlays.carparks ? 'btn-active' : ''}`}
-          onClick={() => setOverlays((p) => ({ ...p, carparks: !p.carparks }))}
+          id="btn-reset-map"
+          className="btn btn-sm hud-card"
+          onClick={handleResetView}
         >
-          <Car size={14} color="#0284c7" />
-          <span>{isZh ? '實時車位' : 'Parking'}</span>
+          <Compass size={14} />
+          <span>{isZh ? '全港視圖' : 'Reset HK'}</span>
         </button>
 
-        <button
-          id="btn-quick-fuel"
-          className={`btn btn-sm hud-card ${overlays.petrol_stations ? 'btn-active' : ''}`}
-          onClick={() => setOverlays((p) => ({ ...p, petrol_stations: !p.petrol_stations, ev_chargers: !p.petrol_stations ? true : p.ev_chargers }))}
-        >
-          <Fuel size={14} color="#ea580c" />
-          <span>{isZh ? '油站/充電' : 'Fuel/EV'}</span>
-        </button>
-
-        <button
-          id="btn-quick-hosp"
-          className={`btn btn-sm hud-card ${overlays.hospitals ? 'btn-active' : ''}`}
-          onClick={() => setOverlays((p) => ({ ...p, hospitals: !p.hospitals, private_hospitals: !p.hospitals }))}
-        >
-          <Cross size={14} color="#b91c1c" />
-          <span>{isZh ? '公/私院急症' : 'Hospitals'}</span>
-        </button>
-
-        <button
-          id="btn-quick-aqhi"
-          className={`btn btn-sm hud-card ${overlays.aqhi ? 'btn-active' : ''}`}
-          onClick={() => setOverlays((p) => ({ ...p, aqhi: !p.aqhi }))}
-        >
-          <Wind size={14} color="#0d9468" />
-          <span>{isZh ? '空氣 AQHI' : 'AQHI'}</span>
-        </button>
+        {overlays.live_vehicles &&
+          !overlays.mtr &&
+          !overlays.light_rail &&
+          !overlays.ferry &&
+          !overlays.tram &&
+          !overlays.bus_stops &&
+          !overlays.gmb_stops && (
+            <div className="hud-card" style={{ padding: '4px 10px', fontSize: 11.5, color: '#4338ca', fontWeight: 700, background: '#eef2ff', borderColor: '#c7d2fe' }}>
+              📡 {isZh ? '請在左側開啟至少一個交通圖層（港鐵/輕鐵/巴士/小巴/電車/渡輪）以顯示實時車輛' : 'Turn on a transit layer (MTR/LRT/Bus/GMB/Tram/Ferry) to show live vehicles'}
+            </div>
+          )}
 
         {tileFallbackActive && (
           <div className="hud-card" style={{ padding: '4px 10px', fontSize: 11.5, color: 'var(--warn-amber)' }}>

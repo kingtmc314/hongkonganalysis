@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, GitCompareArrows, Map as MapIcon, Sparkles } from 'lucide-react';
+import { BarChart3, GitCompareArrows, Map as MapIcon, Search, Sparkles } from 'lucide-react';
 import AirportDrawer from './components/AirportDrawer';
 import AnalyticsView from './components/AnalyticsView';
 import BorderDrawer from './components/BorderDrawer';
@@ -269,7 +269,7 @@ export default function App() {
       fetch('./data/hk-gmb-stops.json?v=1').then((r) => r.json()),
       fetch('./data/hk-route-index.json?v=1').then((r) => r.json()),
       fetch('./data/hk-energy-stations.json?v=1').then((r) => r.json()),
-      fetch('./data/hk-bus-stops.json?v=7').then((r) => r.json()),
+      fetch('./data/hk-bus-stops.json?v=8').then((r) => r.json()),
     ]).then(([gmbRes, idxRes, engRes, busRes]) => {
       if (gmbRes.status === 'fulfilled') setGmbStops(gmbRes.value);
       if (idxRes.status === 'fulfilled') setRouteIndex(idxRes.value);
@@ -885,6 +885,26 @@ export default function App() {
     });
   }, []);
 
+  const activeDrawer = selectedPoi
+    ? 'poi'
+    : showRouteSearchDrawer
+    ? 'route'
+    : showJourneyDrawer
+    ? 'journey'
+    : showWeatherDrawer
+    ? 'weather'
+    : showAlertsDrawer
+    ? 'alerts'
+    : showBorderDrawer
+    ? 'border'
+    : showAirportDrawer
+    ? 'airport'
+    : showRunningDrawer
+    ? 'running'
+    : showNearbyDrawer
+    ? 'nearby'
+    : null;
+
   return (
     <div className="app-shell">
       <TopBar
@@ -907,10 +927,17 @@ export default function App() {
         territorySummary={territorySummary}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
         onQuickAction={handleTopBarQuickAction}
+        overlays={overlays}
+        setOverlays={setOverlays}
+        activeDrawer={activeDrawer}
+        onLocateMe={() => handleLocateMe(false)}
         onOpenWeatherDrawer={handleOpenWeatherDrawer}
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
         onOpenRouteSearch={handleOpenRouteSearch}
         onOpenJourneyPlanner={handleOpenJourneyPlanner}
+        onOpenRunningDrawer={handleOpenRunningDrawer}
+        onOpenAirportDrawer={handleOpenAirportDrawer}
+        onOpenBorderDrawer={handleOpenBorderDrawer}
         onOpenChangelog={handleOpenChangelog}
         hasUnreadVersion={hasUnreadVersion}
       />
@@ -1178,6 +1205,8 @@ export default function App() {
               districts={enrichedDistricts}
               subdistricts={enrichedSubdistricts}
               liveData={liveData}
+              trafficData={trafficData}
+              weatherSuite={weatherSuite}
               fitnessData={fitnessData}
               supportData={supportData}
               schoolsData={schoolsData}
@@ -1189,6 +1218,15 @@ export default function App() {
               onSelectMtrStation={handleSelectMtrStation}
               onSelectRunRoute={handleSelectRunRoute}
               onFocusPoi={handleFocusPoi}
+              onShowNearbyAlertLayers={() =>
+                setOverlays((p) => ({
+                  ...p,
+                  traffic_incidents: true,
+                  roadworks: true,
+                  water_suspensions: true,
+                  power_outages: true,
+                }))
+              }
               onClose={() => setShowNearbyDrawer(false)}
             />
           )}
@@ -1265,11 +1303,21 @@ export default function App() {
       {/* Mobile Bottom Tab Bar (Thumb-Friendly App Navigation) */}
       <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
         <button
-          className={`mobile-nav-btn ${activeView === 'map' ? 'active' : ''}`}
+          className={`mobile-nav-btn ${activeView === 'map' && !showRouteSearchDrawer ? 'active' : ''}`}
           onClick={() => setActiveView('map')}
         >
           <MapIcon size={18} />
           <span>{lang === 'zh' ? '地圖' : 'Map'}</span>
+        </button>
+        <button
+          className={`mobile-nav-btn ${activeView === 'map' && showRouteSearchDrawer ? 'active' : ''}`}
+          onClick={() => {
+            setActiveView('map');
+            handleOpenRouteSearch();
+          }}
+        >
+          <Search size={18} />
+          <span>{lang === 'zh' ? '路線' : 'Routes'}</span>
         </button>
         <button
           className={`mobile-nav-btn ${activeView === 'compare' ? 'active' : ''}`}

@@ -33,7 +33,7 @@ CONTROL_POINTS = [
     {
         "code": "LWS", "csvName": "Lo Wu", "type": "rail",
         "zh": "羅湖管制站", "en": "Lo Wu Control Point",
-        "lat": 22.5282, "lng": 114.1133,
+        "lat": 22.5295, "lng": 114.1138,
         "hoursZh": "每日 06:30–00:00", "hoursEn": "Daily 06:30–00:00",
         "transportZh": "港鐵東鐵綫 羅湖站", "transportEn": "MTR East Rail Line (Lo Wu)",
         "transports": [
@@ -58,7 +58,7 @@ CONTROL_POINTS = [
     {
         "code": "SBC", "csvName": "Shenzhen Bay", "type": "road",
         "zh": "深圳灣管制站", "en": "Shenzhen Bay Control Point",
-        "lat": 22.4956, "lng": 113.9447,
+        "lat": 22.5038, "lng": 113.9448,
         "hoursZh": "每日 06:30–00:00", "hoursEn": "Daily 06:30–00:00",
         "transportZh": "城巴 B3/B3X/B3A · 嶼巴 B2/B2P/B2X · 小巴 618 · 直通巴", "transportEn": "CTB B3/B3X · NLB B2/B2P · GMB 618 · Coaches",
         "transports": [
@@ -72,7 +72,7 @@ CONTROL_POINTS = [
     {
         "code": "HYW", "csvName": "Heung Yuen Wai", "type": "road",
         "zh": "香園圍（蓮塘口岸）", "en": "Heung Yuen Wai (Liantang)",
-        "lat": 22.5546, "lng": 114.1526,
+        "lat": 22.5518, "lng": 114.1538,
         "hoursZh": "每日 07:00–22:00", "hoursEn": "Daily 07:00–22:00",
         "transportZh": "城巴 B7/B8 · 九巴 B9/B9A · 小巴 59S · 預約停車場", "transportEn": "CTB B7/B8 · KMB B9/B9A · GMB 59S · Carpark",
         "transports": [
@@ -112,7 +112,7 @@ CONTROL_POINTS = [
     {
         "code": "LMC", "csvName": "Lok Ma Chau", "type": "road",
         "zh": "落馬洲（皇崗口岸）", "en": "Lok Ma Chau (Huanggang)",
-        "lat": 22.5150, "lng": 114.0756,
+        "lat": 22.5094, "lng": 114.0741,
         "hoursZh": "24 小時通關（皇巴士）", "hoursEn": "Open 24 Hours (Yellow Bus)",
         "transportZh": "皇巴士 24h · 全日通跨境巴 · 九巴 276B/N73 · 小巴 44B", "transportEn": "Yellow Bus 24h · 24h Coaches · KMB 276B/N73 · GMB 44B",
         "transports": [
@@ -125,7 +125,7 @@ CONTROL_POINTS = [
     {
         "code": "MKT", "csvName": "Man Kam To", "type": "road",
         "zh": "文錦渡管制站", "en": "Man Kam To Control Point",
-        "lat": 22.5364, "lng": 114.1292,
+        "lat": 22.5374, "lng": 114.1288,
         "hoursZh": "每日 07:00–22:00", "hoursEn": "Daily 07:00–22:00",
         "transportZh": "文錦渡快線（上水廣場）· 九巴 73K", "transportEn": "Man Kam To Express (Sheung Shui) · KMB 73K",
         "transports": [
@@ -136,7 +136,7 @@ CONTROL_POINTS = [
     {
         "code": "STK", "csvName": "Sha Tau Kok", "type": "road",
         "zh": "沙頭角管制站", "en": "Sha Tau Kok Control Point",
-        "lat": 22.5489, "lng": 114.2233,
+        "lat": 22.5491, "lng": 114.2233,
         "hoursZh": "旅檢服務暫停開放（重建中）", "hoursEn": "Passenger clearance suspended",
         "transportZh": "只限貨檢（旅檢暫停，請改用香園圍口岸）", "transportEn": "Cargo only (Use Heung Yuen Wai instead)",
         "status": "closed",

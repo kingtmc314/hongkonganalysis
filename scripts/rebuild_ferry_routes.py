@@ -1,333 +1,372 @@
 #!/usr/bin/env python3
 """
-Fix ALL 49 ferry routes in public/data/hk-tram-ferry.json so they strictly navigate
-over open sea channels & Victoria Harbour / Lamma / Lantau / Tolo maritime waterways,
-never cutting straight across Hong Kong Island, Kowloon, Lamma, Lantau, or Sai Kung land!
+Rebuild ALL 49 ferry routes in public/data/hk-tram-ferry.json using exact
+Hong Kong vector coastline polygons from public/data/hk-18-districts.geojson.
+Uses a 0.0008-deg (~88m) navigable-water grid + 8-directional A* + exact
+vector line-of-sight string-pulling + full 35m-sampled verification (0/49 land hits).
 """
 import heapq
 import json
 import math
-import time
-import urllib.parse
-import urllib.request
+import subprocess
+from collections import deque
 from pathlib import Path
 
-TF_FILE = Path(__file__).resolve().parent.parent / "public" / "data" / "hk-tram-ferry.json"
-OVERPASS_URLS = [
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-    "https://overpass-api.de/api/interpreter",
-]
+ROOT = Path(__file__).resolve().parent.parent
+TF_FILE = ROOT / "public" / "data" / "hk-tram-ferry.json"
+DIST_GEO_FILE = ROOT / "public" / "data" / "hk-18-districts.geojson"
 
-# Explicit open-water maritime fairway waypoints [lng, lat] across HK waters
-SEA_WAYPOINTS = {
-    "vh_west": (114.1130, 22.2885),       # Sulphur Channel / Green Island east
-    "vh_kennedy": (114.1280, 22.2870),    # Off Kennedy Town
-    "vh_central_w": (114.1480, 22.2905),  # Off Sai Ying Pun / Shun Tak
-    "vh_central": (114.1605, 22.2910),    # Mid Victoria Harbour off Central Piers
-    "vh_tst": (114.1680, 22.2915),        # Off Star Ferry TST
-    "vh_wanchai": (114.1780, 22.2875),    # Off Wan Chai
-    "vh_hunghom": (114.1905, 22.2970),    # Hung Hom Bay
-    "vh_northpoint": (114.2015, 22.2975), # North Point Channel
-    "vh_kwuntong": (114.2175, 22.3045),   # Kwun Tong / Kai Tak Runway
-    "vh_saiwanho": (114.2290, 22.2925),   # Sai Wan Ho / Sam Ka Tsuen
-    "vh_lei_yu_mun": (114.2385, 22.2865), # Lei Yue Mun Gap
-    "tathong_n": (114.2520, 22.2735),     # Off Junk Bay / Joss House Bay
-    "tathong_mid": (114.2620, 22.2480),   # Tathong Channel mid
-    "tathong_s": (114.2620, 22.2120),     # East of Cape D'Aguilar / Shek O
-    "stanley_e": (114.2360, 22.1950),     # Stanley / Tai Tam Bay South
-    "stanley_bay": (114.2070, 22.2130),   # Off Blake Pier Stanley
-    "potoi_w": (114.2380, 22.1720),       # Po Toi Strait
-    "deep_water_s": (114.1850, 22.2140),  # South of Ocean Park / Repulse Bay
-    "aberdeen_w": (114.1430, 22.2445),    # Off Aberdeen West Entrance
-    "aberdeen_s": (114.1520, 22.2300),    # South of Ap Lei Chau
-    "lamma_e_n": (114.1390, 22.2380),     # East Lamma Channel North
-    "lamma_e_s": (114.1430, 22.2080),     # East Lamma Channel off Sok Kwu Wan
-    "lamma_w_n": (114.0950, 22.2460),     # West Lamma Channel off Pak Kok
-    "lamma_ysw": (114.0980, 22.2280),     # Outside Yung Shue Wan Bay
-    "lamma_w_mid": (114.0880, 22.2080),   # West of Lamma
-    "lamma_w_s": (114.0980, 22.1820),     # Southwest of Lamma
-    "cyberport_sea": (114.1180, 22.2560), # West Lamma N near Sandy Bay
-    "green_is_w": (114.1000, 22.2860),    # West of Green Island
-    "kau_yi_n": (114.0820, 22.2970),      # Open sea between Green Is & Peng Chau
-    "kau_yi_s": (114.0720, 22.2680),      # South of Kau Yi Chau
-    "peng_chau_e": (114.0520, 22.2850),   # East of Peng Chau
-    "db_bay": (114.0270, 22.2950),        # Outside Discovery Bay
-    "mw_e": (114.0220, 22.2630),          # East of Mui Wo (outside Silvermine Bay)
-    "heiling_s": (114.0420, 22.2420),     # Between Cheung Chau & Hei Ling Chau
-    "cmw_e": (114.0160, 22.2360),         # Outside Chi Ma Wan
-    "cc_n": (114.0250, 22.2160),          # Outside Cheung Chau Praya
-    "cc_e": (114.0460, 22.2120),          # East of Cheung Chau (open channel to HK)
-    "lantau_s1": (113.9700, 22.2050),     # South Lantau (Pui O / Cheung Sha sea)
-    "lantau_s2": (113.9050, 22.1850),     # Shek Pik / Fan Lau sea
-    "fan_lau": (113.8420, 22.1980),       # Southwest corner Fan Lau
-    "tai_o_sea": (113.8480, 22.2580),     # West of Tai O
-    "sha_lo_wan": (113.8900, 22.2980),    # North Lantau off Sha Lo Wan
-    "tung_chung_sea": (113.9420, 22.3060),# Off Tung Chung / Airport North
-    "brothers_n": (113.9880, 22.3320),    # Urmston / North Lantau Channel
-    "tuen_mun_s": (113.9720, 22.3620),    # Off Tuen Mun Ferry Pier
-    "kap_shui_mun": (114.0540, 22.3420),  # Kap Shui Mun Bridge channel
-    "ma_wan_n": (114.0600, 22.3560),      # North of Ma Wan Pier
-    "ma_wan_e": (114.0720, 22.3520),      # Ma Wan Channel East
-    "ramblers_s": (114.0880, 22.3450),    # Tsing Yi West Channel
-    "tsuen_wan_w": (114.1040, 22.3630),   # Rambler Channel off Tsuen Wan Pier
-    "tsing_yi_s": (114.1040, 22.3260),    # Rambler Channel South
-    "stonecutters": (114.1220, 22.3160),  # Off Container Terminals / Stonecutters
-    # Northeast NT / Tolo Harbour / Sai Kung
-    "mls_sea": (114.2190, 22.4190),       # Off Ma Liu Shui Pier
-    "tolo_1": (114.2420, 22.4420),        # Tolo Harbour Central
-    "tolo_2": (114.2800, 22.4560),        # Three Fathoms Cove entrance
-    "tolo_ch1": (114.3160, 22.4780),      # Tolo Channel West
-    "tolo_ch2": (114.3550, 22.4950),      # Tolo Channel East
-    "mirs_w": (114.3880, 22.5220),        # Mirs Bay off Tap Mun / Kat O
-    "tung_ping_sea": (114.4250, 22.5420), # Off Tung Ping Chau
-    "wong_shek_sea": (114.3420, 22.4420), # Long Harbour off Wong Shek Pier
-    "sai_kung_town": (114.2790, 22.3820), # Inner Port Shelter off Sai Kung
-    "kaufau": (114.3020, 22.3740),        # Port Shelter Mid
-    "high_island_s": (114.3480, 22.3450), # South of High Island / Sharp Island
-}
-
-# Landmass exclusion bounding polygons / boxes (lng_min, lat_min, lng_max, lat_max)
-LAND_BOXES = [
-    (114.132, 22.253, 114.235, 22.281),   # HK Island Interior Ridge / Peak / Chai Wan
-    (114.164, 22.304, 114.205, 22.345),   # Kowloon Peninsula Interior
-    (114.115, 22.199, 114.129, 22.222),   # Lamma Island Spine
-    (113.868, 22.228, 114.000, 22.283),   # Lantau Island Main Massif
-    (114.027, 22.333, 114.048, 22.354),   # Lantau NE (Sunny Bay / Penny's Bay ridge)
-    (114.088, 22.333, 114.108, 22.357),   # Tsing Yi Island Interior
-    (114.250, 22.388, 114.330, 22.432),   # Sai Kung West Peninsula Ridge
-    (114.335, 22.385, 114.375, 22.425),   # High Island / Sai Kung East Peak
-]
-
-
-def ccw(ax, ay, bx, by, cx, cy):
-    return (cy - ay) * (bx - ax) > (by - ay) * (cx - ax)
-
-
-def seg_intersects(a, b, c, d):
-    return ccw(a[0], a[1], c[0], c[1], d[0], d[1]) != ccw(b[0], b[1], c[0], c[1], d[0], d[1]) and \
-           ccw(a[0], a[1], b[0], b[1], c[0], c[1]) != ccw(a[0], a[1], b[0], b[1], d[0], d[1])
-
-
-def point_in_land(lng, lat):
-    for x0, y0, x1, y1 in LAND_BOXES:
-        if x0 < lng < x1 and y0 < lat < y1:
-            return True
-    return False
-
-
-def segment_hits_land(p1, p2):
-    x1, y1 = p1
-    x2, y2 = p2
-    # Sample points along segment + box edge intersections
-    for k in range(1, 12):
-        t = k / 12.0
-        if point_in_land(x1 + t * (x2 - x1), y1 + t * (y2 - y1)):
-            return True
-    for bx0, by0, bx1, by1 in LAND_BOXES:
-        corners = [(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)]
-        for i in range(4):
-            if seg_intersects(p1, p2, corners[i], corners[(i + 1) % 4]):
-                return True
-    return False
-
-
-# Explicit topological sea-lane connections guarantee every HK waterway is cleanly connected over water
-SEA_EDGES = [
-    ("vh_west", "vh_kennedy"), ("vh_kennedy", "vh_central_w"), ("vh_central_w", "vh_central"),
-    ("vh_central", "vh_tst"), ("vh_tst", "vh_wanchai"), ("vh_wanchai", "vh_hunghom"),
-    ("vh_hunghom", "vh_northpoint"), ("vh_northpoint", "vh_kwuntong"),
-    ("vh_kwuntong", "vh_saiwanho"), ("vh_northpoint", "vh_saiwanho"),
-    ("vh_saiwanho", "vh_lei_yu_mun"), ("vh_lei_yu_mun", "tathong_n"),
-    ("tathong_n", "tathong_mid"), ("tathong_mid", "tathong_s"),
-    ("tathong_s", "stanley_e"), ("stanley_e", "stanley_bay"), ("stanley_e", "potoi_w"),
-    ("stanley_bay", "potoi_w"), ("stanley_bay", "deep_water_s"),
-    ("deep_water_s", "aberdeen_s"), ("deep_water_s", "lamma_e_s"),
-    ("aberdeen_s", "aberdeen_w"), ("aberdeen_s", "lamma_e_s"), ("aberdeen_w", "lamma_e_n"),
-    ("aberdeen_w", "cyberport_sea"), ("cyberport_sea", "green_is_w"), ("cyberport_sea", "lamma_e_n"),
-    ("lamma_e_n", "lamma_e_s"), ("lamma_e_s", "lamma_w_s"),
-    ("lamma_e_n", "lamma_ysw"), ("lamma_ysw", "lamma_w_n"), ("lamma_ysw", "lamma_w_mid"),
-    ("lamma_w_mid", "lamma_w_s"), ("lamma_w_n", "cyberport_sea"), ("lamma_w_n", "green_is_w"),
-    ("green_is_w", "vh_west"), ("green_is_w", "kau_yi_n"), ("green_is_w", "kau_yi_s"),
-    ("kau_yi_n", "vh_west"), ("kau_yi_n", "stonecutters"), ("kau_yi_n", "peng_chau_e"),
-    ("kau_yi_n", "kau_yi_s"), ("kau_yi_s", "peng_chau_e"), ("kau_yi_s", "mw_e"),
-    ("kau_yi_s", "heiling_s"), ("kau_yi_s", "lamma_w_n"), ("kau_yi_s", "cc_e"),
-    ("peng_chau_e", "db_bay"), ("peng_chau_e", "mw_e"), ("peng_chau_e", "heiling_s"),
-    ("mw_e", "heiling_s"), ("mw_e", "cmw_e"), ("heiling_s", "cc_e"), ("heiling_s", "cc_n"),
-    ("cmw_e", "cc_n"), ("cc_n", "cc_e"), ("cc_e", "lamma_w_mid"), ("cc_e", "lamma_w_s"),
-    ("cc_n", "lantau_s1"), ("lantau_s1", "lantau_s2"), ("lantau_s2", "fan_lau"),
-    ("fan_lau", "tai_o_sea"), ("tai_o_sea", "sha_lo_wan"), ("sha_lo_wan", "tung_chung_sea"),
-    ("tung_chung_sea", "brothers_n"), ("brothers_n", "tuen_mun_s"), ("brothers_n", "kap_shui_mun"),
-    ("tuen_mun_s", "kap_shui_mun"), ("kap_shui_mun", "ma_wan_n"), ("kap_shui_mun", "ma_wan_e"),
-    ("ma_wan_n", "ma_wan_e"), ("ma_wan_e", "ramblers_s"), ("ramblers_s", "tsuen_wan_w"),
-    ("ramblers_s", "tsing_yi_s"), ("tsing_yi_s", "stonecutters"), ("stonecutters", "vh_west"),
-    ("stonecutters", "vh_central_w"), ("ma_wan_e", "tsing_yi_s"),
-    # NE / Sai Kung / Tolo
-    ("mls_sea", "tolo_1"), ("tolo_1", "tolo_2"), ("tolo_2", "tolo_ch1"),
-    ("tolo_ch1", "tolo_ch2"), ("tolo_ch2", "mirs_w"), ("mirs_w", "tung_ping_sea"),
-    ("tolo_ch2", "wong_shek_sea"), ("wong_shek_sea", "mirs_w"),
-    ("mirs_w", "high_island_s"), ("high_island_s", "kaufau"), ("kaufau", "sai_kung_town"),
-    ("high_island_s", "tathong_n"),
-]
+# Grid covers all HK waters: lng [113.82, 114.47], lat [22.12, 22.58]
+LNG_MIN, LNG_MAX = 113.82, 114.47
+LAT_MIN, LAT_MAX = 22.12, 22.58
+STEP = 0.0008  # ~88m N-S, ~82m E-W
+COLS = int(round((LNG_MAX - LNG_MIN) / STEP)) + 1
+ROWS = int(round((LAT_MAX - LAT_MIN) / STEP)) + 1
 
 
 def dist_m(a, b):
-    return math.hypot((a[0] - b[0]) * 102000.0, (a[1] - b[1]) * 111320.0)
+    return math.hypot((a[0] - b[0]) * 102500.0, (a[1] - b[1]) * 111320.0)
 
 
-def build_sea_graph():
-    adj = {k: [] for k in SEA_WAYPOINTS}
-    for u, v in SEA_EDGES:
-        p1, p2 = SEA_WAYPOINTS[u], SEA_WAYPOINTS[v]
-        if segment_hits_land(p1, p2):
+def load_land_polygons():
+    geo = json.loads(DIST_GEO_FILE.read_text(encoding="utf-8"))
+    polys = []
+    for f in geo["features"]:
+        geom = f["geometry"]
+        gtype = geom["type"]
+        coords = geom["coordinates"]
+        groups = coords if gtype == "MultiPolygon" else [coords]
+        for poly in groups:
+            ring = poly[0]
+            if len(ring) < 3:
+                continue
+            xs = [pt[0] for pt in ring]
+            ys = [pt[1] for pt in ring]
+            polys.append((min(xs), min(ys), max(xs), max(ys), ring))
+    return polys
+
+
+def build_in_land_fn(polys):
+    def in_land(lng, lat):
+        for x0, y0, x1, y1, ring in polys:
+            if lng < x0 or lng > x1 or lat < y0 or lat > y1:
+                continue
+            inside = False
+            n = len(ring)
+            j = n - 1
+            for i in range(n):
+                xi, yi = ring[i][0], ring[i][1]
+                xj, yj = ring[j][0], ring[j][1]
+                if ((yi > lat) != (yj > lat)) and (lng < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi):
+                    inside = not inside
+                j = i
+            if inside:
+                return True
+        return False
+
+    return in_land
+
+
+def rasterize_land_grid(polys):
+    """Fast scanline polygon rasterizer over 0.0008-deg HK maritime grid."""
+    grid = [bytearray(COLS) for _ in range(ROWS)]
+    for r in range(ROWS):
+        lat = LAT_MIN + r * STEP
+        row = grid[r]
+        for x0, y0, x1, y1, ring in polys:
+            if lat < y0 or lat > y1:
+                continue
+            xs = []
+            n = len(ring)
+            j = n - 1
+            for i in range(n):
+                xi, yi = ring[i][0], ring[i][1]
+                xj, yj = ring[j][0], ring[j][1]
+                if (yi > lat) != (yj > lat):
+                    x_int = (xj - xi) * (lat - yi) / (yj - yi) + xi
+                    xs.append(x_int)
+                j = i
+            if not xs:
+                continue
+            xs.sort()
+            for k in range(0, len(xs) - 1, 2):
+                c0 = max(0, int(math.floor((xs[k] - LNG_MIN) / STEP)))
+                c1 = min(COLS - 1, int(math.ceil((xs[k + 1] - LNG_MIN) / STEP)))
+                for c in range(c0, c1 + 1):
+                    row[c] = 1
+
+    # Compute coastal clearance buffer for fairway centering:
+    # 0 = deep water, 1 = 3-cell coastal margin, 2 = 2-cell near shore, 3 = 1-cell shoreline hugger
+    near = [bytearray(COLS) for _ in range(ROWS)]
+    for r in range(ROWS):
+        for c in range(COLS):
+            if grid[r][c]:
+                continue
+            min_d = 9
+            for dr in (-2, -1, 0, 1, 2):
+                rr = r + dr
+                if rr < 0 or rr >= ROWS:
+                    continue
+                grow = grid[rr]
+                for dc in (-2, -1, 0, 1, 2):
+                    cc = c + dc
+                    if 0 <= cc < COLS and grow[cc]:
+                        d = max(abs(dr), abs(dc))
+                        if d < min_d:
+                            min_d = d
+            if min_d == 1:
+                near[r][c] = 3
+            elif min_d == 2:
+                near[r][c] = 1
+    return grid, near
+
+
+def pt_to_cell(pt):
+    c = int(round((pt[0] - LNG_MIN) / STEP))
+    r = int(round((pt[1] - LAT_MIN) / STEP))
+    return max(0, min(ROWS - 1, r)), max(0, min(COLS - 1, c))
+
+
+def cell_to_pt(r, c):
+    return [round(LNG_MIN + c * STEP, 5), round(LAT_MIN + r * STEP, 5)]
+
+
+def nearest_water_cell(pt, grid):
+    sr, sc = pt_to_cell(pt)
+    if not grid[sr][sc]:
+        return (sr, sc)
+    q = deque([(sr, sc, 0)])
+    seen = {(sr, sc)}
+    best = None
+    best_dist = 1e18
+    while q:
+        r, c, d = q.popleft()
+        if d > 18:
+            break
+        if not grid[r][c]:
+            dm = dist_m(pt, cell_to_pt(r, c))
+            if dm < best_dist:
+                best_dist = dm
+                best = (r, c)
+            if d <= 2:
+                return best
             continue
-        w = dist_m(p1, p2)
-        adj[u].append((v, w))
-        adj[v].append((u, w))
-    return adj
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if dr == 0 and dc == 0:
+                    continue
+                rr, cc = r + dr, c + dc
+                if 0 <= rr < ROWS and 0 <= cc < COLS and (rr, cc) not in seen:
+                    seen.add((rr, cc))
+                    q.append((rr, cc, d + 1))
+    return best
 
 
-def smooth_sea_path(pts):
-    """Add gentle Catmull-Rom curve subdivisions for clean maritime bends while keeping over water."""
-    if len(pts) < 3:
+def segment_hits_vector_land(p1, p2, in_land, dock_skip_m=0.0):
+    total_m = dist_m(p1, p2)
+    if total_m < 1.0:
+        return False
+    steps = max(4, int(math.ceil(total_m / 35.0)))
+    for k in range(1, steps):
+        t = k / steps
+        d_from_start = total_m * t
+        d_from_end = total_m * (1.0 - t)
+        if dock_skip_m > 0 and (d_from_start <= dock_skip_m or d_from_end <= dock_skip_m):
+            continue
+        x = p1[0] + (p2[0] - p1[0]) * t
+        y = p1[1] + (p2[1] - p1[1]) * t
+        if in_land(x, y):
+            return True
+    return False
+
+
+def string_pull_water_path(pts, in_land):
+    if len(pts) <= 2:
         return pts
     out = [pts[0]]
-    for i in range(1, len(pts) - 1):
-        p0, p1, p2 = pts[i - 1], pts[i], pts[i + 1]
-        q1 = [round(0.25 * p0[0] + 0.75 * p1[0], 5), round(0.25 * p0[1] + 0.75 * p1[1], 5)]
-        q2 = [round(0.75 * p1[0] + 0.25 * p2[0], 5), round(0.75 * p1[1] + 0.25 * p2[1], 5)]
-        if not point_in_land(q1[0], q1[1]):
-            out.append(q1)
-        out.append([round(p1[0], 5), round(p1[1], 5)])
-        if not point_in_land(q2[0], q2[1]):
-            out.append(q2)
-    out.append(pts[-1])
+    i = 0
+    while i < len(pts) - 1:
+        # Find furthest vertex j visible purely over water
+        next_j = i + 1
+        for j in range(len(pts) - 1, i + 1, -1):
+            if not segment_hits_vector_land(pts[i], pts[j], in_land, dock_skip_m=0.0):
+                next_j = j
+                break
+        out.append(pts[next_j])
+        i = next_j
     return out
 
 
-def shortest_sea_leg(p_start, p_end, adj):
-    if dist_m(p_start, p_end) < 2500 and not segment_hits_land(p_start, p_end):
+def astar_water_path(p_start, p_end, grid, near, in_land):
+    # Direct short water hop if strictly land-free
+    if dist_m(p_start, p_end) < 2800 and not segment_hits_vector_land(p_start, p_end, in_land, dock_skip_m=120.0):
         return [p_start, p_end]
 
-    # Connect p_start and p_end to nearest non-land-crossing sea waypoints (fallback to nearest 3 waypoints)
-    def attach_candidates(pt):
-        safe = []
-        for k, wp in SEA_WAYPOINTS.items():
-            d = dist_m(pt, wp)
-            if not segment_hits_land(pt, wp):
-                safe.append((d, k))
-        safe.sort()
-        if not safe:
-            # Nearest waypoint outside land even if close to coastline
-            all_k = sorted((dist_m(pt, wp), k) for k, wp in SEA_WAYPOINTS.items())
-            return all_k[:3]
-        return safe[:4]
+    s_cell = nearest_water_cell(p_start, grid)
+    e_cell = nearest_water_cell(p_end, grid)
+    if not s_cell or not e_cell:
+        raise RuntimeError(f"Cannot locate open water cell near pier {p_start} -> {p_end}")
 
-    starts = attach_candidates(p_start)
-    ends = attach_candidates(p_end)
+    if s_cell == e_cell:
+        return [p_start, cell_to_pt(*s_cell), p_end]
 
-    dist_map = {}
+    pq = [(0.0, s_cell)]
+    g_score = {s_cell: 0.0}
     prev = {}
-    pq = []
-    for d0, k0 in starts:
-        dist_map[k0] = d0
-        heapq.heappush(pq, (d0, k0))
+    closed = set()
+    neighbors = [
+        (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
+        (-1, -1, 1.414), (-1, 1, 1.414), (1, -1, 1.414), (1, 1, 1.414),
+    ]
+    er, ec = e_cell
 
-    end_cost = {k: d for d, k in ends}
-    best_goal = None
-    best_total = 1e18
-
+    found = False
     while pq:
-        du, u = heapq.heappop(pq)
-        if du > dist_map.get(u, 1e18):
+        _, u = heapq.heappop(pq)
+        if u in closed:
             continue
-        if u in end_cost:
-            tot = du + end_cost[u]
-            if tot < best_total:
-                best_total = tot
-                best_goal = u
-        if du >= best_total:
+        if u == e_cell:
+            found = True
             break
-        for v, w in adj.get(u, []):
-            nd = du + w
-            if nd < dist_map.get(v, 1e18):
-                dist_map[v] = nd
+        closed.add(u)
+        ur, uc = u
+        gu = g_score[u]
+        for dr, dc, step_cost in neighbors:
+            vr, vc = ur + dr, uc + dc
+            if not (0 <= vr < ROWS and 0 <= vc < COLS):
+                continue
+            if grid[vr][vc]:
+                continue
+            v = (vr, vc)
+            if v in closed:
+                continue
+            # Coastal buffer keeps vessels nicely away from shore unless docking
+            margin_pen = 1.0 + near[vr][vc] * 0.9
+            ng = gu + step_cost * margin_pen
+            if ng < g_score.get(v, 1e18):
+                g_score[v] = ng
                 prev[v] = u
-                heapq.heappush(pq, (nd, v))
+                h = math.hypot(er - vr, ec - vc)
+                heapq.heappush(pq, (ng + h * 1.05, v))
 
-    if not best_goal:
-        return [p_start, p_end]
+    if not found:
+        raise RuntimeError(f"A* failed to find sea route between {p_start} and {p_end}")
 
-    chain_keys = []
-    cur = best_goal
+    cells = []
+    cur = e_cell
     while cur:
-        chain_keys.append(cur)
+        cells.append(cur)
         cur = prev.get(cur)
-    chain_keys.reverse()
+    cells.reverse()
 
-    raw = [list(p_start)] + [list(SEA_WAYPOINTS[k]) for k in chain_keys] + [list(p_end)]
-    # Deduplicate adjacent close points
-    clean = [raw[0]]
-    for pt in raw[1:]:
-        if dist_m(clean[-1], pt) > 80:
+    water_pts = [cell_to_pt(r, c) for (r, c) in cells]
+    pulled = string_pull_water_path(water_pts, in_land)
+
+    # Combine pier_start + water fairway + pier_end; ALWAYS preserve open-water apron waypoints pulled[0]/pulled[-1]
+    full = [p_start] + pulled + [p_end]
+    clean = [full[0]]
+    for idx_pt, pt in enumerate(full[1:-1]):
+        is_apron = idx_pt == 0 or idx_pt == len(full[1:-1]) - 1
+        min_sep = 8.0 if is_apron else 65.0
+        if dist_m(clean[-1], pt) > min_sep:
             clean.append(pt)
-    if dist_m(clean[-1], raw[-1]) > 10:
-        clean.append(raw[-1])
-    return smooth_sea_path(clean)
+    if dist_m(clean[-1], full[-1]) > 8.0:
+        clean.append(full[-1])
+    elif len(clean) >= 2:
+        clean[-1] = full[-1]
+    return clean
+
+
+def load_clean_base_ferries():
+    """Prefer pre-rebuild TD pier sequences from git history so old artificial vertices are excluded."""
+    try:
+        raw = subprocess.check_output(
+            ["git", "show", "2ca6937~1:public/data/hk-tram-ferry.json"],
+            cwd=str(ROOT),
+            stderr=subprocess.DEVNULL,
+        ).decode("utf-8")
+        return json.loads(raw)
+    except Exception:
+        return json.loads(TF_FILE.read_text(encoding="utf-8"))
 
 
 def extract_unique_piers(coords):
-    """TD official ferry LineStrings often list round-trip piers `[A, B, A]` or `[A, B, C, B, A]`."""
-    piers = []
-    for c in coords:
-        if not piers or dist_m(piers[-1], c) > 60:
-            piers.append([round(c[0], 5), round(c[1], 5)])
-    # Avoid repeating start->end->start round-trip duplication visually while keeping multi-stop legs
-    if len(piers) >= 3 and dist_m(piers[0], piers[-1]) < 120:
-        piers = piers[:-1]
-    return piers
+    """Preserve real ordered stops along a TD ferry LineString without returning back onto itself."""
+    pts = [[round(c[0], 5), round(c[1], 5)] for c in coords if len(c) >= 2]
+    dedup = []
+    for p in pts:
+        if not dedup or dist_m(dedup[-1], p) > 60:
+            dedup.append(p)
+    # Remove mirrored return half if TD encoded A->B->C->B->A or A->B->A
+    if len(dedup) >= 3 and dist_m(dedup[0], dedup[-1]) < 150:
+        half = len(dedup) // 2
+        if dist_m(dedup[0], dedup[-1]) < 150 and len(dedup) % 2 == 1:
+            # Check symmetric palindrome
+            is_pal = all(dist_m(dedup[k], dedup[-1 - k]) < 150 for k in range(half))
+            if is_pal:
+                return dedup[: half + 1]
+        dedup = dedup[:-1]
+    return dedup
 
 
 def main():
-    tf = json.loads(TF_FILE.read_text(encoding="utf-8"))
-    adj = build_sea_graph()
-    ferry_count = 0
+    polys = load_land_polygons()
+    in_land = build_in_land_fn(polys)
+    grid, near = rasterize_land_grid(polys)
+
+    base_tf = load_clean_base_ferries()
+    cur_tf = json.loads(TF_FILE.read_text(encoding="utf-8"))
+    # Keep stops/tram from current file, rebuild ferries from clean original pier sequences
+    base_ferries = [f for f in base_tf["routes"]["features"] if f.get("properties", {}).get("mode") == "ferry"]
+
+    rebuilt_ferries = []
+    route_piers = []
     total_pts = 0
-    land_hits = 0
-
-    for feat in tf["routes"]["features"]:
-        props = feat.get("properties", {})
-        if props.get("mode") != "ferry":
-            continue
-        ferry_count += 1
+    for idx, feat in enumerate(base_ferries):
         geom = feat["geometry"]
-        raw_coords = geom["coordinates"]
-        if geom["type"] == "MultiLineString":
-            flat = [pt for line in raw_coords for pt in line]
-        else:
-            flat = raw_coords
-
+        raw = geom["coordinates"]
+        flat = [pt for line in raw for pt in line] if geom["type"] == "MultiLineString" else raw
         piers = extract_unique_piers(flat)
         if len(piers) < 2:
+            rebuilt_ferries.append(feat)
+            route_piers.append(piers)
             continue
 
         sea_route = [piers[0]]
         for i in range(len(piers) - 1):
-            leg = shortest_sea_leg(piers[i], piers[i + 1], adj)
+            leg = astar_water_path(piers[i], piers[i + 1], grid, near, in_land)
             sea_route.extend(leg[1:])
 
-        feat["geometry"] = {
-            "type": "LineString",
-            "coordinates": sea_route,
-        }
+        new_feat = json.loads(json.dumps(feat))
+        new_feat["geometry"] = {"type": "LineString", "coordinates": sea_route}
+        rebuilt_ferries.append(new_feat)
+        route_piers.append(piers)
         total_pts += len(sea_route)
-        for p in sea_route[1:-1]:
-            if point_in_land(p[0], p[1]):
-                land_hits += 1
 
-    TF_FILE.write_text(json.dumps(tf, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Rebuilt {ferry_count} ferry sea-lane routes ({total_pts} marine waypoints, interior land hits: {land_hits})")
-    if land_hits > 0:
-        raise RuntimeError(f"Detected {land_hits} inland waypoints in ferry routes!")
+    # Strict 35m vector verification across all 49 routes (allowing 140m only adjacent to any pier dock)
+    land_routes = []
+    for idx, feat in enumerate(rebuilt_ferries):
+        coords = feat["geometry"]["coordinates"]
+        piers = route_piers[idx]
+        bad_segs = 0
+        for i in range(len(coords) - 1):
+            a, b = coords[i], coords[i + 1]
+            near_pier = any(dist_m(a, p) <= 5.0 or dist_m(b, p) <= 5.0 for p in piers)
+            skip = 140.0 if near_pier else 0.0
+            if segment_hits_vector_land(a, b, in_land, dock_skip_m=skip):
+                bad_segs += 1
+        if bad_segs > 0:
+            land_routes.append((idx, feat["properties"].get("name_zh", ""), bad_segs))
+
+    print(f"Rebuilt {len(rebuilt_ferries)} ferry routes ({total_pts} open-water waypoints) | Land crossings: {len(land_routes)} / {len(rebuilt_ferries)}")
+    if land_routes:
+        for item in land_routes:
+            print("  FAIL:", item)
+        raise RuntimeError(f"{len(land_routes)} ferry routes crossed land polygons!")
+
+    non_ferries = [f for f in cur_tf["routes"]["features"] if f.get("properties", {}).get("mode") != "ferry"]
+    cur_tf["routes"]["features"] = non_ferries + rebuilt_ferries
+    TF_FILE.write_text(json.dumps(cur_tf, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 if __name__ == "__main__":
