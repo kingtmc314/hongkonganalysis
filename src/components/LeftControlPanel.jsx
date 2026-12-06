@@ -67,7 +67,7 @@ const TRUNK_ROUTE_META = [
 const HUB_TABS = [
   { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'tunnels_bridges', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
   { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/景點', en: 'Sights/Places', keys: ['hk_attractions', 'events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
-  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '郊野/運動', en: 'Nature/Sport', keys: ['protected_areas', 'hk_peaks', 'bbq_sites', 'sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
+  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '郊野/運動', en: 'Nature/Sport', keys: ['protected_areas', 'hk_peaks', 'bbq_sites', 'sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'sopc_clinics', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
   { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
@@ -116,7 +116,6 @@ const HUB_LAYERS = {
     { key: 'water_paid', zh: '付款智能加水站 (16)', en: 'Paid Water Refill (16)', dot: '#4f46e5' },
     { key: 'fitness_247', zh: '24/7 Fitness 官方全港分店 (160)', en: '24/7 Fitness Official HK (160)', dot: '#111827' },
     { key: 'sports_grounds', zh: '田徑運動場 (26 · 康文署核實開放/保養/封閉)', en: 'Athletics Sports Grounds (26 · Verified LCSD)', dot: '#dc2626', live: true },
-    { key: 'sports', zh: '康文署體育館 (200)', en: 'LCSD Sports Centres (200)', dot: '#0891b2' },
     { key: 'sports_lockers', zh: '運動用 Locker / 淋浴站 (71)', en: 'Sports Lockers & Showers (71)', dot: '#7c3aed' },
   ],
   medical: [

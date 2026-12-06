@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.0';
+export const APP_VERSION = 'v4.1.1';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.0',
+    version: 'v4.1.1',
     date: '2026-12-06',
     latest: true,
+    titleZh: '刪除重複「康文署體育館」圖層 · 全港運動設施及泳池地圖直接顯示對應分類圖示（🏀 籃球、🏊 泳池、⚽ 足球、🎾 網球、🏸 壁球、🏢 體育館、⛸️ 溜冰等）',
+    titleEn: 'Removed Redundant LCSD Sports Centres Layer · Category Emoji Badges on Map for All 1,929 Sports Facilities',
+    highlightsZh: '移除與「全港所有運動設施及泳池 (1,929 · 7類)」重複之舊版「康文署體育館 (200)」圖層，並將運動設施地圖標記升級為 60fps Canvas 類別圖示徽章（籃球場顯示 🏀、泳池顯示 🏊、足球場顯示 ⚽、網球場顯示 🎾、壁球場顯示 🏸、室內體育館顯示 🏢、溜冰/高爾夫顯示 ⛸️），一望即知各場地類型。',
+    highlightsEn: 'Removed the redundant LCSD Sports Centres (200) layer now unified inside All HK Sports Facilities & Pools (1,929 · 7 Types), and upgraded map markers to crisp 60fps Canvas category emoji badges (🏀, 🏊, ⚽, 🎾, 🏸, 🏢, ⛸️).',
+    items: [
+      {
+        type: 'perf',
+        zh: '刪除重複「康文署體育館 (200)」圖層：統一由「全港所有運動設施及泳池 (1,929 · 7 類)」內的「🏢 室內體育館」管理，避免介面冗餘與重疊。',
+        en: 'Removed redundant LCSD Sports Centres (200) toggle; unified under All HK Sports Facilities & Pools (1,929 · 7 Types).',
+      },
+      {
+        type: 'feat',
+        zh: '運動設施原裝分類圖示（60fps Canvas 繪製）：籃球場 🏀、公眾游泳池 🏊、足球場/運動場 ⚽、網球場 🎾、壁球場 🏸、室內體育館 🏢、溜冰/高爾夫/滾球 ⛸️ 直接於地圖顯示清晰分類徽章。',
+        en: 'Added 60fps Canvas emojiBadge markers for all 7 sports facility categories (🏀, 🏊, ⚽, 🎾, 🏸, 🏢, ⛸️).',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全面核實康文署全港 26 個田徑運動場官方資料與實時封場 · 全站圖層重疊去重與分層修正 · 多選分類篩選 · 雙平台每小時自動數據同步',
     titleEn: 'Official LCSD Verification for All 26 Athletics Sports Grounds + Live Closures · Layer Overlap Fixes · Multi-Select Filters · Hourly Live Data Sync',
     highlightsZh: '直接對接康文署官方開放數據與場地通告，全面修正全港 26 個田徑運動場（25 個康文署＋啟德青年運動場）之跑道長度/線數、每週保養日、每日開放時間、電話地址及實時工程封場（九龍灣運動場、長洲運動場、元朗大球場）；同時修復圖層重疊問題、開放全站主要圖層多選分類篩選，並設立每小時自動同步工作流確保 Vercel 及 GitHub Pages 所有數據長期保持最新。',

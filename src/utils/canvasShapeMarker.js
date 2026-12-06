@@ -143,6 +143,25 @@ const CanvasShapeMarker = L.CircleMarker.extend({
       ctx.lineTo(p.x - hw, eave);
       ctx.closePath();
       renderer._fillStroke(ctx, this);
+    } else if (shape === 'emojiBadge' && this.options.emoji) {
+      // Crisp white circular badge with category-colored ring + centered category emoji on Canvas (60fps, zero DOM)
+      const rad = Math.max(r, 8);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.96;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = this.options.fillColor || '#0284c7';
+      ctx.stroke();
+
+      const fontSize = Math.round(rad * 1.22);
+      ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.globalAlpha = 1;
+      ctx.fillText(this.options.emoji, p.x, p.y + 0.5);
     } else {
       // 'roundedRect' default
       const hw = r * 0.92;

@@ -3380,9 +3380,9 @@ export default function HKMapCanvas({
       sports_facilities: {
         cats: SPORTS_FACILITY_CATS,
         catFilterKey: 'sportsFacCat',
-        shape: 'circle',
-        r: 5.4,
-        viewportBound: false,
+        shape: 'emojiBadge',
+        r: 9.5,
+        viewportBound: true,
       },
     };
 
@@ -3408,11 +3408,8 @@ export default function HKMapCanvas({
           const it = rawList[i];
           if (!matchesMultiFilter(catFilter, it.cat)) continue;
           if (ocFilter !== 'all' && String(it.oc ?? 0) !== ocFilter) continue;
-          // Prevent overlapping duplicate dots when dedicated Sports Grounds or Sports Centres layers are ON
-          if (layerKey === 'sports_facilities') {
-            if (sgNamesSet && sgNamesSet.has(it.zh)) continue;
-            if (overlays.sports && it.cat === 'sports_centre') continue;
-          }
+          // Prevent overlapping duplicate dots when dedicated Sports Grounds layer is ON
+          if (layerKey === 'sports_facilities' && sgNamesSet && sgNamesSet.has(it.zh)) continue;
           if (cfg.viewportBound && !bounds.contains([it.lat, it.lng])) continue;
           filtered.push(it);
         }
@@ -3433,7 +3430,8 @@ export default function HKMapCanvas({
             renderer,
             pane: 'poiPane',
             shape: cfg.shape,
-            radius: zoom >= 15 ? cfg.r + 1 : cfg.r,
+            emoji: cfg.shape === 'emojiBadge' ? meta.emoji : undefined,
+            radius: cfg.shape === 'emojiBadge' ? (zoom >= 15 ? 11 : zoom >= 13 ? 9.5 : 8.2) : (zoom >= 15 ? cfg.r + 1 : cfg.r),
             fillColor: meta.color,
             color: borderCol,
             weight: layerKey === 'buildings' && hasOc ? 1.8 : 1.3,
@@ -3511,7 +3509,6 @@ export default function HKMapCanvas({
     overlays.gov_orgs,
     overlays.sports_facilities,
     overlays.sports_grounds,
-    overlays.sports,
     fitnessData,
     cityPlacesData,
     cityPlaceFilters,

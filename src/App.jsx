@@ -869,7 +869,7 @@ export default function App() {
       water_free: true,
       water_paid: true,
       sports_grounds: true,
-      sports: true,
+      sports_facilities: true,
       fitness_247: true,
       sports_lockers: true,
     }));
