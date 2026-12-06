@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v3.9.0';
+export const APP_VERSION = 'v3.10.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.9.0',
+    version: 'v3.10.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全港公立醫院 8 大專科門診輪候時間及分類資訊（7 聯網對比 · 49 間專科診所）· 修正回收圖示點擊空白問題並加入錯誤保護邊界',
+    titleEn: 'HA 8-Specialty Outpatient Waiting Times & 7-Cluster Comparison (49 Clinics) + Icon Click Crash Fix & ErrorBoundary',
+    highlightsZh: '接入醫院管理局官方開放數據，新增全港 8 大專科（內科、外科、骨科、眼科、耳鼻喉科、婦科、兒科、精神科）跨越 7 大醫院聯網的緊急／半緊急／穩定新症中位數及第 90 百分位最長輪候時間、各專科涵蓋次專科與預約須知，以及 49 間官方專科門診診所地圖圖層；點擊任何公立醫院或專科診所亦會即時列出所屬聯網全部 8 大專科輪候時間；同時修正點擊綠在區區／回收點圖示因陣列型別引致的空白頁問題，並為資訊抽屜加入 React ErrorBoundary 防白屏保護。',
+    highlightsEn: 'Integrated official Hospital Authority SOPC Open Data covering all 8 specialties across 7 hospital clusters (Urgent/Semi-urgent/Stable median & 90th-percentile waits, subspecialties & booking guide) plus 49 official SOPC clinic locations on the map; clicking any public hospital or SOPC clinic shows its cluster\'s categorized 8-specialty wait times; fixed the green_stations/recycling icon click crash and added React ErrorBoundary protection.',
+    items: [
+      {
+        type: 'feat',
+        zh: '全港醫院 8 大專科門診輪候時間專頁（按專科／按聯網雙重分類）：支援按內科、外科、骨科、眼科、耳鼻喉科、婦科、兒科、精神科即時比較全港 7 大醫院聯網輪候時間（自動由最快聯網排序並標示 🏆 最快聯網），或按聯網查看全部 8 科及轄下 49 間官方專科門診診所。',
+        en: 'Dedicated HA SOPC Waiting Times Drawer with dual categorization (By 8 Specialties ranked fastest-first across 7 clusters, or By 7 Hospital Clusters with all 49 official SOPC clinics).',
+      },
+      {
+        type: 'feat',
+        zh: '公立醫院資訊卡同步顯示專科輪候時間：點擊地圖上任何 18 間公立醫院或 49 間醫管局專科門診診所，即可於資訊卡按專科篩選查看緊急／半緊急／穩定新症輪候時間，並一鍵跳轉比較全港 7 大聯網。',
+        en: 'Every public hospital and SOPC clinic detail card now displays its cluster\'s categorized 8-specialty waiting times with inline specialty filters.',
+      },
+      {
+        type: 'fix',
+        zh: '修正點擊綠在區區／社區回收點／垃圾站圖示時因 `itemsZh` 陣列呼叫 `.split()` 導致資訊卡空白的問題，並為抽屜加入 `ErrorBoundary` 防止任何異常引致全頁白屏。',
+        en: 'Fixed TypeError crash when clicking GREEN@COMMUNITY / recycling / refuse station map markers (array vs string itemsZh) and wrapped detail drawers in React ErrorBoundary.',
+      },
+    ],
+  },
+  {
+    version: 'v3.9.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全港 27 條隧道及行車橋實時收費車流 · 綠在區區 1,152 點（含 585 街站及今日可回收篩選）· 分清社區回收與垃圾站 · 全港 1,929 運動設施及泳池 · 自由切換顏色圖層與 18 區分區色統 · 情境模式單選及再點即關',
     titleEn: '27 HK Tunnels & Bridges Live Tolls/Flow · 1,152 GREEN@COMMUNITY (585 Street Booths + Open Today) · Separate Refuse Stations · 1,929 Sports Facilities & Pools · Free Color Layer & 18-District Palette · Toggleable Scenario Presets',
     highlightsZh: '全面升級香港交通、環保回收、運動及地圖體驗：加入全港 27 條主要隧道及行車大橋實時分時段收費、車流及行車時間；按環保署官方數據將「綠在區區」細分為 4 類共 1,152 點（含全部 585 個流動街站、營運機構、最近可回收時間、「只顯示今日可回收街站」及全面修正官方開放時間），並將食環署 587 個垃圾收集站與 169 個 NGO 社區回收點徹底分開；新增地政總署 1,929 個全港運動設施（含 46 個公眾泳池）；支援在地圖圖例直接自由切換顏色圖層（無色純底圖 / 18 區分區色統 / 22 項統計指標）；快捷情境模式改為單選不疊加，再按一下即可即時關閉清空。',

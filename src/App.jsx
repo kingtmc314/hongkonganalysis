@@ -6,6 +6,7 @@ import BorderDrawer from './components/BorderDrawer';
 import ChangelogModal from './components/ChangelogModal';
 import CityAlertsDrawer from './components/CityAlertsDrawer';
 import ComparisonView from './components/ComparisonView';
+import ErrorBoundary from './components/ErrorBoundary';
 import EventsDrawer from './components/EventsDrawer';
 import HKMapCanvas from './components/HKMapCanvas';
 import InspectorDrawer from './components/InspectorDrawer';
@@ -17,6 +18,7 @@ import PoiDetailDrawer from './components/PoiDetailDrawer';
 import RouteSearchDrawer from './components/RouteSearchDrawer';
 import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
+import SopcWaitingDrawer from './components/SopcWaitingDrawer';
 import TopBar from './components/TopBar';
 import TunnelsBridgesDrawer from './components/TunnelsBridgesDrawer';
 import WeatherForecastDrawer from './components/WeatherForecastDrawer';
@@ -74,6 +76,7 @@ export default function App() {
     recycling: false,
     nature: false,
     hospitals: false,
+    sopc_clinics: false,
     clinics: false,
     aed: false,
     pharmacies: false,
@@ -126,6 +129,7 @@ export default function App() {
   const [greenRecyclingData, setGreenRecyclingData] = useState(null);
   const [greenCatFilter, setGreenCatFilter] = useState('all');
   const [greenTodayOnly, setGreenTodayOnly] = useState(false);
+  const [sopcData, setSopcData] = useState(null);
 
   const [liveData, setLiveData] = useState(null);
   const [loadingLive, setLoadingLive] = useState(true);
@@ -167,6 +171,9 @@ export default function App() {
   const [showAlertsDrawer, setShowAlertsDrawer] = useState(false);
   const [showEventsDrawer, setShowEventsDrawer] = useState(false);
   const [showTunnelsDrawer, setShowTunnelsDrawer] = useState(false);
+  const [showSopcDrawer, setShowSopcDrawer] = useState(false);
+  const [sopcInitSpec, setSopcInitSpec] = useState('med');
+  const [sopcInitCluster, setSopcInitCluster] = useState('all');
   const [activeRouteOverlay, setActiveRouteOverlay] = useState(null);
   const [requestedRoute, setRequestedRoute] = useState(null);
   const [routeReturnContext, setRouteReturnContext] = useState(null);
@@ -409,6 +416,13 @@ export default function App() {
   }, [overlays.green_stations, overlays.recycling, overlays.refuse_stations, greenRecyclingData]);
 
   useEffect(() => {
+    fetch('./data/hk-sopc-waiting.json?v=1')
+      .then((r) => r.json())
+      .then((d) => setSopcData(d))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     const needsSupport =
       showRunningDrawer ||
       showNearbyDrawer ||
@@ -518,6 +532,7 @@ export default function App() {
     setShowAlertsDrawer(false);
     setShowEventsDrawer(false);
     setShowTunnelsDrawer(false);
+    setShowSopcDrawer(false);
   }, []);
 
   const handleSelectEntity = useCallback((entity) => {
@@ -753,6 +768,22 @@ export default function App() {
       overlayKey: 'tunnels_bridges',
     });
   }, []);
+
+  const handleOpenSopcDrawer = useCallback(
+    (spec = 'med', cluster = 'all') => {
+      const openingSpecific = typeof spec === 'string' && (spec !== 'med' || cluster !== 'all');
+      const next = openingSpecific ? true : !showSopcDrawer;
+      closeAllDrawers();
+      if (next) {
+        if (typeof spec === 'string') setSopcInitSpec(spec);
+        if (typeof cluster === 'string') setSopcInitCluster(cluster);
+        setShowSopcDrawer(true);
+        setOverlays((prev) => ({ ...prev, hospitals: true, sopc_clinics: true }));
+      }
+      setActiveView('map');
+    },
+    [showSopcDrawer, closeAllDrawers]
+  );
 
   const handleSelectRunRoute = useCallback((route) => {
     if (!route) return;
@@ -1168,6 +1199,8 @@ export default function App() {
     ? 'events'
     : showTunnelsDrawer
     ? 'tunnels'
+    : showSopcDrawer
+    ? 'sopc'
     : showBorderDrawer
     ? 'border'
     : showAirportDrawer
@@ -1209,6 +1242,7 @@ export default function App() {
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
         onOpenEventsDrawer={handleOpenEventsDrawer}
         onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
+        onOpenSopcDrawer={() => handleOpenSopcDrawer('med', 'all')}
         onOpenRouteSearch={handleOpenRouteSearch}
         onOpenJourneyPlanner={handleOpenJourneyPlanner}
         onOpenRunningDrawer={handleOpenRunningDrawer}
@@ -1262,6 +1296,8 @@ export default function App() {
             onOpenRouteSearch={handleOpenRouteSearch}
             onOpenJourneyPlanner={handleOpenJourneyPlanner}
             onOpenWeatherDrawer={handleOpenWeatherDrawer}
+            onOpenSopcDrawer={handleOpenSopcDrawer}
+            sopcData={sopcData}
             onOpenAlertsDrawer={handleOpenAlertsDrawer}
             onOpenEventsDrawer={handleOpenEventsDrawer}
             onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
@@ -1330,6 +1366,7 @@ export default function App() {
             greenRecyclingData={greenRecyclingData}
             greenCatFilter={greenCatFilter}
             greenTodayOnly={greenTodayOnly}
+            sopcData={sopcData}
             activeRouteOverlay={activeRouteOverlay}
             activeJourneyOverlay={activeJourneyOverlay}
             schoolFilters={schoolFilters}
@@ -1373,53 +1410,61 @@ export default function App() {
           />
 
           {selectedPoi && (
-            <PoiDetailDrawer
-              lang={lang}
-              liveData={liveData}
-              weatherCams={cityLive?.weatherCams}
-              poi={selectedPoi}
-              userLocation={userLocation}
-              districts={enrichedDistricts}
-              subdistricts={enrichedSubdistricts}
-              fuelPrices={cityLive?.fuelPrices}
-              busStops={busStopsAll}
-              gmbStops={gmbStops}
-              fitnessData={fitnessData}
-              supportData={supportData}
-              carparks={liveData?.carparks}
-              eventsData={eventsData}
-              trafficData={trafficData}
-              hasReturnDrawer={Boolean(
-                showRouteSearchDrawer ||
-                  showJourneyDrawer ||
-                  showWeatherDrawer ||
-                  showAlertsDrawer ||
-                  showEventsDrawer ||
-                  showTunnelsDrawer ||
-                  showBorderDrawer ||
-                  showAirportDrawer ||
-                  showRunningDrawer ||
-                  showNearbyDrawer ||
-                  selectedMtrStation ||
-                  selectedEntity
-              )}
-              onSelectMtrStation={handleSelectMtrStation}
-              onInspectRoute={handleInspectRoute}
-              onFocusPoi={handleFocusPoi}
-              onEnableNearbyOverlays={(keys) =>
-                setOverlays((p) => {
-                  const next = { ...p };
-                  keys.forEach((k) => {
-                    next[k] = true;
-                  });
-                  return next;
-                })
-              }
-              onSimulateLocation={handleSimulateLocation}
-              onPlanJourneyTo={handlePlanJourneyTo}
-              onRecenter={(lat, lng) => setFlyTarget({ center: [lat, lng], zoom: 17, ts: Date.now() })}
+            <ErrorBoundary
+              resetKey={`${selectedPoi.overlayKey || ''}-${selectedPoi.id || selectedPoi.zh || selectedPoi.name_zh || ''}`}
               onClose={() => setSelectedPoi(null)}
-            />
+            >
+              <PoiDetailDrawer
+                lang={lang}
+                liveData={liveData}
+                weatherCams={cityLive?.weatherCams}
+                poi={selectedPoi}
+                userLocation={userLocation}
+                districts={enrichedDistricts}
+                subdistricts={enrichedSubdistricts}
+                fuelPrices={cityLive?.fuelPrices}
+                busStops={busStopsAll}
+                gmbStops={gmbStops}
+                fitnessData={fitnessData}
+                supportData={supportData}
+                carparks={liveData?.carparks}
+                eventsData={eventsData}
+                trafficData={trafficData}
+                sopcData={sopcData}
+                hasReturnDrawer={Boolean(
+                  showRouteSearchDrawer ||
+                    showJourneyDrawer ||
+                    showWeatherDrawer ||
+                    showAlertsDrawer ||
+                    showEventsDrawer ||
+                    showTunnelsDrawer ||
+                    showSopcDrawer ||
+                    showBorderDrawer ||
+                    showAirportDrawer ||
+                    showRunningDrawer ||
+                    showNearbyDrawer ||
+                    selectedMtrStation ||
+                    selectedEntity
+                )}
+                onSelectMtrStation={handleSelectMtrStation}
+                onInspectRoute={handleInspectRoute}
+                onFocusPoi={handleFocusPoi}
+                onOpenSopcDrawer={handleOpenSopcDrawer}
+                onEnableNearbyOverlays={(keys) =>
+                  setOverlays((p) => {
+                    const next = { ...p };
+                    keys.forEach((k) => {
+                      next[k] = true;
+                    });
+                    return next;
+                  })
+                }
+                onSimulateLocation={handleSimulateLocation}
+                onPlanJourneyTo={handlePlanJourneyTo}
+                onRecenter={(lat, lng) => setFlyTarget({ center: [lat, lng], zoom: 17, ts: Date.now() })}
+                onClose={() => setSelectedPoi(null)}
+              />
+            </ErrorBoundary>
           )}
 
           {!selectedPoi && showEventsDrawer && (
@@ -1442,7 +1487,20 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showEventsDrawer && !showTunnelsDrawer && showRouteSearchDrawer && (
+          {!selectedPoi && !showEventsDrawer && !showTunnelsDrawer && showSopcDrawer && (
+            <ErrorBoundary resetKey="sopc" onClose={() => setShowSopcDrawer(false)}>
+              <SopcWaitingDrawer
+                lang={lang}
+                sopcData={sopcData}
+                initialSpec={sopcInitSpec}
+                initialCluster={sopcInitCluster}
+                onFocusPoi={handleFocusPoi}
+                onClose={() => setShowSopcDrawer(false)}
+              />
+            </ErrorBoundary>
+          )}
+
+          {!selectedPoi && !showEventsDrawer && !showTunnelsDrawer && !showSopcDrawer && showRouteSearchDrawer && (
             <RouteSearchDrawer
               lang={lang}
               routeIndex={routeIndex}

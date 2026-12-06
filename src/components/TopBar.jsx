@@ -55,6 +55,7 @@ export default function TopBar({
   onOpenAlertsDrawer,
   onOpenEventsDrawer,
   onOpenTunnelsDrawer,
+  onOpenSopcDrawer,
   onOpenRouteSearch,
   onOpenJourneyPlanner,
   onOpenRunningDrawer,
@@ -500,6 +501,22 @@ export default function TopBar({
             {territorySummary.avgAedWaitHrs != null ? `${territorySummary.avgAedWaitHrs}h` : '—'}
           </span>
         </button>
+
+        {onOpenSopcDrawer && (
+          <button
+            type="button"
+            className="kpi-chip"
+            onClick={() => runNavAction(onOpenSopcDrawer)}
+            title={isZh ? '查看全港醫院 8 大專科門診輪候時間及 7 大聯網對比' : 'View HA 8-Specialty Outpatient Waiting Times'}
+            style={activeDrawer === 'sopc' ? { borderColor: '#0f766e', background: '#f0fdfa' } : undefined}
+          >
+            <span style={{ fontSize: 12 }}>🩺</span>
+            <span className="kpi-label">{isZh ? '專科輪候' : 'SOPC'}</span>
+            <span className="kpi-value num" style={{ color: '#0f766e' }}>
+              {isZh ? '8科' : '8'}
+            </span>
+          </button>
+        )}
 
         <button
           type="button"

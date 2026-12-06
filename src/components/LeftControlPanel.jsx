@@ -62,7 +62,7 @@ const HUB_TABS = [
   { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/盛事', en: 'Places/Events', keys: ['events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
-  { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
+  { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'sopc_clinics', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
   { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
 
@@ -110,6 +110,7 @@ const HUB_LAYERS = {
   ],
   medical: [
     { key: 'hospitals', zh: '公立醫院急症室實時輪候 (18)', en: 'Public Hospital A&E Live (18)', dot: '#b91c1c', live: true },
+    { key: 'sopc_clinics', zh: '醫管局專科門診診所 (49 · 8大專科輪候)', en: 'HA Specialist Outpatient Clinics (49 · 8 Specs)', dot: '#0f766e', live: true },
     { key: 'private_hospitals', zh: '全港私家醫院 24h門診/急症 (13)', en: 'Private Hospitals 24h A&E/OPD (13)', dot: '#9333ea', live: true },
     { key: 'clinics', zh: '全港診所及普通科門診 (198)', en: 'Clinics & Out-Patient (198)', dot: '#16a34a', live: true },
     { key: 'aed', zh: 'AED 自動心臟除顫器 (210)', en: 'Public AED Defibrillators (210)', dot: '#ef4444' },
@@ -170,7 +171,9 @@ export default function LeftControlPanel({
   onOpenAlertsDrawer,
   onOpenEventsDrawer,
   onOpenTunnelsDrawer,
+  onOpenSopcDrawer,
   onOpenChangelog,
+  sopcData,
   eventsData,
   eventCatFilter,
   setEventCatFilter,
@@ -331,8 +334,9 @@ export default function LeftControlPanel({
     scanPois(cityPlacesData?.religious, 'religious', '⛪ 宗教', '⛪ Faith', 3);
     scanPois(cityPlacesData?.welfare, 'welfare', '🤝 社福', '🤝 Welfare', 3);
 
-    // 4. Hospitals, Private Hospitals, Clinics, Schools, Sports Grounds, Fitness, Transit Stops, Ports, Energy
+    // 4. Hospitals, SOPC Clinics, Private Hospitals, Clinics, Schools, Sports Grounds, Fitness, Transit Stops, Ports, Energy
     scanPois(liveData?.hospitals, 'hospitals', '🏥 公院', '🏥 A&E', 2);
+    scanPois(sopcData?.clinics, 'sopc_clinics', '🩺 專科門診', '🩺 SOPC', 3);
     scanPois(privateHospitalsData, 'private_hospitals', '🏥 私院', '🏥 Priv', 2);
     scanPois(supportData?.clinics, 'clinics', '🩺 診所', '🩺 Clinic', 2);
     scanPois(schoolsData, 'schools', '🏫 學校', '🏫 School', 3);
@@ -376,6 +380,7 @@ export default function LeftControlPanel({
     eventsData,
     cityPlacesData,
     greenRecyclingData,
+    sopcData,
     liveData,
     privateHospitalsData,
     supportData,
@@ -909,6 +914,29 @@ export default function LeftControlPanel({
         {/* --- SUB-INTERFACE 2: MEDICAL & LIVE CLINIC HOURS --- */}
         {activeHub === 'medical' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {onOpenSopcDrawer && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  width: '100%',
+                  justifyContent: 'center',
+                  background: '#f0fdfa',
+                  borderColor: '#0f766e',
+                  color: '#0f766e',
+                  fontWeight: 800,
+                  fontSize: 11.8,
+                  padding: '6px 8px',
+                }}
+                onClick={() => {
+                  onOpenSopcDrawer('med', 'all');
+                  onCloseSidebar();
+                }}
+              >
+                <span>🩺</span>
+                <span>{isZh ? '醫院專科輪候時間（8 大專科 · 7 聯網對比）' : 'HA Specialist Waiting Times (8 Specs · 7 Clusters)'}</span>
+              </button>
+            )}
             {HUB_LAYERS.medical.map((item) => (
               <label key={item.key} className="toggle-row" style={{ padding: '6px 6px', fontSize: 12, background: 'var(--bg-subtle)', borderRadius: 7 }}>
                 <span className="toggle-left">

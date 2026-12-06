@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""
+Build official Hospital Authority Specialist Out-patient Clinic (SOPC)
+waiting time & clinic directory JSON from official HA Open Data APIs:
+- https://www.ha.org.hk/opendata/sop/sop-waiting-time-tc.json
+- https://www.ha.org.hk/opendata/sop/sop-waiting-time-en.json
+- https://www.ha.org.hk/opendata/facility-sop.json
+Output: public/data/hk-sopc-waiting.json
+"""
+import json
+import os
+import re
+import urllib.request
+from datetime import datetime, timezone, timedelta
+
+TC_URL = 'https://www.ha.org.hk/opendata/sop/sop-waiting-time-tc.json'
+EN_URL = 'https://www.ha.org.hk/opendata/sop/sop-waiting-time-en.json'
+FAC_URL = 'https://www.ha.org.hk/opendata/facility-sop.json'
+OUT_PATH = os.path.join(os.path.dirname(__file__), '..', 'public', 'data', 'hk-sopc-waiting.json')
+
+CLUSTER_META = {
+    '港島東醫院聯網': {
+        'id': 'hkec',
+        'zh': '港島東醫院聯網',
+        'shortZh': '港島東',
+        'en': 'Hong Kong East Cluster',
+        'shortEn': 'HK East',
+        'hospitalsZh': ['東區尤德夫人那打素醫院', '律敦治醫院', '長洲醫院', '鄧肇堅醫院', '東華東院'],
+        'hospitalsEn': ['Pamela Youde Nethersole Eastern Hospital', 'Ruttonjee Hospital', 'St John Hospital', 'Tang Shiu Kin Hospital', 'Tung Wah Eastern Hospital'],
+        'center': [22.272, 114.21],
+    },
+    '港島西醫院聯網': {
+        'id': 'hkwc',
+        'zh': '港島西醫院聯網',
+        'shortZh': '港島西',
+        'en': 'Hong Kong West Cluster',
+        'shortEn': 'HK West',
+        'hospitalsZh': ['瑪麗醫院', '葛量洪醫院', '東華醫院', '贊育醫院', '大口環根德公爵夫人兒童醫院'],
+        'hospitalsEn': ['Queen Mary Hospital', 'Grantham Hospital', 'Tung Wah Hospital', 'Tsan Yuk Hospital', 'Duchess of Kent Children\'s Hospital'],
+        'center': [22.275, 114.138],
+    },
+    '九龍中醫院聯網': {
+        'id': 'kcc',
+        'zh': '九龍中醫院聯網',
+        'shortZh': '九龍中',
+        'en': 'Kowloon Central Cluster',
+        'shortEn': 'Kln Central',
+        'hospitalsZh': ['伊利沙伯醫院', '廣華醫院', '香港眼科醫院', '九龍醫院', '香港兒童醫院', '聖母醫院', '東華三院黃大仙醫院'],
+        'hospitalsEn': ['Queen Elizabeth Hospital', 'Kwong Wah Hospital', 'Hong Kong Eye Hospital', 'Kowloon Hospital', 'Hong Kong Children\'s Hospital', 'Our Lady of Maryknoll Hospital', 'TWGHs Wong Tai Sin Hospital'],
+        'center': [22.316, 114.181],
+    },
+    '九龍東醫院聯網': {
+        'id': 'kec',
+        'zh': '九龍東醫院聯網',
+        'shortZh': '九龍東',
+        'en': 'Kowloon East Cluster',
+        'shortEn': 'Kln East',
+        'hospitalsZh': ['基督教聯合醫院', '將軍澳醫院', '靈實醫院'],
+        'hospitalsEn': ['United Christian Hospital', 'Tseung Kwan O Hospital', 'Haven of Hope Hospital'],
+        'center': [22.321, 114.248],
+    },
+    '九龍西醫院聯網': {
+        'id': 'kwc',
+        'zh': '九龍西醫院聯網',
+        'shortZh': '九龍西',
+        'en': 'Kowloon West Cluster',
+        'shortEn': 'Kln West',
+        'hospitalsZh': ['瑪嘉烈醫院', '明愛醫院', '仁濟醫院', '北大嶼山醫院', '葵涌醫院'],
+        'hospitalsEn': ['Princess Margaret Hospital', 'Caritas Medical Centre', 'Yan Chai Hospital', 'North Lantau Hospital', 'Kwai Chung Hospital'],
+        'center': [22.345, 114.132],
+    },
+    '新界東醫院聯網': {
+        'id': 'ntec',
+        'zh': '新界東醫院聯網',
+        'shortZh': '新界東',
+        'en': 'New Territories East Cluster',
+        'shortEn': 'NT East',
+        'hospitalsZh': ['威爾斯親王醫院', '雅麗氏何妙齡那打素醫院', '北區醫院', '沙田醫院', '大埔醫院'],
+        'hospitalsEn': ['Prince of Wales Hospital', 'Alice Ho Miu Ling Nethersole Hospital', 'North District Hospital', 'Shatin Hospital', 'Tai Po Hospital'],
+        'center': [22.432, 114.185],
+    },
+    '新界西醫院聯網': {
+        'id': 'ntwc',
+        'zh': '新界西醫院聯網',
+        'shortZh': '新界西',
+        'en': 'New Territories West Cluster',
+        'shortEn': 'NT West',
+        'hospitalsZh': ['屯門醫院', '博愛醫院', '天水圍醫院', '青山醫院'],
+        'hospitalsEn': ['Tuen Mun Hospital', 'Pok Oi Hospital', 'Tin Shui Wai Hospital', 'Castle Peak Hospital'],
+        'center': [22.432, 114.005],
+    },
+}
+
+SPEC_META = {
+    '內科': {
+        'id': 'med',
+        'zh': '內科',
+        'en': 'Medicine',
+        'emoji': '🫀',
+        'color': '#dc2626',
+        'bg': '#fef2f2',
+        'subZh': '涵蓋心臟科、腸胃肝臟科、呼吸系統科、腎科、腦神經科、內分泌及糖尿科、風濕科、血液科等',
+        'subEn': 'Includes Cardiology, Gastroenterology, Respiratory, Renal, Neurology, Endocrinology & Rheumatology',
+        'targetZh': '緊急 ≤2 星期 · 半緊急 ≤8 星期',
+        'targetEn': 'Urgent ≤2 wks · Semi-urgent ≤8 wks',
+    },
+    '外科': {
+        'id': 'sur',
+        'zh': '外科',
+        'en': 'Surgery',
+        'emoji': '🩺',
+        'color': '#0284c7',
+        'bg': '#f0f9ff',
+        'subZh': '涵蓋一般外科、肝膽胰外科、大腸外科、泌尿科、乳腺外科、血管外科、心胸肺外科等',
+        'subEn': 'Includes General, Hepatobiliary, Colorectal, Urology, Breast, Vascular & Cardiothoracic Surgery',
+        'targetZh': '緊急 ≤2 星期 · 半緊急 ≤8 星期',
+        'targetEn': 'Urgent ≤2 wks · Semi-urgent ≤8 wks',
+    },
+    '骨科': {
+        'id': 'ort',
+        'zh': '骨科（矯形及創傷）',
+        'en': 'Orthopaedics & Traumatology',
+        'emoji': '🦴',
+        'color': '#d97706',
+        'bg': '#fffbeb',
+        'subZh': '涵蓋關節置換、脊柱外科、運動創傷、手外科、足踝外科及小兒骨科',
+        'subEn': 'Includes Joint Replacement, Spine, Sports Trauma, Hand, Foot & Ankle Orthopaedics',
+        'targetZh': '緊急 ≤2 星期 · 半緊急 ≤8 星期',
+        'targetEn': 'Urgent ≤2 wks · Semi-urgent ≤8 wks',
+    },
+    '眼科': {
+        'id': 'eye',
+        'zh': '眼科',
+        'en': 'Ophthalmology (Eye)',
+        'emoji': '👁️',
+        'color': '#7c3aed',
+        'bg': '#f5f3ff',
+        'subZh': '涵蓋白內障、青光眼、視網膜病變、黃斑點病變、角膜及小兒眼科',
+        'subEn': 'Includes Cataract, Glaucoma, Retina, Macula, Cornea & Paediatric Ophthalmology',
+        'targetZh': '緊急 ≤2 星期 · 半緊急 ≤8 星期',
+        'targetEn': 'Urgent ≤2 wks · Semi-urgent ≤8 wks',
+    },
+    '耳鼻喉科': {
+        'id': 'ent',
+        'zh': '耳鼻喉科',
+        'en': 'Ear, Nose & Throat (ENT)',
+        'emoji': '👂',
+        'color': '#0d9488',
+        'bg': '#f0fdfa',
+        'subZh': '涵蓋聽力障礙、鼻竇炎、頭頸外科、聲帶及睡眠窒息症專科評估',
+        'subEn': 'Includes Otology/Hearing, Rhinology, Head & Neck Surgery, Voice & Sleep Apnoea',
+        'targetZh': '緊急 ≤2 星期 · 半緊急 ≤8 星期',
+        'targetEn': 'Urgent ≤2 wks · Semi-urgent ≤8 wks',
+    },
+    '婦科': {
+        'id': 'gyn',
+        'zh': '婦科',
+        'en': 'Gynaecology',
+        'emoji': '🌸',
+        'color': '#db2777',
+        'bg': '#fdf2f8',
+        'subZh': '涵蓋婦科腫瘤、微創婦科手術、泌尿婦科、生殖醫學及更年期專科',
+        'subEn': 'Includes Gynaecological Oncology, Minimally Invasive Surgery, Urogynaecology & Reproductive Medicine',
+        'targetZh': '緊急 ≤2 星期 · 半緊急 ≤8 星期',
+        'targetEn': 'Urgent ≤2 wks · Semi-urgent ≤8 wks',
+    },
+    '兒科': {
+        'id': 'pae',
+        'zh': '兒科',
+        'en': 'Paediatrics',
+        'emoji': '🧒',
+        'color': '#16a34a',
+        'bg': '#f0fdf4',
+        'subZh': '涵蓋兒童哮喘過敏、兒童心臟、兒童腦神經、生長發育及新生兒專科',
+        'subEn': 'Includes Paediatric Allergy/Asthma, Cardiology, Neurology, Growth & Neonatology',
+        'targetZh': '緊急 ≤2 星期 · 半緊急 ≤8 星期',
+        'targetEn': 'Urgent ≤2 wks · Semi-urgent ≤8 wks',
+    },
+    '精神科': {
+        'id': 'psy',
+        'zh': '精神科',
+        'en': 'Psychiatry',
+        'emoji': '🧠',
+        'color': '#4f46e5',
+        'bg': '#eef2ff',
+        'subZh': '涵蓋成人精神科、兒童及青少年精神科、老人精神科、思覺失調及物質誤用診所',
+        'subEn': 'Includes Adult, Child & Adolescent, Psychogeriatric, Early Psychosis & Substance Abuse Clinics',
+        'targetZh': '緊急 ≤1 星期 · 半緊急 ≤4 星期',
+        'targetEn': 'Urgent ≤1 wk · Semi-urgent ≤4 wks',
+    },
+}
+
+SPEC_ORDER = ['內科', '外科', '骨科', '眼科', '耳鼻喉科', '婦科', '兒科', '精神科']
+CLUSTER_ORDER = ['港島東醫院聯網', '港島西醫院聯網', '九龍中醫院聯網', '九龍東醫院聯網', '九龍西醫院聯網', '新界東醫院聯網', '新界西醫院聯網']
+
+
+def fetch_json(url):
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode('utf-8-sig'))
+
+
+def parse_weeks(val):
+    if not val:
+        return None
+    s = str(val).strip()
+    if '少於 1' in s or 'Less than 1' in s:
+        return 0.5
+    m = re.search(r'(\d+)', s)
+    return int(m.group(1)) if m else None
+
+
+def fmt_date(d):
+    s = str(d)
+    if len(s) == 8:
+        return f'{s[:4]}-{s[4:6]}-{s[6:8]}'
+    return s
+
+
+def infer_clinic_cluster(fac):
+    ct = fac.get('cluster_tc', '')
+    if ct in CLUSTER_META:
+        return CLUSTER_META[ct]['id']
+    # facility-sop.json groups HK Island into '香港島醫院聯網' -> split into hkec vs hkwc by longitude / name
+    name = (fac.get('institution_tc', '') + ' ' + fac.get('institution_eng', '')).lower()
+    hkwc_kw = ['瑪麗', 'queen mary', '葛量洪', 'grantham', '東華醫院', 'tung wah hospital', '贊育', 'tsan yuk', '大口環', 'duchess of kent', '麥理浩', 'maclahose', '戴麟趾', 'david trench', '西營盤', 'sai ying pun']
+    if any(k in name for k in hkwc_kw):
+        return 'hkwc'
+    lng = fac.get('longitude')
+    if lng is not None and float(lng) < 114.162:
+        return 'hkwc'
+    return 'hkec'
+
+
+def main():
+    tc_rows = fetch_json(TC_URL)
+    en_rows = fetch_json(EN_URL)
+    fac_rows = fetch_json(FAC_URL)
+
+    # Pair tc and en rows by index (official HA files are aligned 1:1 with 288 rows)
+    assert len(tc_rows) == len(en_rows), f'Row mismatch: {len(tc_rows)} vs {len(en_rows)}'
+
+    period_from = fmt_date(tc_rows[0].get('date_id_from', ''))
+    period_to = fmt_date(tc_rows[0].get('date_id_to', ''))
+    next_upd_zh = ''
+    next_upd_en = ''
+
+    # Build grid[spec_id][cluster_id] and totals[spec_id]
+    grid = {SPEC_META[sp]['id']: {CLUSTER_META[cl]['id']: {} for cl in CLUSTER_ORDER} for sp in SPEC_ORDER}
+    totals = {SPEC_META[sp]['id']: {} for sp in SPEC_ORDER}
+
+    for tr, er in zip(tc_rows, en_rows):
+        cat_tc = tr.get('Category', '')
+        desc_tc = tr.get('Description', '')
+        sp_tc = tr.get('specialty', '')
+        cl_tc = tr.get('cluster', '')
+        val_tc = str(tr.get('Value', '')).strip()
+        val_en = str(er.get('Value', '')).strip()
+
+        if cat_tc == '下次更新日期':
+            next_upd_zh = val_tc
+            next_upd_en = val_en
+            continue
+
+        if sp_tc not in SPEC_META:
+            continue
+        sp_id = SPEC_META[sp_tc]['id']
+
+        if cl_tc == '醫管局合計':
+            t = totals[sp_id]
+            if cat_tc == '總數':
+                t['totalCases'] = val_tc
+            elif cat_tc == '緊急新症' and '數目' in desc_tc:
+                t['urgentCases'] = val_tc
+            elif cat_tc == '緊急新症' and '百份比' in desc_tc:
+                t['urgentPct'] = val_tc
+            elif cat_tc == '半緊急新症' and '數目' in desc_tc:
+                t['semiCases'] = val_tc
+            elif cat_tc == '半緊急新症' and '百份比' in desc_tc:
+                t['semiPct'] = val_tc
+            elif cat_tc == '穩定新症' and '數目' in desc_tc:
+                t['stableCases'] = val_tc
+            elif cat_tc == '穩定新症' and '百份比' in desc_tc:
+                t['stablePct'] = val_tc
+            continue
+
+        if cl_tc not in CLUSTER_META:
+            continue
+        cl_id = CLUSTER_META[cl_tc]['id']
+        cell = grid[sp_id][cl_id]
+
+        if cat_tc == '緊急新症 - 中位數':
+            cell['urgentMedZh'] = val_tc
+            cell['urgentMedEn'] = val_en
+            cell['urgentMedWks'] = parse_weeks(val_tc)
+        elif cat_tc == '半緊急新症 - 中位數':
+            cell['semiMedZh'] = val_tc
+            cell['semiMedEn'] = val_en
+            cell['semiMedWks'] = parse_weeks(val_tc)
+        elif cat_tc == '穩定新症 - 中位數':
+            cell['stableMedZh'] = val_tc
+            cell['stableMedEn'] = val_en
+            cell['stableMedWks'] = parse_weeks(val_tc)
+        elif cat_tc == '穩定新症 - 最長':
+            cell['stableMaxZh'] = val_tc
+            cell['stableMaxEn'] = val_en
+            cell['stableMaxWks'] = parse_weeks(val_tc)
+
+    clinics = []
+    for idx, f in enumerate(fac_rows):
+        lat = f.get('latitude')
+        lng = f.get('longitude')
+        if lat is None or lng is None:
+            continue
+        cid = infer_clinic_cluster(f)
+        clinics.append({
+            'id': f'sopc-{idx+1}',
+            'clusterId': cid,
+            'zh': f.get('institution_tc', '').strip(),
+            'en': f.get('institution_eng', '').strip(),
+            'addrZh': f.get('address_tc', '').strip(),
+            'addrEn': f.get('address_eng', '').strip(),
+            'lat': round(float(lat), 6),
+            'lng': round(float(lng), 6),
+        })
+
+    hkt = timezone(timedelta(hours=8))
+    out = {
+        'generatedAt': datetime.now(hkt).strftime('%Y-%m-%d %H:%M HKT'),
+        'source': 'Hospital Authority Open Data (ha.org.hk/opendata)',
+        'period': {
+            'from': period_from,
+            'to': period_to,
+            'nextUpdateZh': next_upd_zh,
+            'nextUpdateEn': next_upd_en,
+        },
+        'specialties': [
+            {**SPEC_META[sp], 'stats': totals[SPEC_META[sp]['id']]}
+            for sp in SPEC_ORDER
+        ],
+        'clusters': [CLUSTER_META[cl] for cl in CLUSTER_ORDER],
+        'grid': grid,
+        'clinics': clinics,
+    }
+
+    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
+    with open(OUT_PATH, 'w', encoding='utf-8') as fp:
+        json.dump(out, fp, ensure_ascii=False, separators=(',', ':'))
+
+    print(f'Wrote {OUT_PATH} ({os.path.getsize(OUT_PATH)/1024:.1f} KB)')
+    print(f'Period: {period_from} ~ {period_to} | Next update: {next_upd_zh}')
+    print(f'Specialties: {len(out["specialties"])} | Clusters: {len(out["clusters"])} | SOPC Clinics: {len(clinics)}')
+    for sp in out['specialties']:
+        sid = sp['id']
+        waits = [(cl['shortZh'], grid[sid][cl['id']].get('stableMedWks')) for cl in out['clusters']]
+        waits.sort(key=lambda x: x[1] if x[1] is not None else 999)
+        print(f"  {sp['emoji']} {sp['zh']:10s} ({sp['stats'].get('totalCases','?')}宗) | 最快: {waits[0][0]} {waits[0][1]}週 | 最長: {waits[-1][0]} {waits[-1][1]}週")
+
+
+if __name__ == '__main__':
+    main()

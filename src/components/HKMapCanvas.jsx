@@ -211,6 +211,7 @@ export default function HKMapCanvas({
   greenRecyclingData,
   greenCatFilter,
   greenTodayOnly,
+  sopcData,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -262,6 +263,7 @@ export default function HKMapCanvas({
   const eventsLayerRef = useRef(null);
   const tunnelsBridgesLayerRef = useRef(null);
   const greenRecyclingLayerRef = useRef(null);
+  const sopcLayerRef = useRef(null);
   const searchPinLayerRef = useRef(null);
   const liveVehiclesStateRef = useRef({ vehicles: [], markerMap: new Map() });
   const cctvLayerRef = useRef(null);
@@ -3805,6 +3807,62 @@ export default function HKMapCanvas({
     greenTodayOnly,
     isZh,
   ]);
+
+  // Official HA Specialist Out-patient Clinics (49 clinics across 7 clusters)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (sopcLayerRef.current) {
+      map.removeLayer(sopcLayerRef.current);
+      sopcLayerRef.current = null;
+    }
+    if (!overlays.sopc_clinics || !sopcData?.clinics?.length) return;
+
+    const group = L.layerGroup().addTo(map);
+    sopcLayerRef.current = group;
+    const clusterById = {};
+    (sopcData.clusters || []).forEach((c) => {
+      clusterById[c.id] = c;
+    });
+
+    sopcData.clinics.forEach((cln) => {
+      if (!Number.isFinite(cln.lat) || !Number.isFinite(cln.lng)) return;
+      const cl = clusterById[cln.clusterId];
+      const m = L.circleMarker([cln.lat, cln.lng], {
+        pane: 'poiPane',
+        radius: 6.5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#0f766e',
+        fillOpacity: 0.94,
+      });
+      m.bindPopup(
+        `<strong>🩺 ${isZh ? cln.zh : cln.en}</strong><br/>` +
+          `<span style="color:#0f766e;font-weight:700;font-size:10.5px">${cl ? (isZh ? cl.zh : cl.en) : ''}</span><br/>` +
+          `<div style="font-size:10.5px;color:#475569;margin-top:2px">${isZh ? cln.addrZh : cln.addrEn}</div>` +
+          `<div style="font-size:10px;color:#0369a1;font-weight:700;margin-top:3px">${isZh ? '點擊查看 8 大專科輪候時間 →' : 'Click for 8-specialty wait times →'}</div>`
+      );
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...cln,
+          name_zh: cln.zh,
+          name_en: cln.en,
+          address_zh: cln.addrZh,
+          address_en: cln.addrEn,
+          overlayKey: 'sopc_clinics',
+        });
+      });
+      m.addTo(group);
+    });
+
+    return () => {
+      if (sopcLayerRef.current) {
+        map.removeLayer(sopcLayerRef.current);
+        sopcLayerRef.current = null;
+      }
+    };
+  }, [overlays.sopc_clinics, sopcData, isZh]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo(HK_DEFAULT_CENTER, HK_DEFAULT_ZOOM, { duration: 0.65 });

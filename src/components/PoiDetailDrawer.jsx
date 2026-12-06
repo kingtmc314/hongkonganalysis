@@ -51,6 +51,7 @@ import {
   TRAM_FARE,
 } from '../utils/transportFares';
 import { getQueueBadge } from './BorderDrawer';
+import { HOSPITAL_TO_CLUSTER } from './SopcWaitingDrawer';
 import StationNearbyHub from './StationNearbyHub';
 
 const CATEGORY_META = {
@@ -69,6 +70,7 @@ const CATEGORY_META = {
   power_outages: { emoji: '⚡', zh: '電力供應事故警報', en: 'Power Outage Alert', color: '#ca8a04' },
   weather_cams: { emoji: '📷', zh: '天文台實時天氣鏡頭', en: 'HKO Live Weather Cam', color: '#0891b2' },
   hospitals: { emoji: '🏥', zh: '公立醫院急症室', en: 'Public Hospital A&E', color: '#b91c1c' },
+  sopc_clinics: { emoji: '🩺', zh: '醫管局專科門診診所', en: 'HA Specialist Outpatient Clinic', color: '#0f766e' },
   private_hospitals: { emoji: '🏥', zh: '私家醫院', en: 'Private Hospital', color: '#7e22ce' },
   clinics: { emoji: '🩺', zh: '診所 / 門診', en: 'Clinic', color: '#16a34a' },
   aed: { emoji: '🫀', zh: 'AED 自動心臟除顫器', en: 'Public AED', color: '#ef4444' },
@@ -130,10 +132,12 @@ export default function PoiDetailDrawer({
   carparks,
   eventsData,
   trafficData,
+  sopcData,
   hasReturnDrawer,
   onSelectMtrStation,
   onInspectRoute,
   onFocusPoi,
+  onOpenSopcDrawer,
   onEnableNearbyOverlays,
   onSimulateLocation,
   onPlanJourneyTo,
@@ -146,6 +150,7 @@ export default function PoiDetailDrawer({
   const [gmbLive, setGmbLive] = useState({ loading: false, cards: [], updatedAt: '' });
   const [lrtLive, setLrtLive] = useState({ loading: false, trains: [], updatedAt: '' });
   const [cctvTick, setCctvTick] = useState(0);
+  const [sopcSpecFilter, setSopcSpecFilter] = useState('all');
 
   const key = poi?.overlayKey || 'poi';
   const isTransitStop = ['bus_stops', 'gmb_stops', 'light_rail', 'tram', 'ferry'].includes(key);
@@ -324,6 +329,7 @@ export default function PoiDetailDrawer({
         'green_stations',
         'recycling',
         'refuse_stations',
+        'sopc_clinics',
       ].includes(key)
     ) {
       return null;
@@ -1177,8 +1183,10 @@ export default function PoiDetailDrawer({
           const isRefuse = key === 'refuse_stations';
           const gMeta = isGreen ? (GREEN_CATS[poi.cat] || GREEN_CATS.store) : null;
           const nextSt = isGreen ? getGreenNextRecyclingStatus(poi) : null;
-          const itemsList = (poi.itemsZh || '').split(/[、,，/]+/).map((s) => s.trim()).filter(Boolean);
-          const tips = !isRefuse ? getRecyclingTipsForItems(poi.itemsZh, lang) : [];
+          const itemsList = Array.isArray(poi.itemsZh)
+            ? poi.itemsZh.filter(Boolean)
+            : String(poi.itemsZh || '').split(/[、,，/]+/).map((s) => s.trim()).filter(Boolean);
+          const tips = !isRefuse ? getRecyclingTipsForItems(itemsList, lang) : [];
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div
@@ -1320,6 +1328,134 @@ export default function PoiDetailDrawer({
                   </div>
                 )}
               </div>
+            </div>
+          );
+        })()}
+
+        {/* 0G. HOSPITAL / SOPC SPECIALIST OUTPATIENT WAITING TIMES (8 SPECIALTIES) */}
+        {(key === 'hospitals' || key === 'sopc_clinics') && sopcData?.clusters?.length > 0 && (() => {
+          const clusterId =
+            poi.clusterId ||
+            HOSPITAL_TO_CLUSTER[poi.apiName] ||
+            HOSPITAL_TO_CLUSTER[poi.name_en] ||
+            null;
+          const clusterObj = sopcData.clusters.find((c) => c.id === clusterId);
+          if (!clusterObj) return null;
+          const specs = sopcData.specialties || [];
+          const visibleSpecs =
+            sopcSpecFilter === 'all' ? specs : specs.filter((s) => s.id === sopcSpecFilter);
+          return (
+            <div className="stat-card" style={{ borderColor: '#0f766e', background: '#f0fdfa', display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 900, color: '#0f766e' }}>
+                  🩺 {isZh ? `專科門診輪候時間 · ${clusterObj.shortZh}聯網` : `SOPC Waiting Times · ${clusterObj.shortEn}`}
+                </span>
+                {sopcData.period && (
+                  <span style={{ fontSize: 9.5, color: '#115e59', fontWeight: 700 }}>
+                    {sopcData.period.from} ~ {sopcData.period.to}
+                  </span>
+                )}
+              </div>
+
+              {/* Specialty Category Filter Pills */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
+                <button
+                  type="button"
+                  onClick={() => setSopcSpecFilter('all')}
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    fontSize: 10,
+                    fontWeight: 800,
+                    border: `1px solid ${sopcSpecFilter === 'all' ? '#0f766e' : '#99f6e4'}`,
+                    background: sopcSpecFilter === 'all' ? '#0f766e' : '#ffffff',
+                    color: sopcSpecFilter === 'all' ? '#ffffff' : '#115e59',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isZh ? '全部 8 科' : 'All 8'}
+                </button>
+                {specs.map((sp) => {
+                  const act = sopcSpecFilter === sp.id;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => setSopcSpecFilter(act ? 'all' : sp.id)}
+                      style={{
+                        padding: '2px 6px',
+                        borderRadius: 999,
+                        fontSize: 10,
+                        fontWeight: act ? 800 : 600,
+                        border: `1px solid ${act ? sp.color : '#cbd5e1'}`,
+                        background: act ? sp.color : '#ffffff',
+                        color: act ? '#ffffff' : '#334155',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {sp.emoji} {isZh ? sp.zh.replace('（矯形及創傷）', '') : sp.en.split(' ')[0]}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Specialty Waiting Time Rows */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                {visibleSpecs.map((sp) => {
+                  const cell = sopcData.grid?.[sp.id]?.[clusterObj.id] || {};
+                  const wks = cell.stableMedWks;
+                  const sevBg = wks == null ? '#f1f5f9' : wks <= 24 ? '#dcfce7' : wks <= 42 ? '#fef3c7' : '#fee2e2';
+                  const sevCol = wks == null ? '#475569' : wks <= 24 ? '#15803d' : wks <= 42 ? '#b45309' : '#b91c1c';
+                  return (
+                    <div
+                      key={sp.id}
+                      style={{
+                        background: '#ffffff',
+                        border: '1px solid #ccfbf1',
+                        borderRadius: 8,
+                        padding: '6px 8px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 800, color: sp.color }}>
+                          {sp.emoji} {isZh ? sp.zh : sp.en}
+                        </span>
+                        <span className="num" style={{ fontSize: 10.5, fontWeight: 900, padding: '1px 7px', borderRadius: 999, background: sevBg, color: sevCol }}>
+                          {isZh ? `穩定中位 ${cell.stableMedZh || '—'}` : `Stable ${cell.stableMedEn || '—'}`}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 10, color: '#475569', marginTop: 2 }}>
+                        {isZh
+                          ? `🔴 緊急 ${cell.urgentMedZh || '—'} · 🟡 半緊急 ${cell.semiMedZh || '—'} · 🔵 穩定90%最長 ${cell.stableMaxZh || '—'}`
+                          : `Urgent ${cell.urgentMedEn || '—'} · Semi ${cell.semiMedEn || '—'} · 90% ${cell.stableMaxEn || '—'}`}
+                      </div>
+                      {sopcSpecFilter === sp.id && (
+                        <div style={{ fontSize: 10, color: '#64748b', marginTop: 3 }}>
+                          {isZh ? sp.subZh : sp.subEn}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {onOpenSopcDrawer && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onOpenSopcDrawer(sopcSpecFilter === 'all' ? 'med' : sopcSpecFilter, clusterObj.id)}
+                  style={{
+                    justifyContent: 'center',
+                    background: '#0f766e',
+                    borderColor: '#0f766e',
+                    color: '#ffffff',
+                    fontWeight: 800,
+                    fontSize: 11.2,
+                  }}
+                >
+                  📊 {isZh ? '比較全港 7 大聯網最短專科輪候 →' : 'Compare All 7 Clusters Waiting Times →'}
+                </button>
+              )}
             </div>
           );
         })()}
