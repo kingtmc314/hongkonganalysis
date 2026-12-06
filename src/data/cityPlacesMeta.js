@@ -78,3 +78,16 @@ export const GOV_ORG_CATS = {
 
 CITY_PLACE_LAYER_CATS.gov_orgs = GOV_ORG_CATS;
 
+export const SPORTS_FACILITY_CATS = {
+  pool: { zh: '公眾游泳池', en: 'Swimming Pool', color: '#0284c7', emoji: '🏊' },
+  sports_centre: { zh: '室內體育館', en: 'Sports Centre', color: '#0891b2', emoji: '🏢' },
+  pitch_ground: { zh: '足球場/運動場/單車', en: 'Pitch / Ground / Cycling', color: '#16a34a', emoji: '⚽' },
+  basketball: { zh: '籃球場', en: 'Basketball Court', color: '#ea580c', emoji: '🏀' },
+  tennis: { zh: '網球場', en: 'Tennis Court', color: '#65a30d', emoji: '🎾' },
+  squash: { zh: '壁球場', en: 'Squash Court', color: '#7c3aed', emoji: '🏸' },
+  skate_other: { zh: '溜冰/高爾夫/滾球/其他', en: 'Skating / Golf / Bowls / Other', color: '#db2777', emoji: '⛸️' },
+};
+
+CITY_PLACE_LAYER_CATS.sports_facilities = SPORTS_FACILITY_CATS;
+
+

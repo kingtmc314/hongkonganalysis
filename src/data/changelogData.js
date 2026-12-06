@@ -1,11 +1,57 @@
-export const APP_VERSION = 'v3.8.0';
+export const APP_VERSION = 'v3.9.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.8.0',
+    version: 'v3.9.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全港 27 條隧道及行車橋實時收費車流 · 綠在區區 1,152 點（含 585 街站及今日可回收篩選）· 分清社區回收與垃圾站 · 全港 1,929 運動設施及泳池 · 自由切換顏色圖層與 18 區分區色統 · 情境模式單選及再點即關',
+    titleEn: '27 HK Tunnels & Bridges Live Tolls/Flow · 1,152 GREEN@COMMUNITY (585 Street Booths + Open Today) · Separate Refuse Stations · 1,929 Sports Facilities & Pools · Free Color Layer & 18-District Palette · Toggleable Scenario Presets',
+    highlightsZh: '全面升級香港交通、環保回收、運動及地圖體驗：加入全港 27 條主要隧道及行車大橋實時分時段收費、車流及行車時間；按環保署官方數據將「綠在區區」細分為 4 類共 1,152 點（含全部 585 個流動街站、營運機構、最近可回收時間、「只顯示今日可回收街站」及全面修正官方開放時間），並將食環署 587 個垃圾收集站與 169 個 NGO 社區回收點徹底分開；新增地政總署 1,929 個全港運動設施（含 46 個公眾泳池）；支援在地圖圖例直接自由切換顏色圖層（無色純底圖 / 18 區分區色統 / 22 項統計指標）；快捷情境模式改為單選不疊加，再按一下即可即時關閉清空。',
+    highlightsEn: 'Major upgrade across transit, recycling, sports & map UX: added all 27 HK tunnels & road bridges with live HKT time-varying tolls & flow; sub-categorized 1,152 official EPD GREEN@COMMUNITY locations into 4 types (incl. 585 street booths with operating station, next recycling window, "Open Today" filter & corrected official opening hours) and cleanly separated 587 FEHD Refuse Collection Points from 169 NGO Community Recycling Points; added 1,929 LandsD sports facilities & 46 swimming pools; added interactive color-layer switcher (No Fill / 18-District Distinct Palette / 22 metrics); made Quick Scenario Presets exclusive single-select with tap-again-to-close.',
+    items: [
+      {
+        type: 'feat',
+        zh: '全港 27 條隧道及行車大橋實時狀況、收費及車流：涵蓋三條過海隧道（紅隧／東隧／西隧實時分時段收費對比）、6 條收費隧道（含大欖隧道最新分時段收費及易通行）、9 條免費隧道及 9 條跨海／主要行車大橋，整合運輸署實時行車時間與周邊突發意外／工程。',
+        en: 'All 27 HK Tunnels & Road Bridges with live HKT time-varying tolls (CHT/EHC/WHC & Tai Lam Tunnel + HKeToll), real-time TD journey times & nearby incidents/roadworks.',
+      },
+      {
+        type: 'feat',
+        zh: '綠在區區細分 4 類及全部 585 個流動街站（1,152 點 · 修正官方開放時間）：細分回收環保站 (12)、回收便利點 (83)、流動街站 (585) 及智能回收箱 (472)；逐點標示環保署官方正確開放時間、街站營運的綠在區區、可回收種類及乾淨回收小貼士，並實時計算「最近幾時可以回收」及支援一鍵篩選「🔥 今日可以回收的街站」。',
+        en: 'Official EPD GREEN@COMMUNITY (1,152 items across Stations, Stores, 585 Street Booths & 472 Smart Bins) with corrected official opening hours, operating station, accepted recyclables, clean-recycling tips, live next-recycling window & "Open Today" filter.',
+      },
+      {
+        type: 'feat',
+        zh: '清晰區分「社區回收點 (169)」與「食環署垃圾收集站 (587)」：將過往混雜於回收點中的垃圾收集站完全分拆為獨立圖層，資訊卡及地圖標記明確標註用途，不再混淆。',
+        en: 'Cleanly separated 169 NGO/Street-Corner Community Recycling Points from 587 FEHD Refuse Collection Points into distinct layers and detail cards.',
+      },
+      {
+        type: 'feat',
+        zh: '全港 1,929 個運動設施（含 46 個公眾泳池）：整合地政總署 iGeoCom 官方數據，細分公眾泳池 (46)、體育館／室內場 (108)、球場／運動場 (654)、籃球場 (642)、網球場 (234)、壁球場 (86) 及滾軸／單車／其他運動設施 (159)，支援 7 類即時篩選與萬能搜尋。',
+        en: '1,929 official LandsD sports facilities across 7 sub-categories: Swimming Pools (46), Sports Centres (108), Pitches/Grounds (654), Basketball (642), Tennis (234), Squash (86) & Skate/Other (159).',
+      },
+      {
+        type: 'feat',
+        zh: '自由選擇顏色圖層 ＋ 18 區分區色統：地圖左下角圖例與左側面板均提供即時下拉切換，隨時切換「🚫 無顏色填滿（純底圖）」、「🎨 18 區分區色統（每區專屬顏色）」或任何 22 項人口／入息／樓價色階指標。',
+        en: 'Interactive color-layer switcher right inside the map legend and sidebar: choose No Fill (clean basemap), 18-District Distinct Palette, or any of the 22 choropleth metrics.',
+      },
+      {
+        type: 'ui',
+        zh: '快捷情境模式改為單選及「再點即關」：點擊情境按鈕不再疊加舊圖層造成畫面雜亂；再點已啟用的情境按鈕（附 ✕ 標記）即可一鍵關閉，並新增「🧹 清空圖層」按鈕。',
+        en: 'Quick Scenario Presets are now exclusive single-select (no layer pile-up) and toggle OFF cleanly when tapped again, plus a 1-tap Clear All Layers button.',
+      },
+      {
+        type: 'fix',
+        zh: '完善屯門—赤鱲角隧道北面連接路填海半島海岸線（屯門區界線）。',
+        en: 'Completed Tuen Mun–Chek Lap Kok Tunnel Northern Connection peninsula coastline in Tuen Mun district polygon.',
+      },
+    ],
+  },
+  {
+    version: 'v3.8.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全港 999 個政府部門及公營機構資料庫（地址／電話／職能／開放時間）· 完善赤鱲角機場三跑道系統界線',
     titleEn: '999 Official HK Gov Departments & Public Bodies Directory + Complete HKIA Third Runway System (3RS) Coastline',
     highlightsZh: '接入地政總署 iGeoCom 官方政府及公營機構名錄，加入全港 999 個政府部門、法定機構、法院、民政／入境／運輸署牌照／勞工處辦事處、警署／消防／救護／懲教設施、郵政局及駐港領事館，逐一提供中英文地址、一按直撥電話、核心職能、開放時間及官網連結；同時修正離島區赤鱲角機場邊界，完整涵蓋香港國際機場三跑道系統（3RS）填海陸地與港珠澳大橋香港口岸。',

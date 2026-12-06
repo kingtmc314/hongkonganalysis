@@ -18,6 +18,7 @@ import RouteSearchDrawer from './components/RouteSearchDrawer';
 import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
 import TopBar from './components/TopBar';
+import TunnelsBridgesDrawer from './components/TunnelsBridgesDrawer';
 import WeatherForecastDrawer from './components/WeatherForecastDrawer';
 import { APP_VERSION } from './data/changelogData';
 import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
@@ -92,7 +93,10 @@ export default function App() {
     religious: false,
     welfare: false,
     gov_orgs: false,
+    sports_facilities: false,
     events: true,
+    tunnels_bridges: true,
+    refuse_stations: false,
   });
 
   const [cityPlacesData, setCityPlacesData] = useState({
@@ -103,6 +107,7 @@ export default function App() {
     religious: null,
     welfare: null,
     gov_orgs: null,
+    sports_facilities: null,
   });
   const cityPlacesLoadingRef = useRef({});
   const [cityPlaceFilters, setCityPlaceFilters] = useState({
@@ -114,9 +119,13 @@ export default function App() {
     religiousCat: 'all',
     welfareCat: 'all',
     govOrgsCat: 'all',
+    sportsFacCat: 'all',
   });
   const [eventsData, setEventsData] = useState(null);
   const [eventCatFilter, setEventCatFilter] = useState('all');
+  const [greenRecyclingData, setGreenRecyclingData] = useState(null);
+  const [greenCatFilter, setGreenCatFilter] = useState('all');
+  const [greenTodayOnly, setGreenTodayOnly] = useState(false);
 
   const [liveData, setLiveData] = useState(null);
   const [loadingLive, setLoadingLive] = useState(true);
@@ -157,6 +166,7 @@ export default function App() {
   const [showWeatherDrawer, setShowWeatherDrawer] = useState(false);
   const [showAlertsDrawer, setShowAlertsDrawer] = useState(false);
   const [showEventsDrawer, setShowEventsDrawer] = useState(false);
+  const [showTunnelsDrawer, setShowTunnelsDrawer] = useState(false);
   const [activeRouteOverlay, setActiveRouteOverlay] = useState(null);
   const [requestedRoute, setRequestedRoute] = useState(null);
   const [routeReturnContext, setRouteReturnContext] = useState(null);
@@ -344,6 +354,7 @@ export default function App() {
       religious: './data/hk-religious.json?v=1',
       welfare: './data/hk-welfare.json?v=1',
       gov_orgs: './data/hk-gov-orgs.json?v=1',
+      sports_facilities: './data/hk-sports-facilities.json?v=1',
     };
     (keys || []).forEach((k) => {
       const url = fileMap[k];
@@ -362,7 +373,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const activeKeys = ['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare', 'gov_orgs'].filter(
+    const activeKeys = ['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare', 'gov_orgs', 'sports_facilities'].filter(
       (k) => overlays[k] && !cityPlacesData[k]
     );
     if (activeKeys.length) {
@@ -376,9 +387,26 @@ export default function App() {
     overlays.religious,
     overlays.welfare,
     overlays.gov_orgs,
+    overlays.sports_facilities,
     cityPlacesData,
     ensureCityPlacesLoaded,
   ]);
+
+  useEffect(() => {
+    if (
+      (overlays.green_stations || overlays.recycling || overlays.refuse_stations) &&
+      !greenRecyclingData &&
+      !cityPlacesLoadingRef.current.green_recycling
+    ) {
+      cityPlacesLoadingRef.current.green_recycling = true;
+      fetch('./data/hk-green-recycling.json?v=1')
+        .then((r) => r.json())
+        .then((d) => setGreenRecyclingData(d))
+        .catch(() => {
+          cityPlacesLoadingRef.current.green_recycling = false;
+        });
+    }
+  }, [overlays.green_stations, overlays.recycling, overlays.refuse_stations, greenRecyclingData]);
 
   useEffect(() => {
     const needsSupport =
@@ -489,6 +517,7 @@ export default function App() {
     setShowWeatherDrawer(false);
     setShowAlertsDrawer(false);
     setShowEventsDrawer(false);
+    setShowTunnelsDrawer(false);
   }, []);
 
   const handleSelectEntity = useCallback((entity) => {
@@ -698,6 +727,33 @@ export default function App() {
     });
   }, []);
 
+  const handleOpenTunnelsDrawer = useCallback(() => {
+    const next = !showTunnelsDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowTunnelsDrawer(true);
+      setOverlays((prev) => ({ ...prev, tunnels_bridges: true }));
+    }
+    setActiveView('map');
+  }, [showTunnelsDrawer, closeAllDrawers]);
+
+  const handleFocusCrossing = useCallback((it) => {
+    if (!it) return;
+    setActiveView('map');
+    setOverlays((prev) => (prev.tunnels_bridges ? prev : { ...prev, tunnels_bridges: true }));
+    if (Number.isFinite(it.lat) && Number.isFinite(it.lng)) {
+      setFlyTarget({ center: [it.lat, it.lng], zoom: 14, ts: Date.now() });
+    }
+    setSelectedPoi({
+      ...it,
+      name_zh: it.zh,
+      name_en: it.en,
+      address_zh: `${it.connectsZh} (${it.routeNum})`,
+      address_en: `${it.connectsEn} (${it.routeNum})`,
+      overlayKey: 'tunnels_bridges',
+    });
+  }, []);
+
   const handleSelectRunRoute = useCallback((route) => {
     if (!route) return;
     closeAllDrawers();
@@ -898,49 +954,54 @@ export default function App() {
 
   const applyScenarioMode = useCallback(
     (modeId) => {
+      const clearAllOverlays = (prev) => {
+        const next = {};
+        Object.keys(prev).forEach((k) => {
+          next[k] = false;
+        });
+        return next;
+      };
+
+      // Clicking the already-active scenario (or 'clear') turns it OFF cleanly
+      if (modeId === 'clear' || activeScenario === modeId) {
+        setActiveScenario(null);
+        closeAllDrawers();
+        setOverlays(clearAllOverlays);
+        return;
+      }
+
       setActiveScenario(modeId);
       setActiveView('map');
+      closeAllDrawers();
+
       if (modeId === 'overview') {
-        closeAllDrawers();
         setOverlays((p) => ({
-          ...p,
+          ...clearAllOverlays(p),
           mtr: true,
-          light_rail: true,
           weather: true,
-          traffic_incidents: false,
-          roadworks: false,
-          water_suspensions: false,
-          power_outages: false,
-          petrol_stations: false,
-          gmb_stops: false,
-          live_vehicles: false,
+          tunnels_bridges: true,
         }));
       } else if (modeId === 'transit') {
-        closeAllDrawers();
         setOverlays((p) => ({
-          ...p,
+          ...clearAllOverlays(p),
           mtr: true,
           light_rail: true,
-          bus_stops: true,
-          gmb_stops: true,
           trunk_routes: true,
-          ferry: true,
+          tunnels_bridges: true,
           live_vehicles: true,
         }));
       } else if (modeId === 'weather') {
-        closeAllDrawers();
         setShowWeatherDrawer(true);
         setOverlays((p) => ({
-          ...p,
+          ...clearAllOverlays(p),
           weather: true,
           weather_cams: true,
           aqhi: true,
         }));
       } else if (modeId === 'alerts') {
-        closeAllDrawers();
         setShowAlertsDrawer(true);
         setOverlays((p) => ({
-          ...p,
+          ...clearAllOverlays(p),
           traffic_incidents: true,
           roadworks: true,
           water_suspensions: true,
@@ -948,27 +1009,24 @@ export default function App() {
           trunk_routes: true,
         }));
       } else if (modeId === 'medical') {
-        closeAllDrawers();
         setOverlays((p) => ({
-          ...p,
+          ...clearAllOverlays(p),
           hospitals: true,
           private_hospitals: true,
           clinics: true,
           aed: true,
         }));
       } else if (modeId === 'energy') {
-        closeAllDrawers();
         setOverlays((p) => ({
-          ...p,
+          ...clearAllOverlays(p),
           petrol_stations: true,
           ev_chargers: true,
           carparks: true,
         }));
       } else if (modeId === 'borders') {
-        closeAllDrawers();
         setShowBorderDrawer(true);
         setOverlays((p) => ({
-          ...p,
+          ...clearAllOverlays(p),
           border_ports: true,
           airport: true,
           mtr: true,
@@ -976,7 +1034,7 @@ export default function App() {
         setFlyTarget({ center: [22.42, 114.05], zoom: 11, ts: Date.now() });
       }
     },
-    [closeAllDrawers]
+    [activeScenario, closeAllDrawers]
   );
 
   const handleToggleMtrLine = useCallback((code) => {
@@ -1108,6 +1166,8 @@ export default function App() {
     ? 'alerts'
     : showEventsDrawer
     ? 'events'
+    : showTunnelsDrawer
+    ? 'tunnels'
     : showBorderDrawer
     ? 'border'
     : showAirportDrawer
@@ -1148,6 +1208,7 @@ export default function App() {
         onOpenWeatherDrawer={handleOpenWeatherDrawer}
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
         onOpenEventsDrawer={handleOpenEventsDrawer}
+        onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
         onOpenRouteSearch={handleOpenRouteSearch}
         onOpenJourneyPlanner={handleOpenJourneyPlanner}
         onOpenRunningDrawer={handleOpenRunningDrawer}
@@ -1203,11 +1264,17 @@ export default function App() {
             onOpenWeatherDrawer={handleOpenWeatherDrawer}
             onOpenAlertsDrawer={handleOpenAlertsDrawer}
             onOpenEventsDrawer={handleOpenEventsDrawer}
+            onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
             onOpenChangelog={handleOpenChangelog}
             eventsData={eventsData}
             eventCatFilter={eventCatFilter}
             setEventCatFilter={setEventCatFilter}
             onFocusEvent={handleFocusEvent}
+            greenRecyclingData={greenRecyclingData}
+            greenCatFilter={greenCatFilter}
+            setGreenCatFilter={setGreenCatFilter}
+            greenTodayOnly={greenTodayOnly}
+            setGreenTodayOnly={setGreenTodayOnly}
             selectedTrunkNums={selectedTrunkNums}
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
@@ -1236,6 +1303,7 @@ export default function App() {
             geoLevel={geoLevel}
             regionFilter={regionFilter}
             activeMetric={activeMetric}
+            setActiveMetric={setActiveMetric}
             overlays={overlays}
             setOverlays={setOverlays}
             basemap={basemap}
@@ -1259,6 +1327,9 @@ export default function App() {
             cityPlaceFilters={cityPlaceFilters}
             eventsData={eventsData}
             eventCatFilter={eventCatFilter}
+            greenRecyclingData={greenRecyclingData}
+            greenCatFilter={greenCatFilter}
+            greenTodayOnly={greenTodayOnly}
             activeRouteOverlay={activeRouteOverlay}
             activeJourneyOverlay={activeJourneyOverlay}
             schoolFilters={schoolFilters}
@@ -1324,6 +1395,7 @@ export default function App() {
                   showWeatherDrawer ||
                   showAlertsDrawer ||
                   showEventsDrawer ||
+                  showTunnelsDrawer ||
                   showBorderDrawer ||
                   showAirportDrawer ||
                   showRunningDrawer ||
@@ -1361,7 +1433,16 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showEventsDrawer && showRouteSearchDrawer && (
+          {!selectedPoi && !showEventsDrawer && showTunnelsDrawer && (
+            <TunnelsBridgesDrawer
+              lang={lang}
+              trafficData={trafficData}
+              onFocusCrossing={handleFocusCrossing}
+              onClose={() => setShowTunnelsDrawer(false)}
+            />
+          )}
+
+          {!selectedPoi && !showEventsDrawer && !showTunnelsDrawer && showRouteSearchDrawer && (
             <RouteSearchDrawer
               lang={lang}
               routeIndex={routeIndex}

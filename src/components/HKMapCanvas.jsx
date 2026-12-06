@@ -16,6 +16,7 @@ import {
   MALL_CATS,
   RELIGIOUS_CATS,
   RESTAURANT_CATS,
+  SPORTS_FACILITY_CATS,
   WELFARE_CATS,
 } from '../data/cityPlacesMeta';
 import {
@@ -24,6 +25,16 @@ import {
   formatEventDateRange,
   getEventTimingStatus,
 } from '../data/eventsMeta';
+import {
+  GREEN_CATS,
+  getGreenNextRecyclingStatus,
+} from '../data/greenRecyclingMeta';
+import {
+  HK_TUNNELS_BRIDGES,
+  TUNNEL_BRIDGE_CATS,
+  computeLiveToll,
+  evaluateTunnelBridgeLive,
+} from '../data/tunnelsBridgesData';
 import { REGION_BY_ID } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -33,11 +44,33 @@ import { getBusRouteFare, getFerryFare, LIGHT_RAIL_FARE, TRAM_FARE } from '../ut
 import { advanceVehiclesTick, estimateAllLiveVehicles } from '../utils/vehicleEstimator';
 import { createShapeMarker } from '../utils/canvasShapeMarker';
 import {
+  METRICS,
   METRIC_BY_KEY,
   getAqhiBadgeStyle,
   getChoroplethColor,
   haversineKm,
 } from '../utils/metrics';
+
+const DISTRICT_DISTINCT_COLORS = {
+  cw: '#2563eb',
+  wc: '#db2777',
+  ea: '#ea580c',
+  so: '#0d9488',
+  ytm: '#e11d48',
+  ssp: '#7c3aed',
+  kc: '#0284c7',
+  wts: '#ca8a04',
+  kt: '#16a34a',
+  kwt: '#9333ea',
+  tw: '#0891b2',
+  tm: '#4f46e5',
+  yl: '#65a30d',
+  no: '#059669',
+  tp: '#d97706',
+  st: '#dc2626',
+  sk: '#0f766e',
+  is: '#6366f1',
+};
 
 function makeThemedBadgeIcon({ cls, bg, borderColor, text, innerSpan = false, size = [22, 22], anchor, extraHtml = '' }) {
   const styleParts = [];
@@ -120,6 +153,7 @@ export default function HKMapCanvas({
   geoLevel,
   regionFilter,
   activeMetric,
+  setActiveMetric,
   overlays,
   setOverlays,
   basemap,
@@ -174,6 +208,9 @@ export default function HKMapCanvas({
   onOpenAlertsDrawer,
   eventsData,
   eventCatFilter,
+  greenRecyclingData,
+  greenCatFilter,
+  greenTodayOnly,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -223,6 +260,8 @@ export default function HKMapCanvas({
   const liveVehiclesLayerRef = useRef(null);
   const cityPlacesLayerRef = useRef(null);
   const eventsLayerRef = useRef(null);
+  const tunnelsBridgesLayerRef = useRef(null);
+  const greenRecyclingLayerRef = useRef(null);
   const searchPinLayerRef = useRef(null);
   const liveVehiclesStateRef = useRef({ vehicles: [], markerMap: new Map() });
   const cctvLayerRef = useRef(null);
@@ -612,21 +651,31 @@ export default function HKMapCanvas({
           (selectedEntity?.level === 'district' && selectedEntity.id === d.id) ||
           (selectedEntity?.level === 'region' && selectedEntity.id === d.regionId);
 
-        const fillColor =
-          geoLevel === 'subdistrict'
-            ? REGION_BY_ID[d.regionId]?.color || '#64748b'
-            : getChoroplethColor(val, minVal, maxVal, metricDef.palette);
+        const isNone = activeMetric === 'none';
+        const isDistinct = activeMetric === 'district_colors';
+        const fillColor = isNone
+          ? 'transparent'
+          : isDistinct
+          ? DISTRICT_DISTINCT_COLORS[d.id] || REGION_BY_ID[d.regionId]?.color || '#64748b'
+          : geoLevel === 'subdistrict'
+          ? REGION_BY_ID[d.regionId]?.color || '#64748b'
+          : getChoroplethColor(val, minVal, maxVal, metricDef.palette);
 
         return {
           fillColor,
-          fillOpacity:
-            geoLevel === 'subdistrict'
-              ? 0.12
-              : isSelected
-              ? 0.72
-              : basemap === 'hk_topo' || basemap === 'hk_imagery'
-              ? 0.5
-              : 0.64,
+          fillOpacity: isNone
+            ? 0
+            : geoLevel === 'subdistrict'
+            ? 0.12
+            : isSelected
+            ? 0.68
+            : isDistinct
+            ? basemap === 'hk_topo' || basemap === 'hk_imagery'
+              ? 0.34
+              : 0.44
+            : basemap === 'hk_topo' || basemap === 'hk_imagery'
+            ? 0.5
+            : 0.64,
           color: isSelected
             ? '#0f172a'
             : geoLevel === 'region'
@@ -1172,8 +1221,12 @@ export default function HKMapCanvas({
     const renderer = canvasRendererRef.current;
 
     const poiLayers = [
-      { key: 'green_stations', color: '#16a34a', zh: '綠在區區', en: 'GREEN@COMMUNITY', pin: { cls: 'hk-pin-hex', bg: '#16a34a', text: '♻', size: [22, 20] } },
-      { key: 'recycling', color: '#65a30d', zh: '社區回收點', en: 'Recycling Point', canvasShape: 'triangle', r: 5.2 },
+      ...(!greenRecyclingData
+        ? [
+            { key: 'green_stations', color: '#16a34a', zh: '綠在區區', en: 'GREEN@COMMUNITY', pin: { cls: 'hk-pin-hex', bg: '#16a34a', text: '♻', size: [22, 20] } },
+            { key: 'recycling', color: '#65a30d', zh: '社區回收點', en: 'Recycling Point', canvasShape: 'triangle', r: 5.2 },
+          ]
+        : []),
       { key: 'nature', color: '#15803d', zh: '郊野 / 泳灘', en: 'Nature & Beach', pin: { cls: 'hk-pin-drop', bg: '#15803d', text: '🌲', innerSpan: true, size: [22, 22] } },
       { key: 'libraries', color: '#7c3aed', zh: '公共圖書館', en: 'Public Library', pin: { cls: 'hk-pin-sq', bg: '#7c3aed', text: '📚', size: [20, 20] } },
       { key: 'markets', color: '#ea580c', zh: '公眾街市', en: 'Public Market', pin: { cls: 'hk-pin-sq', bg: '#ea580c', text: '🥬', size: [20, 20] } },
@@ -3225,6 +3278,7 @@ export default function HKMapCanvas({
       'religious',
       'welfare',
       'gov_orgs',
+      'sports_facilities',
     ].filter((k) => overlays[k] && cityPlacesData?.[k]?.length);
 
     if (!activeLayers.length) return;
@@ -3281,6 +3335,13 @@ export default function HKMapCanvas({
         catFilterKey: 'govOrgsCat',
         shape: 'square',
         r: 5.8,
+        viewportBound: false,
+      },
+      sports_facilities: {
+        cats: SPORTS_FACILITY_CATS,
+        catFilterKey: 'sportsFacCat',
+        shape: 'circle',
+        r: 5.4,
         viewportBound: false,
       },
     };
@@ -3398,6 +3459,7 @@ export default function HKMapCanvas({
     overlays.religious,
     overlays.welfare,
     overlays.gov_orgs,
+    overlays.sports_facilities,
     cityPlacesData,
     cityPlaceFilters,
     isZh,
@@ -3520,6 +3582,229 @@ export default function HKMapCanvas({
       }
     };
   }, [overlays.events, eventsData, eventCatFilter, isZh]);
+
+  // All 27 HK Tunnels & Road Bridges Layer (Live Flow Color + Current HKT Toll + Journey Time + Clickable Canvas Markers)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tunnelsBridgesLayerRef.current) {
+      map.removeLayer(tunnelsBridgesLayerRef.current);
+      tunnelsBridgesLayerRef.current = null;
+    }
+    if (!overlays.tunnels_bridges) return;
+
+    const renderer = canvasRendererRef.current;
+    const group = L.layerGroup().addTo(map);
+    tunnelsBridgesLayerRef.current = group;
+    const now = new Date();
+
+    HK_TUNNELS_BRIDGES.forEach((it) => {
+      const toll = computeLiveToll(it, now);
+      const live = evaluateTunnelBridgeLive(it, trafficData);
+      const cMeta = TUNNEL_BRIDGE_CATS[it.cat] || TUNNEL_BRIDGE_CATS.free_tunnel;
+
+      const m = createShapeMarker([it.lat, it.lng], {
+        renderer,
+        pane: 'poiPane',
+        shape: it.cat === 'bridge' ? 'diamond' : 'hexagon',
+        radius: it.cat === 'cross_harbour' ? 8.5 : 7,
+        fillColor: live.flowColor,
+        color: '#ffffff',
+        weight: 2,
+        fillOpacity: 0.94,
+      });
+
+      const jtHtml = live.bestJt
+        ? `<div style="font-size:10.5px;color:#0f172a;font-weight:700;margin-top:2px">⏱ ${isZh ? live.bestJt.labelZh : live.bestJt.labelEn}: ${live.bestJt.mins}${isZh ? ' 分鐘' : ' min'}</div>`
+        : '';
+      const incHtml = live.incidents.length > 0
+        ? `<div style="font-size:10.5px;color:#b91c1c;font-weight:700;margin-top:2px">🚨 ${isZh ? live.incidents[0].msgZh : live.incidents[0].msgEn || live.incidents[0].msgZh}</div>`
+        : '';
+
+      m.bindPopup(
+        `<strong>${cMeta.icon} ${isZh ? it.zh : it.en}</strong><br/>` +
+          `<span style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${live.flowBg};color:${live.flowColor};font-weight:800;font-size:10px">${isZh ? live.flowZh : live.flowEn}</span> ` +
+          `<span style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${toll.badgeBg};color:${toll.badgeColor};font-weight:800;font-size:10px">${isZh ? toll.labelZh : toll.labelEn}${toll.periodZh && toll.car > 0 ? ` (${isZh ? toll.periodZh : toll.periodEn})` : ''}</span><br/>` +
+          `<div style="font-size:10.5px;color:#475569;margin-top:2px">🛣️ ${isZh ? it.connectsZh : it.connectsEn} · ${it.routeNum}</div>` +
+          jtHtml +
+          incHtml
+      );
+
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...it,
+          name_zh: it.zh,
+          name_en: it.en,
+          address_zh: `${it.connectsZh} (${it.routeNum})`,
+          address_en: `${it.connectsEn} (${it.routeNum})`,
+          overlayKey: 'tunnels_bridges',
+        });
+      });
+      m.addTo(group);
+    });
+
+    return () => {
+      if (tunnelsBridgesLayerRef.current) {
+        map.removeLayer(tunnelsBridgesLayerRef.current);
+        tunnelsBridgesLayerRef.current = null;
+      }
+    };
+  }, [overlays.tunnels_bridges, trafficData, isZh]);
+
+  // Upgraded EPD GREEN@COMMUNITY (1,152 Stations/Stores/585 Street Booths/Smart Bins),
+  // Pure Community Recycling Points (169), and Separate FEHD Refuse Collection Points (587)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (greenRecyclingLayerRef.current) {
+      map.removeLayer(greenRecyclingLayerRef.current);
+      greenRecyclingLayerRef.current = null;
+    }
+    if (!greenRecyclingData) return;
+    if (!overlays.green_stations && !overlays.recycling && !overlays.refuse_stations) return;
+
+    const renderer = canvasRendererRef.current;
+    const group = L.layerGroup().addTo(map);
+    greenRecyclingLayerRef.current = group;
+    const now = new Date();
+
+    // 1. GREEN@COMMUNITY (4 sub-types: station, store, spot, smart_bin)
+    if (overlays.green_stations) {
+      const shapeByCat = { station: 'hexagon', store: 'house', spot: 'triangle', smart_bin: 'roundedRect' };
+      const rByCat = { station: 8, store: 6.8, spot: 6.2, smart_bin: 5.2 };
+      (greenRecyclingData.green_items || []).forEach((it) => {
+        if (greenCatFilter && greenCatFilter !== 'all' && it.cat !== greenCatFilter) return;
+        const st = getGreenNextRecyclingStatus(it, now);
+        if (greenTodayOnly && !st?.isToday) return;
+
+        const gm = GREEN_CATS[it.cat] || GREEN_CATS.store;
+        const m = createShapeMarker([it.lat, it.lng], {
+          renderer,
+          pane: 'poiPane',
+          shape: shapeByCat[it.cat] || 'circle',
+          radius: st?.isOpenNow ? (rByCat[it.cat] || 6) + 1 : (rByCat[it.cat] || 6),
+          fillColor: gm.color,
+          color: st?.isOpenNow ? '#facc15' : st?.isToday ? '#fb923c' : '#ffffff',
+          weight: st?.isToday ? 2 : 1.3,
+          fillOpacity: 0.92,
+        });
+
+        const stHtml = st
+          ? `<div style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${st.bg};color:${st.color};font-weight:800;font-size:10px">${isZh ? st.badgeZh : st.badgeEn}</div>` +
+            `<div style="font-size:10.5px;color:${st.color};font-weight:700">${isZh ? st.nextZh : st.nextEn}</div>`
+          : '';
+        const opHtml = it.cat === 'spot' || it.cat === 'smart_bin'
+          ? `<div style="font-size:10.5px;color:#15803d;font-weight:700;margin-top:2px">🌿 ${isZh ? '營運：' : 'Operated by: '}${isZh ? it.opZh : it.opEn}</div>`
+          : '';
+
+        m.bindPopup(
+          `<strong>${gm.emoji} ${isZh ? it.zh : it.en}</strong><br/>` +
+            `<span style="color:${gm.color};font-weight:700;font-size:10.5px">${isZh ? `綠在區區 · ${gm.zh}` : `GREEN@COMMUNITY · ${gm.en}`}</span><br/>` +
+            stHtml +
+            opHtml +
+            `<div style="font-size:10.5px;color:#334155;margin-top:2px">⏰ ${isZh ? it.hoursZh : it.hoursEn}</div>` +
+            (it.itemsZh?.length ? `<div style="font-size:10px;color:#475569;margin-top:2px">♻️ ${it.itemsZh.slice(0, 6).join(' · ')}</div>` : '')
+        );
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({
+            ...it,
+            name_zh: it.zh,
+            name_en: it.en,
+            address_zh: it.addrZh,
+            address_en: it.addrEn,
+            overlayKey: 'green_stations',
+          });
+        });
+        m.addTo(group);
+      });
+    }
+
+    // 2. Pure Community Recycling Points (NGO / Street Corner Shops — NOT Refuse Stations)
+    if (overlays.recycling) {
+      (greenRecyclingData.community_recycling || []).forEach((it) => {
+        const isNgo = it.cat === 'ngo';
+        const m = createShapeMarker([it.lat, it.lng], {
+          renderer,
+          pane: 'poiPane',
+          shape: 'diamond',
+          radius: 5.5,
+          fillColor: isNgo ? '#65a30d' : '#16a34a',
+          color: '#ffffff',
+          weight: 1.3,
+          fillOpacity: 0.9,
+        });
+        m.bindPopup(
+          `<strong>♻️ ${isZh ? it.zh : it.en}</strong><br/>` +
+            `<span style="color:#15803d;font-weight:700;font-size:10.5px">${isNgo ? (isZh ? '社區 NGO 回收點（非垃圾站）' : 'NGO Recycling Point') : (isZh ? '街角回收店（非垃圾站）' : 'Street Recycling Shop')}</span><br/>` +
+            `<div style="font-size:10.5px;color:#334155;margin-top:2px">⏰ ${isZh ? it.hoursZh : it.hoursEn}</div>` +
+            (it.itemsZh?.length ? `<div style="font-size:10px;color:#475569;margin-top:2px">♻️ ${it.itemsZh.join(' · ')}</div>` : '')
+        );
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({
+            ...it,
+            name_zh: it.zh,
+            name_en: it.en,
+            address_zh: it.addrZh,
+            address_en: it.addrEn,
+            overlayKey: 'recycling',
+          });
+        });
+        m.addTo(group);
+      });
+    }
+
+    // 3. Separate FEHD Refuse Collection Points (食環署垃圾收集站)
+    if (overlays.refuse_stations) {
+      (greenRecyclingData.refuse_stations || []).forEach((it) => {
+        const m = createShapeMarker([it.lat, it.lng], {
+          renderer,
+          pane: 'poiPane',
+          shape: 'square',
+          radius: 5.2,
+          fillColor: '#475569',
+          color: '#ffffff',
+          weight: 1.3,
+          fillOpacity: 0.88,
+        });
+        m.bindPopup(
+          `<strong>🗑️ ${isZh ? it.zh : it.en}</strong><br/>` +
+            `<span style="color:#475569;font-weight:700;font-size:10.5px">${isZh ? '食環署垃圾收集站（垃圾站）' : 'FEHD Refuse Collection Point (RCP)'}</span><br/>` +
+            (it.hasRecycleBins ? `<div style="font-size:10.5px;color:#15803d;font-weight:700;margin-top:2px">♻️ ${isZh ? '站旁附設公眾回收桶' : 'Public recycling bins beside RCP'}</div>` : '') +
+            `<div style="font-size:10px;color:#475569;margin-top:2px">${isZh ? it.addrZh : it.addrEn}</div>`
+        );
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({
+            ...it,
+            name_zh: it.zh,
+            name_en: it.en,
+            address_zh: it.addrZh,
+            address_en: it.addrEn,
+            overlayKey: 'refuse_stations',
+          });
+        });
+        m.addTo(group);
+      });
+    }
+
+    return () => {
+      if (greenRecyclingLayerRef.current) {
+        map.removeLayer(greenRecyclingLayerRef.current);
+        greenRecyclingLayerRef.current = null;
+      }
+    };
+  }, [
+    overlays.green_stations,
+    overlays.recycling,
+    overlays.refuse_stations,
+    greenRecyclingData,
+    greenCatFilter,
+    greenTodayOnly,
+    isZh,
+  ]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo(HK_DEFAULT_CENTER, HK_DEFAULT_ZOOM, { duration: 0.65 });
@@ -3715,24 +4000,58 @@ export default function HKMapCanvas({
         </div>
       )}
 
-      {/* Bottom-Left Dynamic Choropleth Legend */}
+      {/* Bottom-Left Dynamic Choropleth Legend & Color Layer Switcher */}
       <div className="hud-card map-legend">
-        <div className="legend-title">
-          <span>{isZh ? metricDef.label_zh : metricDef.label_en}</span>
-          <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
-            {isZh ? metricDef.unit_zh : metricDef.unit_en}
-          </span>
+        <div className="legend-title" style={{ gap: 6 }}>
+          <select
+            aria-label={isZh ? '選擇顏色圖層' : 'Select Color Layer'}
+            value={activeMetric}
+            onChange={(e) => setActiveMetric?.(e.target.value)}
+            style={{
+              fontSize: 11,
+              fontWeight: 800,
+              color: '#0f172a',
+              background: '#f8fafc',
+              border: '1px solid var(--border-med)',
+              borderRadius: 6,
+              padding: '2px 5px',
+              maxWidth: 162,
+              cursor: 'pointer',
+            }}
+          >
+            <option value="none">{isZh ? '🚫 無顏色填滿 (清晰地圖)' : '🚫 No Fill (Clean Map)'}</option>
+            <option value="district_colors">{isZh ? '🎨 18 區分區色統' : '🎨 18-District Colors'}</option>
+            {METRICS.map((m) => (
+              <option key={m.key} value={m.key}>
+                {isZh ? m.label_zh : m.label_en}
+              </option>
+            ))}
+          </select>
+          {activeMetric !== 'none' && activeMetric !== 'district_colors' && (
+            <span style={{ color: 'var(--text-muted)', fontWeight: 500, fontSize: 10 }}>
+              {isZh ? metricDef.unit_zh : metricDef.unit_en}
+            </span>
+          )}
         </div>
-        <div className="legend-ramp">
-          {metricDef.palette.map((c) => (
-            <span key={c} style={{ background: c }} />
-          ))}
-        </div>
-        <div className="legend-labels num">
-          <span>{metricDef.format(minVal)}</span>
-          <span>{metricDef.format((minVal + maxVal) / 2)}</span>
-          <span>{metricDef.format(maxVal)}</span>
-        </div>
+        {activeMetric === 'district_colors' && (
+          <div style={{ fontSize: 10, color: '#475569', marginTop: 3 }}>
+            {isZh ? '18 區獨立專屬分區色統 · 點擊區域看詳情' : 'Distinct color per district · Click for details'}
+          </div>
+        )}
+        {activeMetric !== 'none' && activeMetric !== 'district_colors' && (
+          <>
+            <div className="legend-ramp">
+              {metricDef.palette.map((c) => (
+                <span key={c} style={{ background: c }} />
+              ))}
+            </div>
+            <div className="legend-labels num">
+              <span>{metricDef.format(minVal)}</span>
+              <span>{metricDef.format((minVal + maxVal) / 2)}</span>
+              <span>{metricDef.format(maxVal)}</span>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Measure Tool Active Banner */}

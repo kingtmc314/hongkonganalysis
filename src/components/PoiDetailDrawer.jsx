@@ -19,6 +19,16 @@ import {
   getEventTimingStatus,
   matchEventLiveTraffic,
 } from '../data/eventsMeta';
+import {
+  GREEN_CATS,
+  getGreenNextRecyclingStatus,
+  getRecyclingTipsForItems,
+} from '../data/greenRecyclingMeta';
+import {
+  TUNNEL_BRIDGE_CATS,
+  computeLiveToll,
+  evaluateTunnelBridgeLive,
+} from '../data/tunnelsBridgesData';
 import { DISTRICT_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -93,6 +103,9 @@ const CATEGORY_META = {
   gov_orgs: { emoji: '🏛️', zh: '政府部門 / 公營機構', en: 'HK Gov Dept / Public Body', color: '#1e3a8a' },
   als_place: { emoji: '📍', zh: '香港政府地址 (ALS)', en: 'HK Gov Address (ALS)', color: '#0b5cab' },
   events: { emoji: '🎪', zh: '全港大型活動 / 盛事', en: 'HK Major Event', color: '#db2777' },
+  tunnels_bridges: { emoji: '🌉', zh: '隧道 / 行車大橋', en: 'Tunnel / Road Bridge', color: '#0b5cab' },
+  sports_facilities: { emoji: '🏊', zh: '全港運動設施 / 泳池', en: 'HK Sports Facility / Pool', color: '#0284c7' },
+  refuse_stations: { emoji: '🗑️', zh: '食環署垃圾收集站 (垃圾站)', en: 'FEHD Refuse Collection Point', color: '#475569' },
 };
 
 function formatDist(km) {
@@ -304,6 +317,13 @@ export default function PoiDetailDrawer({
         'buildings',
         'commercial_buildings',
         'als_place',
+        'gov_orgs',
+        'sports_facilities',
+        'events',
+        'tunnels_bridges',
+        'green_stations',
+        'recycling',
+        'refuse_stations',
       ].includes(key)
     ) {
       return null;
@@ -703,8 +723,8 @@ export default function PoiDetailDrawer({
           );
         })()}
 
-        {/* 0B. HK CITY PLACES (BUILDINGS w/ OC, COMMERCIAL, MALLS, FEHD RESTAURANTS, RELIGIOUS, WELFARE, GOV ORGS) */}
-        {['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare', 'gov_orgs'].includes(key) && (() => {
+        {/* 0B. HK CITY PLACES (BUILDINGS w/ OC, COMMERCIAL, MALLS, FEHD RESTAURANTS, RELIGIOUS, WELFARE, GOV ORGS, SPORTS FACILITIES) */}
+        {['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare', 'gov_orgs', 'sports_facilities'].includes(key) && (() => {
           const catMap = CITY_PLACE_LAYER_CATS[key] || {};
           const catInfo = catMap[poi.cat];
           const ocMeta =
@@ -797,7 +817,7 @@ export default function PoiDetailDrawer({
                 </div>
               )}
 
-              {key === 'gov_orgs' && (
+              {(key === 'gov_orgs' || key === 'sports_facilities') && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 6 }}>
                   {(poi.funcZh || poi.funcEn) && (
                     <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '7px 9px', fontSize: 11.4, lineHeight: 1.48, color: '#1e3a8a' }}>
@@ -838,10 +858,10 @@ export default function PoiDetailDrawer({
                       target="_blank"
                       rel="noreferrer"
                       className="btn btn-sm"
-                      style={{ justifyContent: 'center', background: '#1e3a8a', color: '#ffffff', borderColor: '#1e3a8a', textDecoration: 'none', fontWeight: 700 }}
+                      style={{ justifyContent: 'center', background: key === 'sports_facilities' ? '#0284c7' : '#1e3a8a', color: '#ffffff', borderColor: key === 'sports_facilities' ? '#0284c7' : '#1e3a8a', textDecoration: 'none', fontWeight: 700 }}
                     >
                       <ExternalLink size={12} />
-                      <span>{isZh ? '開啟部門 / 機構官方網頁' : 'Open Official Website'}</span>
+                      <span>{key === 'sports_facilities' ? (isZh ? '開啟康文署／場地官方網頁' : 'Open Venue Website') : (isZh ? '開啟部門 / 機構官方網頁' : 'Open Official Website')}</span>
                     </a>
                   )}
                 </div>
@@ -1058,6 +1078,248 @@ export default function PoiDetailDrawer({
                   {isZh ? `尚有 ${hostedEvents.length - 6} 項未來活動，請於頂部「🎪 盛事活動」查看全部` : `+${hostedEvents.length - 6} more upcoming events in Major Events drawer`}
                 </div>
               )}
+            </div>
+          );
+        })()}
+
+        {/* 0E. TUNNELS & ROAD BRIDGES LIVE STATUS, FLOW & REAL-TIME TOLLS */}
+        {key === 'tunnels_bridges' && (() => {
+          const toll = computeLiveToll(poi);
+          const live = evaluateTunnelBridgeLive(poi, trafficData);
+          const cMeta = TUNNEL_BRIDGE_CATS[poi.cat] || TUNNEL_BRIDGE_CATS.free_tunnel;
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div
+                className="stat-card"
+                style={{
+                  borderColor: live.flowColor,
+                  background: '#f8fafc',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                }}
+              >
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: cMeta.bg, color: cMeta.color, border: `1px solid ${cMeta.border}` }}>
+                    {cMeta.icon} {isZh ? cMeta.zh : cMeta.en}
+                  </span>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: live.flowBg, color: live.flowColor }}>
+                    🚦 {isZh ? `實時車流：${live.flowZh}` : `Flow: ${live.flowEn}`}
+                  </span>
+                  {poi.hketoll && (
+                    <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#ecfeff', color: '#0e7490', border: '1px solid #a5f3fc' }}>
+                      易通行 HKeToll
+                    </span>
+                  )}
+                </div>
+
+                {/* Live Current Toll Highlight */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                  <div style={{ background: toll.badgeBg, borderRadius: 8, padding: '7px 8px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 9.8, color: toll.badgeColor, fontWeight: 700 }}>{isZh ? '私家車（現時）' : 'Car (Now)'}</div>
+                    <div className="num" style={{ fontSize: 16, fontWeight: 900, color: toll.badgeColor }}>{isZh ? toll.labelZh : toll.labelEn}</div>
+                    <div style={{ fontSize: 9.5, color: toll.badgeColor }}>{isZh ? toll.periodZh : toll.periodEn}</div>
+                  </div>
+                  <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 8px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 9.8, color: '#64748b', fontWeight: 700 }}>{isZh ? '的士' : 'Taxi'}</div>
+                    <div className="num" style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>
+                      {poi.taxiToll === 0 ? (isZh ? '免費' : 'Free') : `$${poi.taxiToll}`}
+                    </div>
+                  </div>
+                  <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 8px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 9.8, color: '#64748b', fontWeight: 700 }}>{isZh ? '商用車 / 貨車' : 'Commercial'}</div>
+                    <div className="num" style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>
+                      {poi.commercialToll === 0 ? (isZh ? '免費' : 'Free') : poi.tollScheme === 'hzmb' ? `¥${poi.commercialToll}+` : `$${poi.commercialToll}+`}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.2, lineHeight: 1.48 }}>
+                  <div><strong>💰 {isZh ? '收費時段及詳情：' : 'Toll Schedule: '}</strong>{isZh ? toll.scheduleZh : toll.scheduleEn}</div>
+                  <div style={{ marginTop: 4 }}><strong>🛣️ {isZh ? '連接路段：' : 'Connects: '}</strong>{isZh ? poi.connectsZh : poi.connectsEn}（{poi.routeNum}）</div>
+                  <div style={{ marginTop: 3 }}><strong>📐 {isZh ? '規格：' : 'Specs: '}</strong>{poi.lengthKm} km · {poi.lanes} · {isZh ? `限速 ${poi.speedLimit} km/h` : `Limit ${poi.speedLimit} km/h`}</div>
+                  {poi.notesZh && <div style={{ marginTop: 4, color: '#475569' }}>{isZh ? poi.notesZh : poi.notesEn}</div>}
+                </div>
+
+                {live.journeyTimes.length > 0 && (
+                  <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '7px 9px', fontSize: 11.2 }}>
+                    <div style={{ fontWeight: 800, color: '#1d4ed8', marginBottom: 4 }}>⏱ {isZh ? '運輸署實時行車時間指標' : 'Live TD Journey Time Indicators'}</div>
+                    {live.journeyTimes.map((jt) => (
+                      <div key={jt.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                        <span>{isZh ? jt.labelZh : jt.labelEn}</span>
+                        <strong className="num" style={{ color: jt.colorId === 1 ? '#dc2626' : jt.colorId === 2 ? '#d97706' : '#15803d' }}>
+                          {jt.mins} {isZh ? '分鐘' : 'mins'}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(live.incidents.length > 0 || live.roadworks.length > 0) && (
+                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '7px 9px', fontSize: 11, color: '#991b1b' }}>
+                    <div style={{ fontWeight: 800, marginBottom: 3 }}>🚨 {isZh ? '實時周邊意外／封路／工程' : 'Live Nearby Incidents & Roadworks'}</div>
+                    {live.incidents.slice(0, 3).map((inc, idx) => (
+                      <div key={`i-${idx}`} style={{ marginTop: 2 }}>• {isZh ? inc.msgZh : inc.msgEn || inc.msgZh}</div>
+                    ))}
+                    {live.roadworks.slice(0, 2).map((rw, idx) => (
+                      <div key={`r-${idx}`} style={{ marginTop: 2, color: '#9a3412' }}>🚧 {isZh ? rw.locDetailZh : rw.locDetailEn}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* 0F. GREEN@COMMUNITY (4 SUB-TYPES + STREET BOOTHS), PURE COMMUNITY RECYCLING & SEPARATE REFUSE STATIONS */}
+        {(key === 'green_stations' || key === 'recycling' || key === 'refuse_stations') && (() => {
+          const isGreen = key === 'green_stations';
+          const isRefuse = key === 'refuse_stations';
+          const gMeta = isGreen ? (GREEN_CATS[poi.cat] || GREEN_CATS.store) : null;
+          const nextSt = isGreen ? getGreenNextRecyclingStatus(poi) : null;
+          const itemsList = (poi.itemsZh || '').split(/[、,，/]+/).map((s) => s.trim()).filter(Boolean);
+          const tips = !isRefuse ? getRecyclingTipsForItems(poi.itemsZh, lang) : [];
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div
+                className="stat-card"
+                style={{
+                  borderColor: isRefuse ? '#64748b' : isGreen ? gMeta.color : '#65a30d',
+                  background: isRefuse ? '#f8fafc' : isGreen ? gMeta.bg : '#f7fee7',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                }}
+              >
+                {/* Clear Role Distinction Badge */}
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {isGreen && (
+                    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: gMeta.color, color: '#ffffff' }}>
+                      {gMeta.emoji} {isZh ? `綠在區區 · ${gMeta.zh}` : `GREEN@COMMUNITY · ${gMeta.en}`}
+                    </span>
+                  )}
+                  {!isGreen && !isRefuse && (
+                    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#65a30d', color: '#ffffff' }}>
+                      ♻️ {isZh ? '社區回收點（NGO / 街角回收店 · 非垃圾站）' : 'Community Recycling (NGO/Shop · Not Refuse)'}
+                    </span>
+                  )}
+                  {isRefuse && (
+                    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#475569', color: '#ffffff' }}>
+                      🗑️ {isZh ? '食環署垃圾收集站（垃圾站）' : 'FEHD Refuse Collection Point (Rubbish)'}
+                    </span>
+                  )}
+                  {poi.cat === 'spot' && nextSt?.isToday && (
+                    <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#fef3c7', color: '#b45309', border: '1px solid #fcd34d' }}>
+                      🔥 {isZh ? '今日有街站' : 'Open Today'}
+                    </span>
+                  )}
+                  {isRefuse && poi.hasRecycleBins && (
+                    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: '#ecfccb', color: '#3f6212' }}>
+                      ♻️ {isZh ? '站外附設三色回收桶' : 'With 3-Colour Bins'}
+                    </span>
+                  )}
+                </div>
+
+                {/* Live Status & Next Available Recycling Window */}
+                {nextSt && (
+                  <div
+                    style={{
+                      background: nextSt.bg,
+                      border: `1px solid ${nextSt.color}44`,
+                      borderRadius: 8,
+                      padding: '7px 9px',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: nextSt.color,
+                    }}
+                  >
+                    <div>{isZh ? nextSt.badgeZh : nextSt.badgeEn}</div>
+                    {nextSt.nextZh && (
+                      <div style={{ fontSize: 11, fontWeight: 600, marginTop: 2 }}>
+                        ⏰ {isZh ? nextSt.nextZh : nextSt.nextEn}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Operating GREEN@COMMUNITY Station (for Street Booths & Smart Bins) */}
+                {isGreen && (poi.opZh || poi.opEn) && (
+                  <div style={{ background: '#ffffff', border: '1px solid #bbf7d0', borderRadius: 8, padding: '7px 9px', fontSize: 11.2 }}>
+                    <div style={{ fontWeight: 800, color: '#15803d', marginBottom: 2 }}>
+                      🏢 {isZh ? '營運的綠在區區' : 'Operated by GREEN@COMMUNITY'}
+                    </div>
+                    <div style={{ fontWeight: 700, color: '#0f172a' }}>{isZh ? poi.opZh : (poi.opEn || poi.opZh)}</div>
+                  </div>
+                )}
+
+                {/* Official Opening Hours, Address & Contact */}
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.2, lineHeight: 1.5 }}>
+                  <div>
+                    <strong>🕒 {isZh ? '官方開放時間（環保署）：' : 'Official Opening Hours (EPD): '}</strong>
+                    {isZh ? (poi.hoursZh || '請致電營運機構確認') : (poi.hoursEn || poi.hoursZh || 'Contact operator')}
+                  </div>
+                  {(poi.addrZh || poi.addrEn) && (
+                    <div style={{ marginTop: 4 }}>
+                      <strong>📍 {isZh ? '地址：' : 'Address: '}</strong>
+                      {isZh ? (poi.addrZh || poi.addrEn) : (poi.addrEn || poi.addrZh)}
+                    </div>
+                  )}
+                  {poi.phone && (
+                    <div style={{ marginTop: 4 }}>
+                      <strong>📞 {isZh ? '查詢電話：' : 'Phone: '}</strong>
+                      <a href={`tel:${String(poi.phone).replace(/[^0-9+]/g, '')}`} style={{ color: '#0b5cab', fontWeight: 700, textDecoration: 'none' }}>
+                        {poi.phone}
+                      </a>
+                    </div>
+                  )}
+                  {isRefuse && (
+                    <div style={{ marginTop: 4, color: '#475569' }}>
+                      ℹ️ {isZh
+                        ? '此處為食環署垃圾收集站，主要收集一般家居垃圾；如需參與「綠綠賞」積分回收，請切換至「綠在區區」或「社區回收點」。'
+                        : 'This is an FEHD Refuse Collection Point for household waste. For GREEN$ recycling points, use GREEN@COMMUNITY or Community Recycling Points.'}
+                    </div>
+                  )}
+                </div>
+
+                {/* Accepted Recyclable Materials */}
+                {itemsList.length > 0 && (
+                  <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px' }}>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: '#15803d', marginBottom: 5 }}>
+                      ♻️ {isZh ? '可回收種類' : 'Accepted Recyclables'} ({itemsList.length})
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                      {itemsList.map((it, idx) => (
+                        <span
+                          key={`${it}-${idx}`}
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: '#ecfdf5',
+                            color: '#065f46',
+                            border: '1px solid #a7f3d0',
+                          }}
+                        >
+                          {it}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Clean Recycling Tips */}
+                {tips.length > 0 && (
+                  <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '7px 9px', fontSize: 11, lineHeight: 1.5, color: '#78350f' }}>
+                    <div style={{ fontWeight: 800, color: '#92400e', marginBottom: 4 }}>
+                      💡 {isZh ? '乾淨回收小貼士' : 'Clean Recycling Tips'}
+                    </div>
+                    {tips.map((t, idx) => (
+                      <div key={idx} style={{ marginTop: idx ? 3 : 0 }}>• {t}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           );
         })()}

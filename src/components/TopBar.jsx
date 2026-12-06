@@ -54,6 +54,7 @@ export default function TopBar({
   onOpenWeatherDrawer,
   onOpenAlertsDrawer,
   onOpenEventsDrawer,
+  onOpenTunnelsDrawer,
   onOpenRouteSearch,
   onOpenJourneyPlanner,
   onOpenRunningDrawer,
@@ -243,6 +244,14 @@ export default function TopBar({
                   {totalBorderPax > 0 && (
                     <span className="nav-dropdown-badge num">{formatBorderPax(totalBorderPax, isZh)}</span>
                   )}
+                </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'tunnels' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenTunnelsDrawer)}
+                >
+                  <span>🌉 {isZh ? '全港隧道及行車大橋 (27 · 收費/車流)' : 'Tunnels & Bridges (27 · Tolls/Flow)'}</span>
+                  <span className="nav-dropdown-badge on">LIVE</span>
                 </button>
                 <button
                   type="button"
@@ -517,6 +526,18 @@ export default function TopBar({
           <span className="kpi-value num" style={{ color: '#db2777' }}>
             {eventsData?.total ?? '—'}
           </span>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-chip"
+          onClick={() => runNavAction(onOpenTunnelsDrawer)}
+          title={isZh ? '查看全港 27 條隧道及行車大橋實時狀況、車流與分時段收費' : 'View 27 HK Tunnels & Bridges Live Flow & Tolls'}
+          style={activeDrawer === 'tunnels' ? { borderColor: '#0b5cab', background: '#eff6ff' } : undefined}
+        >
+          <span style={{ fontSize: 12 }}>🌉</span>
+          <span className="kpi-label">{isZh ? '隧道/橋' : 'Tunnels'}</span>
+          <span className="kpi-value num" style={{ color: '#0b5cab' }}>27</span>
         </button>
 
         <button

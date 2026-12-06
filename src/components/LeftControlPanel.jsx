@@ -30,11 +30,14 @@ import {
   MALL_CATS,
   RELIGIOUS_CATS,
   RESTAURANT_CATS,
+  SPORTS_FACILITY_CATS,
   WELFARE_CATS,
 } from '../data/cityPlacesMeta';
 import { EVENT_CATS } from '../data/eventsMeta';
+import { GREEN_CATS } from '../data/greenRecyclingMeta';
 import { REGIONS } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
+import { HK_TUNNELS_BRIDGES } from '../data/tunnelsBridgesData';
 import { searchHkGovAddress } from '../services/cityLiveApi';
 import { formatHaWait } from '../services/realtimeApi';
 import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
@@ -55,12 +58,12 @@ const TRUNK_ROUTE_META = [
 ];
 
 const HUB_TABS = [
-  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
+  { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'tunnels_bridges', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
   { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/盛事', en: 'Places/Events', keys: ['events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
-  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
+  { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
-  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
+  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
 
 const HUB_LAYERS = {
@@ -77,6 +80,7 @@ const HUB_LAYERS = {
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
+    { key: 'tunnels_bridges', zh: '全港隧道及行車大橋 (27 · 實時車流/收費)', en: 'All HK Tunnels & Bridges (27 · Live Toll/Flow)', dot: '#0f766e', live: true },
     { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (5,572)', en: 'KMB · CTB · NLB · MTR Bus Live (5,572)', dot: '#dc2626', live: true },
     { key: 'gmb_stops', zh: '綠色專線小巴 實時站 (4,776)', en: 'Green Minibus Stops Live (4,776)', dot: '#059669', live: true },
     { key: 'live_vehicles', zh: '實時推算車輛位置 (跟隨交通圖層)', en: 'Live Vehicles (Follows Transit Layers)', dot: '#4f46e5', live: true },
@@ -93,6 +97,7 @@ const HUB_LAYERS = {
     { key: 'ferry', zh: '渡輪航線 + 77 碼頭 (含船費)', en: 'Ferry Routes & 77 Piers (Fares)', dot: '#0284c7' },
   ],
   fitness: [
+    { key: 'sports_facilities', zh: '全港所有運動設施及泳池 (1,929 · 7 類)', en: 'All HK Sports Facilities & Pools (1,929 · 7 Types)', dot: '#0284c7' },
     { key: 'running_routes', zh: '已選智能跑步 / 行山路線 (支援全段)', en: 'Selected Running / Hiking Trail', dot: '#ea580c' },
     { key: 'toilets', zh: '全港公廁 / 跑步洗手間 (1,621)', en: 'Public Toilets & Restrooms (1,621)', dot: '#0d9488' },
     { key: 'supply_stations', zh: '補給站 / 24h 便利店 (938)', en: 'Supply Stations & 24h Stores (938)', dot: '#d97706' },
@@ -116,8 +121,9 @@ const HUB_LAYERS = {
     { key: 'aqhi', zh: '環保署實時空氣 AQHI (18)', en: 'EPD Live AQHI (18)', dot: '#10b981', live: true },
     { key: 'water_suspensions', zh: '水務署停水位置 (實時)', en: 'WSD Water Suspensions (Live)', dot: '#0284c7', live: true },
     { key: 'power_outages', zh: '停電 / 電力事故監察', en: 'Power Outage Monitor', dot: '#eab308', live: true },
-    { key: 'green_stations', zh: '綠在區區 回收環保站 (95)', en: 'GREEN@COMMUNITY (95)', dot: '#16a34a' },
-    { key: 'recycling', zh: '社區回收點 (174)', en: 'Recycling Points (174)', dot: '#65a30d' },
+    { key: 'green_stations', zh: '綠在區區 環保站/便利點/街站/智能箱 (1,152)', en: 'GREEN@COMMUNITY Stations/Stores/Booths (1,152)', dot: '#15803d', live: true },
+    { key: 'recycling', zh: '社區回收點（NGO / 街角回收店 · 169 · 非垃圾站）', en: 'Community Recycling Points (NGO/Shop · 169)', dot: '#65a30d' },
+    { key: 'refuse_stations', zh: '食環署垃圾收集站（垃圾站 · 587）', en: 'FEHD Refuse Collection Points (587)', dot: '#475569' },
     { key: 'banks', zh: '金管局全港銀行分行 (1,051)', en: 'All HKMA Bank Branches (1,051)', dot: '#b45309' },
     { key: 'libraries', zh: '公共圖書館 (101)', en: 'Public Libraries (101)', dot: '#7c3aed' },
     { key: 'markets', zh: '公眾街市及熟食中心 (160)', en: 'Public Markets (160)', dot: '#ea580c' },
@@ -163,10 +169,16 @@ export default function LeftControlPanel({
   onOpenWeatherDrawer,
   onOpenAlertsDrawer,
   onOpenEventsDrawer,
+  onOpenTunnelsDrawer,
   onOpenChangelog,
   eventsData,
   eventCatFilter,
   setEventCatFilter,
+  greenRecyclingData,
+  greenCatFilter,
+  setGreenCatFilter,
+  greenTodayOnly,
+  setGreenTodayOnly,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -307,7 +319,10 @@ export default function LeftControlPanel({
       }
     }
 
-    // 3. Gov Depts/Public Bodies, Malls, Commercial Buildings, Religious Places, Social Welfare, Buildings, Restaurants
+    // 3. Gov Depts/Public Bodies, Malls, Commercial Buildings, Religious Places, Social Welfare, Sports Facilities, Buildings, Restaurants
+    scanPois(HK_TUNNELS_BRIDGES, 'tunnels_bridges', '🌉 隧道/橋', '🌉 Tunnel/Bridge', 4);
+    scanPois(cityPlacesData?.sports_facilities, 'sports_facilities', '🏊 運動設施', '🏊 Sports', 4);
+    scanPois(greenRecyclingData?.green_items, 'green_stations', '🌿 綠在區區', '🌿 GREEN@', 4);
     scanPois(cityPlacesData?.gov_orgs, 'gov_orgs', '🏛️ 政府/機構', '🏛️ Gov', 4);
     scanPois(cityPlacesData?.malls, 'malls', '🛍️ 商場', '🛍️ Mall', 4);
     scanPois(cityPlacesData?.commercial_buildings, 'commercial_buildings', '🏢 商廈', '🏢 Office', 4);
@@ -360,6 +375,7 @@ export default function LeftControlPanel({
     allSearchableItems,
     eventsData,
     cityPlacesData,
+    greenRecyclingData,
     liveData,
     privateHospitalsData,
     supportData,
@@ -588,11 +604,29 @@ export default function LeftControlPanel({
         )}
       </div>
 
-      {/* Scenario Mode Presets Strip (Req #1/#2) */}
+      {/* Scenario Mode Presets Strip (Single-Select · Tap Again to Close) */}
       {onSelectScenarioMode && (
         <div className="sidebar-section">
-          <div className="section-title">
-            <span>{isZh ? '快捷情境模式 (一鍵圖層預設)' : 'Quick Scenario Presets'}</span>
+          <div className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>{isZh ? '快捷情境模式 (單選 · 再點即關)' : 'Quick Scenarios (Tap again to close)'}</span>
+            {activeLayerCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onSelectScenarioMode('clear')}
+                style={{
+                  border: '1px solid #fecaca',
+                  background: '#fef2f2',
+                  color: '#b91c1c',
+                  borderRadius: 999,
+                  padding: '1px 7px',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                🧹 {isZh ? '清空圖層' : 'Clear All'}
+              </button>
+            )}
           </div>
           <div className="scenario-strip">
             {[
@@ -603,19 +637,23 @@ export default function LeftControlPanel({
               { id: 'medical', zh: '🏥 醫療急症', en: '🏥 Medical' },
               { id: 'energy', zh: '⛽ 油站/充電', en: '⛽ Energy' },
               { id: 'borders', zh: '🛂 口岸機場', en: '🛂 Borders' },
-            ].map((sc) => (
-              <button
-                key={sc.id}
-                type="button"
-                className={`scenario-chip ${activeScenario === sc.id ? 'active' : ''}`}
-                onClick={() => {
-                  onSelectScenarioMode(sc.id);
-                  onCloseSidebar();
-                }}
-              >
-                {isZh ? sc.zh : sc.en}
-              </button>
-            ))}
+            ].map((sc) => {
+              const isAct = activeScenario === sc.id;
+              return (
+                <button
+                  key={sc.id}
+                  type="button"
+                  className={`scenario-chip ${isAct ? 'active' : ''}`}
+                  title={isAct ? (isZh ? '再按一下即可關閉此模式' : 'Tap again to turn off') : undefined}
+                  onClick={() => {
+                    onSelectScenarioMode(sc.id);
+                    if (!isAct) onCloseSidebar();
+                  }}
+                >
+                  {isZh ? sc.zh : sc.en}{isAct ? ' ✕' : ''}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -1179,6 +1217,20 @@ export default function LeftControlPanel({
                     <span>{isZh ? '口岸實時人流' : 'Border Live'}</span>
                   </button>
                 )}
+                {onOpenTunnelsDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ gridColumn: '1 / -1', justifyContent: 'center', padding: '5px 6px', fontSize: 11.5, background: '#f0fdfa', borderColor: '#0f766e', color: '#0f766e', fontWeight: 800 }}
+                    onClick={() => {
+                      onOpenTunnelsDrawer();
+                      onCloseSidebar();
+                    }}
+                  >
+                    <span>🌉</span>
+                    <span>{isZh ? '全港隧道／行車橋實時狀況與收費 (27)' : 'All HK Tunnels & Bridges Live (27)'}</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -1463,8 +1515,8 @@ export default function LeftControlPanel({
                     </div>
                   )}
 
-                  {/* Sub-Category & OC Filters for 7 City Places & Gov Layers */}
-                  {['gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'].includes(item.key) && overlays[item.key] && (() => {
+                  {/* Sub-Category & OC Filters for 8 City Places, Gov & Sports Facilities Layers */}
+                  {['gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare', 'sports_facilities'].includes(item.key) && overlays[item.key] && (() => {
                     const cfgMap = {
                       gov_orgs: { field: 'govOrgsCat', cats: GOV_ORG_CATS, titleZh: '政府部門／公營機構分類', titleEn: 'Gov / Public Body Category' },
                       buildings: { field: 'buildingsCat', cats: BUILDING_CATS, titleZh: '樓宇類型細分', titleEn: 'Building Type', hasOc: true },
@@ -1473,6 +1525,7 @@ export default function LeftControlPanel({
                       restaurants: { field: 'restaurantsCat', cats: RESTAURANT_CATS, titleZh: '食肆分類 (食環署)', titleEn: 'Dining Category (FEHD)' },
                       religious: { field: 'religiousCat', cats: RELIGIOUS_CATS, titleZh: '宗教場所分類', titleEn: 'Religious Category' },
                       welfare: { field: 'welfareCat', cats: WELFARE_CATS, titleZh: '社福設施分類', titleEn: 'Social Welfare Type' },
+                      sports_facilities: { field: 'sportsFacCat', cats: SPORTS_FACILITY_CATS, titleZh: '全港運動設施及泳池分類', titleEn: 'Sports Facilities & Pools' },
                     };
                     const cfg = cfgMap[item.key];
                     const curCat = cityPlaceFilters?.[cfg.field] || 'all';
@@ -1561,6 +1614,90 @@ export default function LeftControlPanel({
                     );
                   })()}
 
+                  {/* Inline GREEN@COMMUNITY 4-Type & Open-Today Street Booths Filter */}
+                  {item.key === 'green_stations' && overlays.green_stations && (
+                    <div
+                      style={{
+                        margin: '3px 2px 6px',
+                        padding: '7px 8px',
+                        borderRadius: 9,
+                        border: '1px solid #bbf7d0',
+                        background: '#f0fdf4',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+                        <span style={{ fontSize: 10.5, fontWeight: 800, color: '#15803d' }}>
+                          🌿 {isZh ? '綠在區區細分（環保署官方）' : 'GREEN@COMMUNITY Types (EPD)'}
+                        </span>
+                        <span className="num" style={{ fontSize: 9.5, color: '#166534' }}>
+                          {greenRecyclingData?.green_items ? `${greenRecyclingData.green_items.length.toLocaleString()}` : (isZh ? '載入中…' : 'Loading…')}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                        <button
+                          type="button"
+                          className={`chip-pill ${(greenCatFilter || 'all') === 'all' ? 'active' : ''}`}
+                          style={{ padding: '2px 7px', fontSize: 10 }}
+                          onClick={() => setGreenCatFilter?.('all')}
+                        >
+                          {isZh ? '全部 4 類' : 'All 4 Types'}
+                        </button>
+                        {Object.entries(GREEN_CATS).map(([ck, meta]) => {
+                          const active = greenCatFilter === ck;
+                          const cnt = greenRecyclingData?.counts?.[ck];
+                          return (
+                            <button
+                              key={ck}
+                              type="button"
+                              onClick={() => setGreenCatFilter?.(active ? 'all' : ck)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
+                                padding: '2px 7px',
+                                borderRadius: 999,
+                                border: `1.5px solid ${active ? meta.color : '#bbf7d0'}`,
+                                background: active ? meta.color : '#ffffff',
+                                color: active ? '#ffffff' : '#14532d',
+                                fontSize: 10,
+                                fontWeight: active ? 800 : 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <span>{meta.emoji}</span>
+                              <span>{isZh ? meta.zh : meta.en}{cnt != null ? ` (${cnt})` : ''}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <label
+                        className="toggle-row"
+                        style={{
+                          marginTop: 6,
+                          padding: '5px 7px',
+                          borderRadius: 7,
+                          background: greenTodayOnly ? '#fef3c7' : '#ffffff',
+                          border: `1px solid ${greenTodayOnly ? '#f59e0b' : '#bbf7d0'}`,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: greenTodayOnly ? '#92400e' : '#14532d',
+                        }}
+                      >
+                        <span>🔥 {isZh ? '只顯示「今日可以回收」的街站' : 'Show "Open Today" Street Booths Only'}</span>
+                        <input
+                          type="checkbox"
+                          checked={!!greenTodayOnly}
+                          onChange={(e) => {
+                            setGreenTodayOnly?.(e.target.checked);
+                            if (e.target.checked && greenCatFilter !== 'spot') {
+                              setGreenCatFilter?.('spot');
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  )}
+
                   {/* Selectable Trunk Routes 1–10 Sub-Panel */}
                   {item.key === 'trunk_routes' && overlays.trunk_routes && (
                     <div
@@ -1635,7 +1772,7 @@ export default function LeftControlPanel({
         )}
       </div>
 
-      {/* Collapsible Choropleth Metrics Section */}
+      {/* Collapsible Choropleth Metrics & District Color Layer Section */}
       <div className="sidebar-section">
         <button
           className="section-title"
@@ -1644,13 +1781,34 @@ export default function LeftControlPanel({
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <Layers size={13} />
-            {isZh ? '色階統計指標 (22項)' : 'Choropleth Metric (22)'}
+            {isZh ? '顏色圖層與色階指標 (可選無色 / 分區色統 / 22項)' : 'Color Layer & Choropleth (None / District / 22)'}
           </span>
           {openSec.metrics ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
 
         {openSec.metrics && (
           <div style={{ marginTop: 8 }}>
+            <div className="metric-group">
+              <div className="metric-group-label">
+                {isZh ? '🎨 快捷顏色模式（自由切換）' : '🎨 Quick Color Modes'}
+              </div>
+              <div className="metric-list">
+                <button
+                  type="button"
+                  className={`metric-btn ${activeMetric === 'none' ? 'active' : ''}`}
+                  onClick={() => setActiveMetric('none')}
+                >
+                  <span>🚫 {isZh ? '無顏色填滿（純淨底圖）' : 'No Fill (Clean Basemap)'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`metric-btn ${activeMetric === 'district_colors' ? 'active' : ''}`}
+                  onClick={() => setActiveMetric('district_colors')}
+                >
+                  <span>🎨 {isZh ? '18 區分區色統（每區專屬顏色）' : '18-District Distinct Palette'}</span>
+                </button>
+              </div>
+            </div>
             {METRIC_GROUPS.map((grp) => (
               <div key={grp.id} className="metric-group">
                 <div className="metric-group-label">
