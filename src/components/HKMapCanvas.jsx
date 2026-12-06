@@ -246,7 +246,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if (overlays.bus_stops && !busStops) {
-      fetch('./data/hk-bus-stops.json?v=4')
+      fetch('./data/hk-bus-stops.json?v=5')
         .then((r) => r.json())
         .then((d) => setBusStops(d))
         .catch(() => {});
@@ -1747,7 +1747,7 @@ export default function HKMapCanvas({
                   .then((d) => ({ op: 'kmb', rows: d?.data || [] }))
               );
             } else if (sub.op === 'ctb' && sub.routes?.length) {
-              sub.routes.slice(0, 8).forEach((rt) => {
+              sub.routes.slice(0, 35).forEach((rt) => {
                 fetches.push(
                   fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${sub.id}/${rt}`)
                     .then((r) => r.json())

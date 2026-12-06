@@ -93,7 +93,7 @@ export default function NearbyLocationDrawer({
       fetch('./data/hk-banks.json').then((r) => r.json()),
       fetch('./data/hk-light-rail.json').then((r) => r.json()),
       fetch('./data/hk-tram-ferry.json').then((r) => r.json()),
-      fetch('./data/hk-bus-stops.json?v=4').then((r) => r.json()),
+      fetch('./data/hk-bus-stops.json?v=5').then((r) => r.json()),
       fetch('./data/hk-traffic-cctv.json').then((r) => r.json()),
       fetch('./data/hk-extra-pois.json').then((r) => r.json()),
     ]).then(([civic, banks, lightRail, tramFerry, busStops, cctv, extraPois]) => {

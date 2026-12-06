@@ -65,6 +65,7 @@ export async function fetchBusStopLiveEtas(stop, lang = 'zh') {
     : [{ op, id: stop.id, routes: stop.routes, rid: stop.rid, rno: stop.rno, mtrStops: stop.mtrStops }];
 
   const fetches = [];
+  const seenCtbPairs = new Set();
   const knownStatic = new Map(); // `${op}|${route}` -> { op, route, dest, rmk }
 
   targets.forEach((sub) => {
@@ -78,7 +79,10 @@ export async function fetchBusStopLiveEtas(stop, lang = 'zh') {
       sub.routes.forEach((rt) => {
         knownStatic.set(`ctb|${rt}`, { op: 'ctb', route: rt, dest: '', rmk: '' });
       });
-      sub.routes.slice(0, 16).forEach((rt) => {
+      sub.routes.slice(0, 40).forEach((rt) => {
+        const pairKey = `${sub.id}|${rt}`;
+        if (seenCtbPairs.has(pairKey)) return;
+        seenCtbPairs.add(pairKey);
         fetches.push(
           fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${sub.id}/${rt}`)
             .then((r) => r.json())
