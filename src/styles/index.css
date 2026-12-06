@@ -845,6 +845,15 @@ select {
   overflow-y: auto;
   flex-shrink: 0;
   z-index: 25;
+  transition: width 0.2s ease, max-height 0.22s ease;
+}
+
+.inspector.sheet-compact {
+  width: 320px;
+}
+
+.inspector.sheet-peek {
+  width: 270px;
 }
 
 .inspector-header {
@@ -1824,15 +1833,30 @@ select {
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.2);
     z-index: 960;
+    transition: max-height 0.22s ease;
+  }
+
+  .inspector.sheet-compact {
+    max-height: 44dvh;
+  }
+
+  .inspector.sheet-peek {
+    max-height: 112px;
+    overflow: hidden;
+  }
+
+  .inspector.sheet-peek .inspector-body {
+    display: none;
   }
 
   .sheet-handle {
     display: block;
-    width: 38px;
-    height: 4px;
+    width: 42px;
+    height: 4.5px;
     border-radius: 999px;
-    background: var(--border-med);
-    margin: 8px auto 0;
+    background: #94a3b8;
+    margin: 7px auto 2px;
+    cursor: pointer;
   }
 
   .inspector-header {

@@ -25,13 +25,13 @@ import {
 import { APP_VERSION } from '../data/changelogData';
 import {
   BUILDING_CATS,
-  BUILDING_OC_META,
   COMMERCIAL_CATS,
   MALL_CATS,
   RELIGIOUS_CATS,
   RESTAURANT_CATS,
   WELFARE_CATS,
 } from '../data/cityPlacesMeta';
+import { EVENT_CATS } from '../data/eventsMeta';
 import { REGIONS } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
 import { searchHkGovAddress } from '../services/cityLiveApi';
@@ -55,7 +55,7 @@ const TRUNK_ROUTE_META = [
 
 const HUB_TABS = [
   { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
-  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/食肆', en: 'Places', keys: ['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
+  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/盛事', en: 'Places/Events', keys: ['events', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '運動', en: 'Run/Hike', keys: ['running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'sports', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
@@ -64,6 +64,7 @@ const HUB_TABS = [
 
 const HUB_LAYERS = {
   places: [
+    { key: 'events', zh: '全港大型活動（演唱會／跑賽／越野／體育）', en: 'HK Major Events (Concerts / Races / Sports)', dot: '#db2777', live: true },
     { key: 'buildings', zh: '全港樓宇大廈 (49,415 · 含業主立案法團)', en: 'All HK Buildings (49,415 · OC Status)', dot: '#4f46e5' },
     { key: 'commercial_buildings', zh: '全港商業大廈 / 寫字樓 (1,371 · 5 類)', en: 'Commercial & Office Towers (1,371)', dot: '#1d4ed8' },
     { key: 'malls', zh: '全港商場 (841 · 5 大分類)', en: 'Shopping Malls (841 · 5 Types)', dot: '#db2777' },
@@ -159,7 +160,11 @@ export default function LeftControlPanel({
   onOpenJourneyPlanner,
   onOpenWeatherDrawer,
   onOpenAlertsDrawer,
+  onOpenEventsDrawer,
   onOpenChangelog,
+  eventsData,
+  eventCatFilter,
+  setEventCatFilter,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -276,6 +281,30 @@ export default function LeftControlPanel({
       }
     };
 
+    // 2B. Major Events (Concerts, Road Running, Trail, Sports, Culture)
+    if (eventsData?.events?.length && q.length >= 2) {
+      let evCnt = 0;
+      for (let i = 0; i < eventsData.events.length && evCnt < 5; i++) {
+        const ev = eventsData.events[i];
+        const hay = `${ev.titleZh || ''} ${ev.titleEn || ''} ${ev.venueZh || ''} ${ev.venueEn || ''} ${ev.districtZh || ''} ${ev.subTag || ''}`.toLowerCase();
+        if (hay.includes(q)) {
+          results.push({
+            ...ev,
+            name_zh: ev.titleZh,
+            name_en: ev.titleEn || ev.titleZh,
+            address_zh: ev.venueZh,
+            address_en: ev.venueEn,
+            level: 'poi',
+            overlayKey: 'events',
+            tagZh: `🎪 ${ev.startDate}`,
+            tagEn: `🎪 ${ev.startDate}`,
+            subInfo: isZh ? `${ev.venueZh} · ${ev.timeZh}` : `${ev.venueEn} · ${ev.timeEn}`,
+          });
+          evCnt++;
+        }
+      }
+    }
+
     // 3. Malls, Commercial Buildings, Religious Places, Social Welfare, Buildings, Restaurants
     scanPois(cityPlacesData?.malls, 'malls', '🛍️ 商場', '🛍️ Mall', 4);
     scanPois(cityPlacesData?.commercial_buildings, 'commercial_buildings', '🏢 商廈', '🏢 Office', 4);
@@ -326,6 +355,7 @@ export default function LeftControlPanel({
   }, [
     query,
     allSearchableItems,
+    eventsData,
     cityPlacesData,
     liveData,
     privateHospitalsData,
@@ -1182,6 +1212,33 @@ export default function LeftControlPanel({
               </div>
             )}
 
+            {activeHub === 'places' && onOpenEventsDrawer && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  width: '100%',
+                  justifyContent: 'center',
+                  marginBottom: 2,
+                  background: '#fdf2f8',
+                  borderColor: '#f472b6',
+                  color: '#be185d',
+                  fontWeight: 800,
+                }}
+                onClick={() => {
+                  onOpenEventsDrawer();
+                  onCloseSidebar();
+                }}
+              >
+                <span>🎪</span>
+                <span>
+                  {isZh
+                    ? `打開全港大型活動時間表（當刻至未來 ${eventsData?.total || 0} 項）`
+                    : `Open HK Major Events Schedule (${eventsData?.total || 0})`}
+                </span>
+              </button>
+            )}
+
             {activeHub === 'fitness' && (
               <button
                 className="btn btn-sm btn-primary"
@@ -1352,6 +1409,56 @@ export default function LeftControlPanel({
                       </div>
                     );
                   })()}
+
+                  {/* Inline Category Filter for Major Events */}
+                  {item.key === 'events' && overlays.events && (
+                    <div
+                      style={{
+                        margin: '2px 2px 6px',
+                        padding: '6px 7px',
+                        borderRadius: 8,
+                        border: '1px solid #fbcfe8',
+                        background: '#fdf2f8',
+                      }}
+                    >
+                      <div style={{ fontSize: 10.2, fontWeight: 700, color: '#be185d', marginBottom: 4 }}>
+                        🎪 {isZh ? '活動類別篩選（地圖即時同步）' : 'Event Category Filter'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
+                        <button
+                          type="button"
+                          onClick={() => setEventCatFilter?.('all')}
+                          className={`chip-pill ${(eventCatFilter || 'all') === 'all' ? 'active' : ''}`}
+                          style={{ padding: '1px 6px', fontSize: 10 }}
+                        >
+                          {isZh ? `全部 (${eventsData?.total || 0})` : `All (${eventsData?.total || 0})`}
+                        </button>
+                        {Object.entries(EVENT_CATS).map(([ck, cm]) => {
+                          const active = eventCatFilter === ck;
+                          const cnt = eventsData?.counts?.[ck] || 0;
+                          return (
+                            <button
+                              key={ck}
+                              type="button"
+                              onClick={() => setEventCatFilter?.(ck)}
+                              style={{
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                fontSize: 10,
+                                fontWeight: active ? 800 : 600,
+                                border: `1px solid ${active ? cm.color : '#fbcfe8'}`,
+                                background: active ? cm.color : '#ffffff',
+                                color: active ? '#ffffff' : '#334155',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {cm.icon} {isZh ? cm.zh : cm.en} ({cnt})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Sub-Category & OC Filters for 6 City Places Layers */}
                   {['buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'].includes(item.key) && overlays[item.key] && (() => {

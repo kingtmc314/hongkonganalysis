@@ -11,6 +11,14 @@ import {
   X,
 } from 'lucide-react';
 import { BUILDING_OC_META, CITY_PLACE_LAYER_CATS } from '../data/cityPlacesMeta';
+import {
+  CROWD_LEVEL_META,
+  EVENT_CATS,
+  findEventsForPlace,
+  formatEventDateRange,
+  getEventTimingStatus,
+  matchEventLiveTraffic,
+} from '../data/eventsMeta';
 import { DISTRICT_BY_ID } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -83,6 +91,7 @@ const CATEGORY_META = {
   religious: { emoji: '⛪', zh: '教會 / 教堂 / 宗教地方', en: 'Church / Religious Place', color: '#7c3aed' },
   welfare: { emoji: '🤝', zh: '社福設施 / 社工支援', en: 'Social Welfare Facility', color: '#e11d48' },
   als_place: { emoji: '📍', zh: '香港政府地址 (ALS)', en: 'HK Gov Address (ALS)', color: '#0b5cab' },
+  events: { emoji: '🎪', zh: '全港大型活動 / 盛事', en: 'HK Major Event', color: '#db2777' },
 };
 
 function formatDist(km) {
@@ -105,6 +114,8 @@ export default function PoiDetailDrawer({
   weatherCams,
   supportData,
   carparks,
+  eventsData,
+  trafficData,
   hasReturnDrawer,
   onSelectMtrStation,
   onInspectRoute,
@@ -787,6 +798,208 @@ export default function PoiDetailDrawer({
                   ? (isZh ? '資料來源：食物環境衞生署 (FEHD) 持牌食肆開放數據' : 'Source: FEHD Licensed Restaurants Open Data')
                   : (isZh ? '資料來源：地政總署 iGeoCom 官方地理社區資料庫' : 'Source: LandsD Official iGeoCom Geo-Community DB')}
               </div>
+            </div>
+          );
+        })()}
+
+        {/* 0C. MAJOR EVENT FULL DETAILS (when clicking an event marker or event card) */}
+        {key === 'events' && (() => {
+          const cMeta = EVENT_CATS[poi.cat] || EVENT_CATS.culture;
+          const tSt = getEventTimingStatus(poi);
+          const crowd = CROWD_LEVEL_META[poi.crowdLevel] || CROWD_LEVEL_META.medium;
+          const liveTraffic = matchEventLiveTraffic(poi, trafficData);
+          const sameVenueOthers = findEventsForPlace(poi, eventsData?.events || [], 0.25).slice(0, 8);
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div
+                className="stat-card"
+                style={{
+                  borderColor: cMeta.border,
+                  background: cMeta.bg,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                }}
+              >
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: cMeta.color, color: '#fff' }}>
+                    {cMeta.icon} {isZh ? cMeta.zh : cMeta.en}
+                  </span>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: tSt.bg, color: tSt.color }}>
+                    {isZh ? tSt.zh : tSt.en}
+                  </span>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: crowd.bg, color: crowd.color, border: `1px solid ${crowd.border}` }}>
+                    {crowd.icon} {isZh ? crowd.zh : crowd.en}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 5, background: '#fff', borderRadius: 8, padding: '8px 9px', border: '1px solid var(--border-subtle)', fontSize: 11.5 }}>
+                  <div><strong>📅 {isZh ? '日期：' : 'Date: '}</strong>{formatEventDateRange(poi, lang)}</div>
+                  <div><strong>⏰ {isZh ? '時間：' : 'Time: '}</strong>{isZh ? poi.timeZh : poi.timeEn || poi.timeZh}</div>
+                  <div>
+                    <strong>📍 {isZh ? '地點：' : 'Venue: '}</strong>
+                    {isZh ? poi.venueZh : poi.venueEn || poi.venueZh}
+                    {poi.districtZh ? ` (${isZh ? poi.districtZh : poi.districtEn})` : ''}
+                  </div>
+                  {poi.subTag && <div><strong>🏷️ {isZh ? '組別／標籤：' : 'Details: '}</strong>{poi.subTag}</div>}
+                  {poi.price && <div><strong>🎟️ {isZh ? '票價／距離：' : 'Fee / Distance: '}</strong>{poi.price}</div>}
+                  {poi.organizer && <div><strong>🏛️ {isZh ? '主辦／來源：' : 'Organizer: '}</strong>{poi.organizer}</div>}
+                </div>
+
+                <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 8, padding: '7px 9px', fontSize: 11.3, lineHeight: 1.45 }}>
+                  <div style={{ fontWeight: 800, color: '#0369a1', marginBottom: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>🚇 {isZh ? '公共交通及散場安排' : 'Public Transport & Dispersal'}</span>
+                    {poi.mtr && onSelectMtrStation && (
+                      <button type="button" className="btn btn-sm" onClick={() => onSelectMtrStation(poi.mtr)} style={{ fontSize: 10, padding: '1px 6px' }}>
+                        {isZh ? '查看港鐵實時班次' : 'Live MTR'}
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ color: '#0c4a6e' }}>{isZh ? poi.transportZh : poi.transportEn}</div>
+                </div>
+
+                <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '7px 9px', fontSize: 11.3, lineHeight: 1.45 }}>
+                  <div style={{ fontWeight: 800, color: '#b45309', marginBottom: 3 }}>🚧 {isZh ? '封路及特別交通措施' : 'Road Closures & Traffic Impact'}</div>
+                  <div style={{ color: '#78350f' }}>{isZh ? poi.roadClosureZh : poi.roadClosureEn}</div>
+                  {liveTraffic.length > 0 && (
+                    <div style={{ marginTop: 6, paddingTop: 5, borderTop: '1px dashed #fcd34d', color: '#991b1b', fontSize: 10.8 }}>
+                      <strong>🚨 {isZh ? '運輸署實時周邊交通／封路消息：' : 'Live TD Nearby Alerts:'}</strong>
+                      {liveTraffic.map((lt, idx) => (
+                        <div key={idx} style={{ marginTop: 2 }}>• {isZh ? lt.textZh : lt.textEn || lt.textZh}</div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ background: crowd.bg, border: `1px solid ${crowd.border}`, borderRadius: 8, padding: '7px 9px', fontSize: 11.3, lineHeight: 1.45, color: crowd.color }}>
+                  <div style={{ fontWeight: 800, marginBottom: 2 }}>{crowd.icon} {isZh ? `人流預測（${crowd.zh}）` : `Crowd Advisory (${crowd.en})`}</div>
+                  <div>{isZh ? poi.crowdZh : poi.crowdEn}</div>
+                </div>
+
+                {poi.url && (
+                  <a
+                    href={poi.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-sm"
+                    style={{ justifyContent: 'center', background: '#0f172a', color: '#fff', borderColor: '#0f172a', textDecoration: 'none', fontWeight: 700 }}
+                  >
+                    <ExternalLink size={12} />
+                    <span>{isZh ? '開啟官方活動詳情 / 購票網頁' : 'Open Official Event / Ticket Page'}</span>
+                  </a>
+                )}
+              </div>
+
+              {sameVenueOthers.length > 0 && (
+                <div className="stat-card" style={{ borderColor: '#fbcfe8', background: '#fdf2f8' }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#be185d', marginBottom: 6 }}>
+                    🎪 {isZh ? `此場地其他即將舉行活動 (${sameVenueOthers.length} 項)` : `Other Upcoming Events Here (${sameVenueOthers.length})`}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {sameVenueOthers.map((ov) => {
+                      const oc = EVENT_CATS[ov.cat] || EVENT_CATS.culture;
+                      const ost = getEventTimingStatus(ov);
+                      return (
+                        <button
+                          key={ov.id}
+                          type="button"
+                          onClick={() =>
+                            onFocusPoi?.(ov.lat, ov.lng, 'events', {
+                              ...ov,
+                              name_zh: ov.titleZh,
+                              name_en: ov.titleEn,
+                              address_zh: ov.venueZh,
+                              address_en: ov.venueEn,
+                            })
+                          }
+                          style={{
+                            textAlign: 'left',
+                            padding: '6px 8px',
+                            borderRadius: 7,
+                            border: '1px solid #fbcfe8',
+                            background: '#fff',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10, marginBottom: 2 }}>
+                            <span style={{ fontWeight: 800, color: oc.color }}>{oc.icon} {formatEventDateRange(ov, lang)}</span>
+                            <span style={{ fontWeight: 700, color: ost.color }}>{isZh ? ost.zh : ost.en}</span>
+                          </div>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0f172a' }}>{isZh ? ov.titleZh : ov.titleEn}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* 0D. VENUE-HOSTED EVENTS (Automatically show upcoming events at ANY venue/place clicked on the map!) */}
+        {key !== 'events' && (() => {
+          const hostedEvents = findEventsForPlace(poi, eventsData?.events || [], 0.35);
+          if (!hostedEvents.length) return null;
+          return (
+            <div className="stat-card" style={{ borderColor: '#f472b6', background: '#fdf2f8' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <span style={{ fontSize: 11.8, fontWeight: 800, color: '#be185d' }}>
+                  🎪 {isZh ? `此地點近期及未來大型活動 (${hostedEvents.length} 項)` : `Upcoming Major Events Here (${hostedEvents.length})`}
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                {hostedEvents.slice(0, 6).map((ev) => {
+                  const cMeta = EVENT_CATS[ev.cat] || EVENT_CATS.culture;
+                  const tSt = getEventTimingStatus(ev);
+                  const crowd = CROWD_LEVEL_META[ev.crowdLevel] || CROWD_LEVEL_META.medium;
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() =>
+                        onFocusPoi?.(ev.lat, ev.lng, 'events', {
+                          ...ev,
+                          name_zh: ev.titleZh,
+                          name_en: ev.titleEn,
+                          address_zh: ev.venueZh,
+                          address_en: ev.venueEn,
+                        })
+                      }
+                      style={{
+                        textAlign: 'left',
+                        padding: '7px 8px',
+                        borderRadius: 8,
+                        border: `1px solid ${cMeta.border}`,
+                        background: '#ffffff',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 3,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: cMeta.color }}>
+                          {cMeta.icon} {formatEventDateRange(ev, lang)} · {isZh ? ev.timeZh : ev.timeEn}
+                        </span>
+                        <span style={{ fontSize: 9.8, fontWeight: 800, padding: '1px 5px', borderRadius: 999, background: tSt.bg, color: tSt.color }}>
+                          {isZh ? tSt.zh : tSt.en}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: '#0f172a' }}>
+                        {isZh ? ev.titleZh : ev.titleEn}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: '#475569', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <span>{crowd.icon} {isZh ? crowd.zh : crowd.en} · {isZh ? '點擊查看交通/封路/人流 →' : 'Tap for transit & closures →'}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {hostedEvents.length > 6 && (
+                <div style={{ fontSize: 10.5, color: '#9d174d', marginTop: 5, textAlign: 'center', fontWeight: 600 }}>
+                  {isZh ? `尚有 ${hostedEvents.length - 6} 項未來活動，請於頂部「🎪 盛事活動」查看全部` : `+${hostedEvents.length - 6} more upcoming events in Major Events drawer`}
+                </div>
+              )}
             </div>
           );
         })()}

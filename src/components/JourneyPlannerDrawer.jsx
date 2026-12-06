@@ -192,6 +192,8 @@ export default function JourneyPlannerDrawer({
     };
   }, [plans, filteredPlans, selectedPlanId, origin, dest, mtrGeoJson, lightRailData, tramFerryData, lang, onSetJourneyOverlay]);
 
+  const [sheetPeek, setSheetPeek] = useState(false);
+
   const handleClose = () => {
     onSetJourneyOverlay?.(null);
     onClose();
@@ -200,25 +202,52 @@ export default function JourneyPlannerDrawer({
   const mixedCount = useMemo(() => plans.filter((p) => p.isMixed).length, [plans]);
 
   return (
-    <aside className="inspector" aria-label="Journey Time, Walking & Fare Calculator">
-      <div className="sheet-handle" />
-      <div className="inspector-header">
+    <aside className={`inspector ${sheetPeek ? 'sheet-peek' : ''}`} aria-label="Journey Time, Walking & Fare Calculator">
+      <div
+        className="sheet-handle"
+        onClick={() => setSheetPeek((v) => !v)}
+        title={isZh ? '點擊縮細／展開版面' : 'Tap to shrink or expand'}
+      />
+      <div className="inspector-header" style={sheetPeek ? { padding: '8px 12px 10px' } : undefined}>
         <div className="inspector-breadcrumb">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent-primary)', fontWeight: 700 }}>
-            <Navigation size={13} />
-            {isZh ? '混合交通車程 · 輕鐵港鐵免費轉乘' : 'Multimodal Journey & Free Transfers'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent-primary)', fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Navigation size={13} style={{ flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {sheetPeek
+                ? (isZh ? `${origin.zh} → ${dest.zh}` : `${origin.en} → ${dest.en}`)
+                : (isZh ? '混合交通車程 · 輕鐵港鐵免費轉乘' : 'Multimodal Journey & Free Transfers')}
+            </span>
           </span>
-          <button className="btn btn-sm" onClick={handleClose} style={{ padding: '2px 5px' }}>
-            <X size={14} />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setSheetPeek((v) => !v)}
+              style={{
+                padding: '2px 7px',
+                fontSize: 11,
+                fontWeight: 700,
+                background: sheetPeek ? '#0f172a' : '#eff6ff',
+                color: sheetPeek ? '#ffffff' : '#1d4ed8',
+                borderColor: sheetPeek ? '#0f172a' : '#93c5fd',
+              }}
+            >
+              {sheetPeek ? (isZh ? '展開 ▴' : 'Expand ▴') : (isZh ? '🗺️ 縮細睇路線' : '🗺️ Shrink')}
+            </button>
+            <button className="btn btn-sm" onClick={handleClose} style={{ padding: '2px 5px' }}>
+              <X size={14} />
+            </button>
+          </div>
         </div>
 
-        <h2 className="inspector-title" style={{ fontSize: 16 }}>
-          {isZh ? '🧭 車程 / 步行時間 / 車資計算' : '🧭 Travel Time & Fare Calculator'}
-        </h2>
+        {!sheetPeek && (
+          <h2 className="inspector-title" style={{ fontSize: 16 }}>
+            {isZh ? '🧭 車程 / 步行時間 / 車資計算' : '🧭 Travel Time & Fare Calculator'}
+          </h2>
+        )}
 
         {/* Origin & Destination Pickers */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 8 }}>
+        <div style={{ display: sheetPeek ? 'none' : 'flex', flexDirection: 'column', gap: 5, marginTop: 8 }}>
           <div style={{ display: 'flex', gap: 5 }}>
             <button
               className="btn btn-sm"

@@ -1,11 +1,42 @@
-export const APP_VERSION = 'v3.6.0';
+export const APP_VERSION = 'v3.7.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.6.0',
+    version: 'v3.7.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全港大型活動自動化引擎（演唱會／跑賽／越野／體育）· 場地同步顯示活動 · 路線搜尋版面一鍵縮細睇地圖',
+    titleEn: 'Automated HK Major Events Hub (Concerts, Running, Trail & Sports), Venue Event Cards & Shrinkable Route Drawer',
+    highlightsZh: '全新全港大型活動自動化系統每 30 分鐘同步康文署開放數據、國際體育賽事、Fitz、HOSIN 及 Timable，一次過收錄當刻至未來 470 項演唱會、跑步比賽、越野賽、其他體育及文化盛事，詳列日期、時間、地點、交通、封路（配對運輸署實時交通消息）及人流預測；點選任何舉行場地亦自動顯示該處近期及未來活動；同時新增路線／車程／活動抽屜一鍵「縮細睇路線」功能，手機上可清晰飽覽地圖真實走線。',
+    highlightsEn: 'Automated 30-minute refresh pipeline aggregating 470 current-to-future HK concerts, road running races, trail ultras, sports competitions & cultural events with full date, time, venue, public transport, road closures (cross-matched with live TD traffic), and crowd advisories; upcoming events now appear directly at every hosted venue; added 1-tap Shrink/Peek mode on Route Search, Journey Planner & Events drawers for unobstructed map viewing.',
+    items: [
+      {
+        type: 'feat',
+        zh: '全港大型活動自動化時間表（當刻至未來 470 項）：自動抓取康文署開放數據 XML、康文署大型國際體育活動、Fitz 運動時間表、HOSIN 跑步／越野日曆及 Timable 熱門演唱會，分類涵蓋演唱會／音樂會、跑步比賽、越野比賽、其他運動比賽及文化盛事，並隨時間自動過濾已結束活動。',
+        en: 'Automated HK Major Events aggregator (470 current-to-future events) refreshed every 30 mins across LCSD Open Data XML, LCSD International Sports, Fitz, HOSIN & Timable.',
+      },
+      {
+        type: 'feat',
+        zh: '完整活動詳情（交通 · 封路 · 人流）：每項活動均顯示日期、時間、舉行地點、最近港鐵站與散場特別巴士交通指引、場地封路安排（並即時比對運輸署特別交通消息與道路工程）以及人流預測等級。',
+        en: 'Rich event cards with Date, Time, Venue, MTR/Bus dispersal guide, Road Closures (cross-matched with live TD traffic news) & Crowd Level advisory.',
+      },
+      {
+        type: 'feat',
+        zh: '舉行場地同步顯示活動資訊：地圖直接顯示全港大型活動地標（可按分類篩選並點擊看詳情），點擊任何運動場、場館、大廈、商場或公園亦會於詳情抽屜自動列出「此地點近期及未來大型活動」。',
+        en: 'Venue-level event integration: map displays clickable event markers by venue AND clicking any stadium, arena, building, mall or park automatically displays upcoming events hosted there.',
+      },
+      {
+        type: 'ui',
+        zh: '路線搜尋與車程面板支援「🗺️ 縮細睇路線」：選取巴士／小巴／港鐵路線後自動收合冗長搜尋欄並預設精簡高度，一按「縮細睇路線」或點擊頂部手把即可縮細至單行頂欄，手機瀏覽地圖真實路線零遮擋。',
+        en: 'Route Search, Journey Planner & Events drawers now feature 1-tap Shrink/Peek mode and auto-collapse redundant search controls when inspecting a selected route on mobile & desktop.',
+      },
+    ],
+  },
+  {
+    version: 'v3.6.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '當眼天氣及暑熱警告橫幅 · 6 大城建商食宗教社福全港資料庫（含業主立案法團）· 全港萬能地址搜尋',
     titleEn: 'Prominent Weather & Heat Stress Warnings, 6 New Classified HK City Place Layers (w/ OC Status) & Universal HK Gov ALS Search',
     highlightsZh: '於介面最當眼頂部新增天文台天氣警告與勞工處工作暑熱警告實時橫幅；接入地政總署、土地註冊處、民政事務總署及食環署官方數據，一次過加入全港 49,415 幢分類樓宇（標明業主立案法團編號）、1,371 幢商業大廈、841 間分類商場、9,115 間食環署持牌食肆、1,968 間教會教堂廟宇及 1,394 間社福社工設施；並將搜尋欄升級為全港萬能搜尋（整合全部圖層＋政府地址資料庫 ALS 即時檢索）。',

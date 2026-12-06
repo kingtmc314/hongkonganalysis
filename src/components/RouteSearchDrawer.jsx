@@ -54,6 +54,7 @@ export default function RouteSearchDrawer({
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(false);
   const [activeReqMeta, setActiveReqMeta] = useState(null);
+  const [sheetMode, setSheetMode] = useState('normal'); // 'normal' | 'compact' | 'peek'
 
   const reqSeqRef = useRef(0);
   const highlightedStopRef = useRef(null);
@@ -340,87 +341,154 @@ export default function RouteSearchDrawer({
 
   let highlightedAssigned = false;
 
+  const effectiveSheetMode =
+    sheetMode === 'peek'
+      ? 'sheet-peek'
+      : sheetMode === 'compact' || (selectedRoute && sheetMode === 'normal')
+      ? 'sheet-compact'
+      : '';
+
+  const cycleSheetMode = () => {
+    setSheetMode((prev) => {
+      if (prev === 'peek') return 'compact';
+      if (prev === 'compact') return selectedRoute ? 'peek' : 'normal';
+      return 'peek';
+    });
+  };
+
   return (
-    <aside className="inspector" aria-label="Search All Hong Kong Transit Routes">
-      <div className="sheet-handle" />
-      <div className="inspector-header">
+    <aside className={`inspector ${effectiveSheetMode}`} aria-label="Search All Hong Kong Transit Routes">
+      <div
+        className="sheet-handle"
+        onClick={cycleSheetMode}
+        title={isZh ? '點擊縮細／展開版面以查看地圖路線' : 'Tap to shrink or expand sheet'}
+      />
+      <div className="inspector-header" style={selectedRoute ? { padding: '8px 12px 9px' } : undefined}>
         <div className="inspector-breadcrumb">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent-primary)', fontWeight: 700 }}>
-            <Bus size={13} />
-            {isZh ? '全港交通路線搜尋 · 站點與車資' : 'All HK Route Search & Stops'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent-primary)', fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Bus size={13} style={{ flexShrink: 0 }} />
+            {selectedRoute ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                <span
+                  style={{
+                    background: OP_BADGES[selectedRoute.op]?.bg || '#0f172a',
+                    color: '#fff',
+                    fontWeight: 800,
+                    fontSize: 11,
+                    padding: '1px 6px',
+                    borderRadius: 5,
+                    flexShrink: 0,
+                  }}
+                >
+                  {selectedRoute.route}
+                </span>
+                <span style={{ fontSize: 12, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {isZh
+                    ? `${details?.origZh || selectedRoute.origZh || ''} → ${details?.destZh || selectedRoute.destZh || ''}`
+                    : `${details?.origEn || selectedRoute.origEn || ''} → ${details?.destEn || selectedRoute.destEn || ''}`}
+                </span>
+              </span>
+            ) : (
+              <span>{isZh ? '全港交通路線搜尋 · 站點與車資' : 'All HK Route Search & Stops'}</span>
+            )}
           </span>
-          <button
-            className="btn btn-sm"
-            onClick={() => {
-              onSetRouteOverlay?.(null);
-              onClose();
-            }}
-            style={{ padding: '2px 5px' }}
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        <h2 className="inspector-title" style={{ fontSize: 16 }}>
-          {isZh ? '🔍 搜尋巴士 / 小巴 / 港鐵路線' : '🔍 Search Bus / Minibus / MTR Routes'}
-        </h2>
-
-        {/* Search Input */}
-        <div style={{ position: 'relative', marginTop: 8 }}>
-          <Search size={14} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              if (selectedRoute) {
-                setSelectedRoute(null);
-                setDetails(null);
-                setActiveReqMeta(null);
-                onSetRouteOverlay?.(null);
-              }
-            }}
-            placeholder={isZh ? '輸入路線號或地區，例如 968, A21, K51, 507, 44A…' : 'Route # or area (e.g. 968, A21, K51, 507)…'}
-            style={{
-              width: '100%',
-              padding: '7px 10px 7px 29px',
-              borderRadius: 8,
-              border: '1px solid var(--border-med)',
-              background: 'var(--bg-surface)',
-              fontSize: 12.5,
-              boxSizing: 'border-box',
-            }}
-          />
-        </div>
-
-        {/* Operator Pills */}
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
-          {[
-            { id: 'all', zh: '全部', en: 'All' },
-            { id: 'kmb', zh: '九巴', en: 'KMB' },
-            { id: 'ctb', zh: '城巴', en: 'CTB' },
-            { id: 'gmb', zh: '小巴', en: 'GMB' },
-            { id: 'nlb', zh: '嶼巴', en: 'NLB' },
-            { id: 'mtr', zh: '港鐵', en: 'MTR' },
-            { id: 'mtrb', zh: '港鐵巴士', en: 'MTR Bus' },
-            { id: 'lrt', zh: '輕鐵', en: 'LRT' },
-          ].map((o) => (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
             <button
-              key={o.id}
-              className={`pill-btn ${opFilter === o.id ? 'active' : ''}`}
-              onClick={() => {
-                setOpFilter(o.id);
-                setSelectedRoute(null);
-                setDetails(null);
-                setActiveReqMeta(null);
-                onSetRouteOverlay?.(null);
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setSheetMode((m) => (m === 'peek' ? 'compact' : 'peek'))}
+              style={{
+                padding: '2px 7px',
+                fontSize: 11,
+                fontWeight: 700,
+                background: sheetMode === 'peek' ? '#0f172a' : '#eff6ff',
+                color: sheetMode === 'peek' ? '#ffffff' : '#1d4ed8',
+                borderColor: sheetMode === 'peek' ? '#0f172a' : '#93c5fd',
               }}
-              style={{ fontSize: 11, padding: '2px 7px' }}
+              title={isZh ? '縮細版面方便查看地圖上真實路線' : 'Shrink panel to inspect route on map'}
             >
-              {isZh ? o.zh : o.en}
+              {sheetMode === 'peek'
+                ? (isZh ? '展開 ▴' : 'Expand ▴')
+                : (isZh ? '🗺️ 縮細睇路線' : '🗺️ Shrink')}
             </button>
-          ))}
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                onSetRouteOverlay?.(null);
+                onClose();
+              }}
+              style={{ padding: '2px 5px' }}
+            >
+              <X size={14} />
+            </button>
+          </div>
         </div>
+
+        {/* Hide bulky search box & operator pills while inspecting a selected route so map & stops have maximum space */}
+        {!selectedRoute && sheetMode !== 'peek' && (
+          <>
+            <h2 className="inspector-title" style={{ fontSize: 16 }}>
+              {isZh ? '🔍 搜尋巴士 / 小巴 / 港鐵路線' : '🔍 Search Bus / Minibus / MTR Routes'}
+            </h2>
+
+            {/* Search Input */}
+            <div style={{ position: 'relative', marginTop: 8 }}>
+              <Search size={14} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  if (selectedRoute) {
+                    setSelectedRoute(null);
+                    setDetails(null);
+                    setActiveReqMeta(null);
+                    onSetRouteOverlay?.(null);
+                  }
+                }}
+                placeholder={isZh ? '輸入路線號或地區，例如 968, A21, K51, 507, 44A…' : 'Route # or area (e.g. 968, A21, K51, 507)…'}
+                style={{
+                  width: '100%',
+                  padding: '7px 10px 7px 29px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border-med)',
+                  background: 'var(--bg-surface)',
+                  fontSize: 12.5,
+                  boxSizing: 'border-box',
+                }}
+              />
+            </div>
+
+            {/* Operator Pills */}
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
+              {[
+                { id: 'all', zh: '全部', en: 'All' },
+                { id: 'kmb', zh: '九巴', en: 'KMB' },
+                { id: 'ctb', zh: '城巴', en: 'CTB' },
+                { id: 'gmb', zh: '小巴', en: 'GMB' },
+                { id: 'nlb', zh: '嶼巴', en: 'NLB' },
+                { id: 'mtr', zh: '港鐵', en: 'MTR' },
+                { id: 'mtrb', zh: '港鐵巴士', en: 'MTR Bus' },
+                { id: 'lrt', zh: '輕鐵', en: 'LRT' },
+              ].map((o) => (
+                <button
+                  key={o.id}
+                  className={`pill-btn ${opFilter === o.id ? 'active' : ''}`}
+                  onClick={() => {
+                    setOpFilter(o.id);
+                    setSelectedRoute(null);
+                    setDetails(null);
+                    setActiveReqMeta(null);
+                    onSetRouteOverlay?.(null);
+                  }}
+                  style={{ fontSize: 11, padding: '2px 7px' }}
+                >
+                  {isZh ? o.zh : o.en}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="inspector-body">

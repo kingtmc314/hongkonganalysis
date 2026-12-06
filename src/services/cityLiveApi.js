@@ -779,3 +779,34 @@ export async function fetchCityLiveSnapshot() {
 
   return staticSnap;
 }
+
+/**
+ * Load automated Hong Kong Major Events (LCSD, Fitz, HOSIN, Timable)
+ * and dynamically filter to current-to-future events based on current HKT date.
+ */
+export async function fetchHkEventsSnapshot() {
+  const now = new Date();
+  const hktMs = now.getTime() + (now.getTimezoneOffset() + 480) * 60000;
+  const d = new Date(hktMs);
+  const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  try {
+    const res = await fetch(`./data/hk-events.json?t=${Math.floor(Date.now() / 600000)}`);
+    if (!res.ok) return { updatedAt: null, todayHkt: todayIso, total: 0, counts: {}, sources: [], events: [] };
+    const data = await res.json();
+    const active = (data.events || []).filter((ev) => (ev.endDate || ev.startDate || '') >= todayIso);
+    const counts = {};
+    active.forEach((ev) => {
+      counts[ev.cat] = (counts[ev.cat] || 0) + 1;
+    });
+    return {
+      ...data,
+      todayHkt: todayIso,
+      total: active.length,
+      counts,
+      events: active,
+    };
+  } catch {
+    return { updatedAt: null, todayHkt: todayIso, total: 0, counts: {}, sources: [], events: [] };
+  }
+}
+

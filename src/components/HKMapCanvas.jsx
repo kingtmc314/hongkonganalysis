@@ -17,6 +17,12 @@ import {
   RESTAURANT_CATS,
   WELFARE_CATS,
 } from '../data/cityPlacesMeta';
+import {
+  CROWD_LEVEL_META,
+  EVENT_CATS,
+  formatEventDateRange,
+  getEventTimingStatus,
+} from '../data/eventsMeta';
 import { REGION_BY_ID } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
 import { formatHaWait } from '../services/realtimeApi';
@@ -165,6 +171,8 @@ export default function HKMapCanvas({
   onOpenJourneyPlanner,
   onOpenWeatherDrawer,
   onOpenAlertsDrawer,
+  eventsData,
+  eventCatFilter,
   selectedTrunkNums,
   onToggleTrunkNum,
   onSelectAllTrunks,
@@ -213,6 +221,7 @@ export default function HKMapCanvas({
   const journeyOverlayLayerRef = useRef(null);
   const liveVehiclesLayerRef = useRef(null);
   const cityPlacesLayerRef = useRef(null);
+  const eventsLayerRef = useRef(null);
   const searchPinLayerRef = useRef(null);
   const liveVehiclesStateRef = useRef({ vehicles: [], markerMap: new Map() });
   const cctvLayerRef = useRef(null);
@@ -3406,6 +3415,87 @@ export default function HKMapCanvas({
     group.addTo(map);
     searchPinLayerRef.current = group;
   }, [selectedPoi, isZh]);
+
+  // Major Events Layer (Grouped by Venue Coordinate, Clickable Canvas Markers on poiPane)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (eventsLayerRef.current) {
+      map.removeLayer(eventsLayerRef.current);
+      eventsLayerRef.current = null;
+    }
+    const list = eventsData?.events || [];
+    if (!overlays.events || list.length === 0) return;
+
+    const renderer = canvasRendererRef.current;
+    const group = L.layerGroup().addTo(map);
+    eventsLayerRef.current = group;
+
+    const filtered = eventCatFilter && eventCatFilter !== 'all'
+      ? list.filter((ev) => ev.cat === eventCatFilter)
+      : list;
+
+    // Group events by venue coordinate so overlapping venue events produce one rich clickable marker
+    const byVenue = new Map();
+    filtered.forEach((ev) => {
+      if (!Number.isFinite(ev.lat) || !Number.isFinite(ev.lng)) return;
+      const gk = `${ev.lat.toFixed(4)},${ev.lng.toFixed(4)}`;
+      if (!byVenue.has(gk)) byVenue.set(gk, []);
+      byVenue.get(gk).push(ev);
+    });
+
+    byVenue.forEach((evs) => {
+      const primary = evs[0];
+      const cMeta = EVENT_CATS[primary.cat] || EVENT_CATS.culture;
+      const tSt = getEventTimingStatus(primary);
+      const crowd = CROWD_LEVEL_META[primary.crowdLevel] || CROWD_LEVEL_META.medium;
+      const isUrgent = tSt.key === 'today' || tSt.key === 'live' || tSt.key === 'soon';
+
+      const m = createShapeMarker([primary.lat, primary.lng], {
+        renderer,
+        pane: 'poiPane',
+        shape: 'diamond',
+        radius: isUrgent ? 8.5 : 7,
+        fillColor: cMeta.color,
+        color: isUrgent ? '#facc15' : '#ffffff',
+        weight: isUrgent ? 2.4 : 1.6,
+        fillOpacity: 0.94,
+      });
+
+      const moreHtml = evs.length > 1
+        ? `<div style="margin-top:4px;font-size:10.5px;font-weight:700;color:#be185d">🎪 ${isZh ? `此場地共有 ${evs.length} 項近期及未來活動（點擊查看全部）` : `${evs.length} upcoming events here (click to view all)`}</div>`
+        : '';
+
+      m.bindPopup(
+        `<strong>${cMeta.icon} ${isZh ? primary.titleZh : primary.titleEn}</strong><br/>` +
+          `<span style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${tSt.bg};color:${tSt.color};font-weight:800;font-size:10px">${isZh ? tSt.zh : tSt.en}</span> ` +
+          `<span style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${crowd.bg};color:${crowd.color};font-weight:700;font-size:10px">${crowd.icon} ${isZh ? crowd.zh : crowd.en}</span><br/>` +
+          `<div style="font-size:11px;color:#0f172a;margin-top:2px">📅 ${formatEventDateRange(primary, isZh ? 'zh' : 'en')} · ⏰ ${isZh ? primary.timeZh : primary.timeEn}</div>` +
+          `<div style="font-size:10.5px;color:#475569">📍 ${isZh ? primary.venueZh : primary.venueEn}</div>` +
+          moreHtml
+      );
+
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...primary,
+          name_zh: primary.titleZh,
+          name_en: primary.titleEn,
+          address_zh: primary.venueZh,
+          address_en: primary.venueEn,
+          overlayKey: 'events',
+        });
+      });
+      m.addTo(group);
+    });
+
+    return () => {
+      if (eventsLayerRef.current) {
+        map.removeLayer(eventsLayerRef.current);
+        eventsLayerRef.current = null;
+      }
+    };
+  }, [overlays.events, eventsData, eventCatFilter, isZh]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo(HK_DEFAULT_CENTER, HK_DEFAULT_ZOOM, { duration: 0.65 });

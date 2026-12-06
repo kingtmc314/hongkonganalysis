@@ -6,6 +6,7 @@ import BorderDrawer from './components/BorderDrawer';
 import ChangelogModal from './components/ChangelogModal';
 import CityAlertsDrawer from './components/CityAlertsDrawer';
 import ComparisonView from './components/ComparisonView';
+import EventsDrawer from './components/EventsDrawer';
 import HKMapCanvas from './components/HKMapCanvas';
 import InspectorDrawer from './components/InspectorDrawer';
 import JourneyPlannerDrawer from './components/JourneyPlannerDrawer';
@@ -23,6 +24,7 @@ import { DISTRICTS, SUBDISTRICTS, computeRegionStats } from './data/hkData';
 import { ALL_MTR_LINES, MTR_STATIONS } from './data/mtrData';
 import {
   fetchCityLiveSnapshot,
+  fetchHkEventsSnapshot,
   fetchTrafficAndRoadworks,
   fetchWeatherForecastSuite,
 } from './services/cityLiveApi';
@@ -89,6 +91,7 @@ export default function App() {
     restaurants: false,
     religious: false,
     welfare: false,
+    events: true,
   });
 
   const [cityPlacesData, setCityPlacesData] = useState({
@@ -109,6 +112,8 @@ export default function App() {
     religiousCat: 'all',
     welfareCat: 'all',
   });
+  const [eventsData, setEventsData] = useState(null);
+  const [eventCatFilter, setEventCatFilter] = useState('all');
 
   const [liveData, setLiveData] = useState(null);
   const [loadingLive, setLoadingLive] = useState(true);
@@ -148,6 +153,7 @@ export default function App() {
   const [showJourneyDrawer, setShowJourneyDrawer] = useState(false);
   const [showWeatherDrawer, setShowWeatherDrawer] = useState(false);
   const [showAlertsDrawer, setShowAlertsDrawer] = useState(false);
+  const [showEventsDrawer, setShowEventsDrawer] = useState(false);
   const [activeRouteOverlay, setActiveRouteOverlay] = useState(null);
   const [requestedRoute, setRequestedRoute] = useState(null);
   const [routeReturnContext, setRouteReturnContext] = useState(null);
@@ -273,6 +279,17 @@ export default function App() {
     const timer = setInterval(loadCityIntelligence, 3 * 60 * 1000);
     return () => clearInterval(timer);
   }, [loadCityIntelligence]);
+
+  useEffect(() => {
+    const loadEvents = () => {
+      fetchHkEventsSnapshot()
+        .then((d) => setEventsData(d))
+        .catch(() => {});
+    };
+    loadEvents();
+    const timer = setInterval(loadEvents, 30 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     fetch('./data/hk-fitness-running.json?v=4')
@@ -466,6 +483,7 @@ export default function App() {
     setShowJourneyDrawer(false);
     setShowWeatherDrawer(false);
     setShowAlertsDrawer(false);
+    setShowEventsDrawer(false);
   }, []);
 
   const handleSelectEntity = useCallback((entity) => {
@@ -647,6 +665,33 @@ export default function App() {
     }
     setActiveView('map');
   }, [showAlertsDrawer, closeAllDrawers]);
+
+  const handleOpenEventsDrawer = useCallback(() => {
+    const next = !showEventsDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowEventsDrawer(true);
+      setOverlays((prev) => ({ ...prev, events: true }));
+    }
+    setActiveView('map');
+  }, [showEventsDrawer, closeAllDrawers]);
+
+  const handleFocusEvent = useCallback((ev) => {
+    if (!ev) return;
+    setActiveView('map');
+    setOverlays((prev) => (prev.events ? prev : { ...prev, events: true }));
+    if (Number.isFinite(ev.lat) && Number.isFinite(ev.lng)) {
+      setFlyTarget({ center: [ev.lat, ev.lng], zoom: 16, ts: Date.now() });
+    }
+    setSelectedPoi({
+      ...ev,
+      name_zh: ev.titleZh,
+      name_en: ev.titleEn,
+      address_zh: ev.venueZh,
+      address_en: ev.venueEn,
+      overlayKey: 'events',
+    });
+  }, []);
 
   const handleSelectRunRoute = useCallback((route) => {
     if (!route) return;
@@ -1056,6 +1101,8 @@ export default function App() {
     ? 'weather'
     : showAlertsDrawer
     ? 'alerts'
+    : showEventsDrawer
+    ? 'events'
     : showBorderDrawer
     ? 'border'
     : showAirportDrawer
@@ -1080,6 +1127,7 @@ export default function App() {
         weatherSuite={weatherSuite}
         trafficData={trafficData}
         cityLive={cityLive}
+        eventsData={eventsData}
         loadingLive={loadingLive}
         onRefreshLive={() => {
           loadLive();
@@ -1094,6 +1142,7 @@ export default function App() {
         onLocateMe={() => handleLocateMe(false)}
         onOpenWeatherDrawer={handleOpenWeatherDrawer}
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
+        onOpenEventsDrawer={handleOpenEventsDrawer}
         onOpenRouteSearch={handleOpenRouteSearch}
         onOpenJourneyPlanner={handleOpenJourneyPlanner}
         onOpenRunningDrawer={handleOpenRunningDrawer}
@@ -1148,7 +1197,12 @@ export default function App() {
             onOpenJourneyPlanner={handleOpenJourneyPlanner}
             onOpenWeatherDrawer={handleOpenWeatherDrawer}
             onOpenAlertsDrawer={handleOpenAlertsDrawer}
+            onOpenEventsDrawer={handleOpenEventsDrawer}
             onOpenChangelog={handleOpenChangelog}
+            eventsData={eventsData}
+            eventCatFilter={eventCatFilter}
+            setEventCatFilter={setEventCatFilter}
+            onFocusEvent={handleFocusEvent}
             selectedTrunkNums={selectedTrunkNums}
             onToggleTrunkNum={handleToggleTrunkNum}
             onSelectAllTrunks={handleSelectAllTrunks}
@@ -1198,6 +1252,8 @@ export default function App() {
             cityLive={cityLive}
             cityPlacesData={cityPlacesData}
             cityPlaceFilters={cityPlaceFilters}
+            eventsData={eventsData}
+            eventCatFilter={eventCatFilter}
             activeRouteOverlay={activeRouteOverlay}
             activeJourneyOverlay={activeJourneyOverlay}
             schoolFilters={schoolFilters}
@@ -1255,11 +1311,14 @@ export default function App() {
               fitnessData={fitnessData}
               supportData={supportData}
               carparks={liveData?.carparks}
+              eventsData={eventsData}
+              trafficData={trafficData}
               hasReturnDrawer={Boolean(
                 showRouteSearchDrawer ||
                   showJourneyDrawer ||
                   showWeatherDrawer ||
                   showAlertsDrawer ||
+                  showEventsDrawer ||
                   showBorderDrawer ||
                   showAirportDrawer ||
                   showRunningDrawer ||
@@ -1286,7 +1345,18 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && showRouteSearchDrawer && (
+          {!selectedPoi && showEventsDrawer && (
+            <EventsDrawer
+              lang={lang}
+              eventsData={eventsData}
+              trafficData={trafficData}
+              onFocusEvent={handleFocusEvent}
+              onSelectMtrStation={handleSelectMtrStation}
+              onClose={() => setShowEventsDrawer(false)}
+            />
+          )}
+
+          {!selectedPoi && !showEventsDrawer && showRouteSearchDrawer && (
             <RouteSearchDrawer
               lang={lang}
               routeIndex={routeIndex}

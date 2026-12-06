@@ -41,6 +41,7 @@ export default function TopBar({
   weatherSuite,
   trafficData,
   cityLive,
+  eventsData,
   loadingLive,
   onRefreshLive,
   territorySummary,
@@ -52,6 +53,7 @@ export default function TopBar({
   onLocateMe,
   onOpenWeatherDrawer,
   onOpenAlertsDrawer,
+  onOpenEventsDrawer,
   onOpenRouteSearch,
   onOpenJourneyPlanner,
   onOpenRunningDrawer,
@@ -329,6 +331,16 @@ export default function TopBar({
                 >
                   <span>🏃 {isZh ? '全港跑步徑 / 行山徑' : 'Running & Hiking Trails'}</span>
                 </button>
+                <button
+                  type="button"
+                  className={`nav-dropdown-item ${activeDrawer === 'events' ? 'active' : ''}`}
+                  onClick={() => runNavAction(onOpenEventsDrawer)}
+                >
+                  <span>🎪 {isZh ? '全港大型活動（演唱會/跑賽/越野）' : 'HK Major Events (Concerts/Races)'}</span>
+                  {eventsData?.total > 0 && (
+                    <span className="nav-dropdown-badge on">{eventsData.total}</span>
+                  )}
+                </button>
               </div>
             )}
           </div>
@@ -490,6 +502,20 @@ export default function TopBar({
           <span className="kpi-label">{isZh ? '突發' : 'Alerts'}</span>
           <span className="kpi-value num" style={{ color: alertCount > 0 ? '#dc2626' : '#0f766e' }}>
             {alertCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-chip"
+          onClick={() => runNavAction(onOpenEventsDrawer)}
+          title={isZh ? '查看全港大型活動：演唱會、跑步比賽、越野賽及體育盛事' : 'View HK Major Events: Concerts, Running, Trail & Sports'}
+          style={activeDrawer === 'events' ? { borderColor: '#db2777', background: '#fdf2f8' } : undefined}
+        >
+          <span style={{ fontSize: 12 }}>🎪</span>
+          <span className="kpi-label">{isZh ? '盛事活動' : 'Events'}</span>
+          <span className="kpi-value num" style={{ color: '#db2777' }}>
+            {eventsData?.total ?? '—'}
           </span>
         </button>
 
