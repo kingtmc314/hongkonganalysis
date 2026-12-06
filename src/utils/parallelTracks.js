@@ -86,10 +86,18 @@ export function buildParallelMtrGeoJson(geoJson, map, gapPx = 4.4) {
         smooth = next;
       }
 
-      // Apply perpendicular normal offset with consistent global orientation
+      // Determine canonical polyline orientation once so curves NEVER flip normals mid-turn
+      const firstPt = pts[0];
+      const lastPt = pts[n - 1];
+      const overallDx = lastPt.x - firstPt.x;
+      const overallDy = lastPt.y - firstPt.y;
+      const dirSign =
+        overallDx < -1 || (Math.abs(overallDx) <= 1 && overallDy < 0) ? -1 : 1;
+
+      // Apply continuous perpendicular normal offset along the exact curve
       const coords = new Array(n);
       for (let i = 0; i < n; i++) {
-        const off = smooth[i];
+        const off = smooth[i] * dirSign;
         if (Math.abs(off) < 0.15) {
           const ll = map.unproject(pts[i], zoom);
           coords[i] = [ll.lng, ll.lat];
@@ -105,14 +113,9 @@ export function buildParallelMtrGeoJson(geoJson, map, gapPx = 4.4) {
           coords[i] = [ll.lng, ll.lat];
           continue;
         }
-        // Perpendicular unit normal
-        let nx = -ty / len;
-        let ny = tx / len;
-        // Canonical orientation so two lines traversing the same corridor in opposite directions still separate cleanly!
-        if (ny < -0.001 || (Math.abs(ny) <= 0.001 && nx < 0)) {
-          nx = -nx;
-          ny = -ny;
-        }
+        // Continuous perpendicular unit normal (preserves exact curve smoothly)
+        const nx = -ty / len;
+        const ny = tx / len;
         const shifted = L.point(pts[i].x + nx * off, pts[i].y + ny * off);
         const ll = map.unproject(shifted, zoom);
         coords[i] = [ll.lng, ll.lat];

@@ -350,7 +350,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if ((overlays.light_rail || overlays.live_vehicles) && !lightRailData) {
-      fetch('./data/hk-light-rail.json?v=3')
+      fetch('./data/hk-light-rail.json?v=4')
         .then((r) => r.json())
         .then((d) => setLightRailData(d))
         .catch(() => {});
@@ -1332,53 +1332,44 @@ export default function HKMapCanvas({
       : ALL_LIGHT_RAIL_LINES.map((l) => l.code);
     const activeLrtSet = new Set(activeLrtCodes);
 
-    // Build per-route GeoJSON FeatureCollection with official exclusive colors from routeSequences
-    const stById = new Map();
-    (lightRailData.stations || []).forEach((s) => stById.set(s.id, s));
-
-    const routeFeatures = [];
-    const seqs = lightRailData.routeSequences || {};
-    ALL_LIGHT_RAIL_LINES.forEach((line) => {
-      if (!activeLrtSet.has(line.code)) return;
-      const dirObj = seqs[line.code];
-      if (!dirObj) return;
-      let ids = [];
-      if (line.circular) {
-        ids = [...(dirObj['1'] || []), ...(dirObj['2'] || [])];
-      } else {
-        ids = [...(dirObj['1'] || [])];
-        // Include any unique return-direction stations (e.g. one-way loops like 505)
-        const dir1Set = new Set(ids);
-        const dir2 = dirObj['2'] || [];
-        if (dir2.some((id) => !dir1Set.has(id))) {
-          ids = [...ids, ...dir2];
-        }
-      }
-      const coords = [];
-      ids.forEach((id) => {
-        const s = stById.get(id);
-        if (!s || !Number.isFinite(s.lat) || !Number.isFinite(s.lng)) return;
-        const prev = coords[coords.length - 1];
-        if (!prev || prev[0] !== s.lng || prev[1] !== s.lat) {
-          coords.push([s.lng, s.lat]);
+    // Use exact curved OSM per-route geometries (`routeTracks`) filtered by activeLrtSet
+    let routeFeatures = [];
+    if (lightRailData.routeTracks?.features?.length) {
+      routeFeatures = lightRailData.routeTracks.features.filter((f) =>
+        activeLrtSet.has(f.properties?.code)
+      );
+    } else {
+      const stById = new Map();
+      (lightRailData.stations || []).forEach((s) => stById.set(s.id, s));
+      const seqs = lightRailData.routeSequences || {};
+      ALL_LIGHT_RAIL_LINES.forEach((line) => {
+        if (!activeLrtSet.has(line.code)) return;
+        const dirObj = seqs[line.code];
+        if (!dirObj) return;
+        const ids = line.circular
+          ? [...(dirObj['1'] || []), ...(dirObj['2'] || [])]
+          : [...(dirObj['1'] || [])];
+        const coords = [];
+        ids.forEach((id) => {
+          const s = stById.get(id);
+          if (!s || !Number.isFinite(s.lat) || !Number.isFinite(s.lng)) return;
+          const prev = coords[coords.length - 1];
+          if (!prev || prev[0] !== s.lng || prev[1] !== s.lat) coords.push([s.lng, s.lat]);
+        });
+        if (coords.length >= 2) {
+          routeFeatures.push({
+            type: 'Feature',
+            properties: {
+              code: line.code,
+              color: line.color,
+              name_zh: `輕鐵 ${line.zh}`,
+              name_en: `Light Rail ${line.en}`,
+            },
+            geometry: { type: 'LineString', coordinates: coords },
+          });
         }
       });
-      if (coords.length >= 2) {
-        routeFeatures.push({
-          type: 'Feature',
-          properties: {
-            code: line.code,
-            color: line.color,
-            name_zh: `輕鐵 ${line.zh}`,
-            name_en: `Light Rail ${line.en}`,
-          },
-          geometry: {
-            type: 'LineString',
-            coordinates: coords,
-          },
-        });
-      }
-    });
+    }
 
     const lrtGeo = { type: 'FeatureCollection', features: routeFeatures };
     const trackSubGroup = L.layerGroup().addTo(group);

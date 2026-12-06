@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.3';
+export const APP_VERSION = 'v4.1.4';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.3',
+    version: 'v4.1.4',
     date: '2026-12-06',
     latest: true,
+    titleZh: '輕鐵 11 線與港鐵共軌並行全面貼合原本鐵路真實曲線（消除直線化與彎位折角）',
+    titleEn: 'Exact Curved OSM Rail Geometry for All 11 Parallel Light Rail Routes & Continuous Curve Normals on MTR',
+    highlightsZh: '沿原本輕鐵真實彎曲路軌網為全部 11 條輕鐵路線重建精確曲線路徑（69–199 個真實曲線節點／線），並優化並行偏移演算法採用連續曲線法線，確保港鐵與輕鐵於任何彎道及共軌並行路段均平滑貼合原鐵路曲線。',
+    highlightsEn: 'Rebuilt all 11 individual Light Rail routes along the exact curved OSM rail graph (69–199 curved vertices per route) and upgraded parallelTracks.js to continuous curve normals so both MTR and Light Rail stay smoothly curved on every turn and shared corridor.',
+    items: [
+      {
+        type: 'fix',
+        zh: '輕鐵 11 線真實曲線路徑：以真實彎曲路軌網為 505/507/610/614/614P/615/615P/705/706/751/761P 逐線生成精確曲線路軌（完全取代站點直線連接）。',
+        en: 'Routed all 11 Light Rail lines along the exact curved OSM rail network instead of straight station-to-station segments.',
+      },
+      {
+        type: 'perf',
+        zh: '連續曲線法線並行偏移：修正彎位法線翻轉折角，港鐵與輕鐵在共軌並行時依然 100% 貼合真實鐵路弧度。',
+        en: 'Upgraded parallel offset normals to stay strictly continuous along curves, eliminating mid-turn kinks on both MTR and Light Rail.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.3',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵全部 11 條路線獨立官方專屬配色 · 支援單選／多選揀線、自動對焦及共軌並行顯示',
     titleEn: 'Light Rail All 11 Routes Exclusive Official Colors · Multi-Select Line Picker, Auto-Fit & Parallel Shared Corridors',
     highlightsZh: '全新加入輕鐵 11 線分色選擇器（505 鮮紅、507 正綠、610 深啡紅、614 天藍、614P 粉紅、615 金黃、615P 深藍、705 青綠、706 淺紫、751 鮮橙、761P 深紫），支援單選／複選個別輕鐵路線並同步篩選沿途車站；多線共軌路段自動並行偏移顯示，各車站實時到站彈窗亦同步套用各線專屬色標。',

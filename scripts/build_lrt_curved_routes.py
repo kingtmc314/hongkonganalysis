@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""
+Build exact curved per-route GeoJSON geometries for all 11 HK Light Rail routes
+by routing every consecutive station pair in `routeSequences` along the exact curved
+OSM Light Rail track graph already stored in `public/data/hk-light-rail.json`.
+"""
+import heapq
+import json
+import math
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LRT_PATH = ROOT / "public" / "data" / "hk-light-rail.json"
+
+ALL_LIGHT_RAIL_LINES = [
+    {"code": "505", "color": "#e60012", "zh": "505 三聖 ↔ 兆康", "en": "505 Sam Shing ↔ Siu Hong", "circular": False},
+    {"code": "507", "color": "#00a650", "zh": "507 屯門碼頭 ↔ 田景", "en": "507 Tuen Mun Ferry Pier ↔ Tin King", "circular": False},
+    {"code": "610", "color": "#6b1d18", "zh": "610 屯門碼頭 ↔ 元朗", "en": "610 Tuen Mun Ferry Pier ↔ Yuen Long", "circular": False},
+    {"code": "614", "color": "#00b5e2", "zh": "614 屯門碼頭 ↔ 元朗", "en": "614 Tuen Mun Ferry Pier ↔ Yuen Long", "circular": False},
+    {"code": "614P", "color": "#ec4899", "zh": "614P 屯門碼頭 ↔ 兆康", "en": "614P Tuen Mun Ferry Pier ↔ Siu Hong", "circular": False},
+    {"code": "615", "color": "#eab308", "zh": "615 屯門碼頭 ↔ 元朗", "en": "615 Tuen Mun Ferry Pier ↔ Yuen Long", "circular": False},
+    {"code": "615P", "color": "#004b87", "zh": "615P 屯門碼頭 ↔ 兆康", "en": "615P Tuen Mun Ferry Pier ↔ Siu Hong", "circular": False},
+    {"code": "705", "color": "#65a30d", "zh": "705 天水圍循環線 (逆)", "en": "705 Tin Shui Wai Circular (CCW)", "circular": True},
+    {"code": "706", "color": "#a855f7", "zh": "706 天水圍循環線 (順)", "en": "706 Tin Shui Wai Circular (CW)", "circular": True},
+    {"code": "751", "color": "#f97316", "zh": "751 友愛 ↔ 天逸", "en": "751 Yau Oi ↔ Tin Yat", "circular": False},
+    {"code": "761P", "color": "#6b21a8", "zh": "761P 天逸 ↔ 元朗", "en": "761P Tin Yat ↔ Yuen Long", "circular": False},
+]
+
+
+def dist_m(lon1, lat1, lon2, lat2):
+    dx = (lon2 - lon1) * 111320 * math.cos(math.radians((lat1 + lat2) * 0.5))
+    dy = (lat2 - lat1) * 110540
+    return math.hypot(dx, dy)
+
+
+def main():
+    data = json.loads(LRT_PATH.read_text(encoding="utf-8"))
+    tracks = data["tracks"]
+    stations = data["stations"]
+    seqs = data["routeSequences"]
+    st_by_id = {s["id"]: s for s in stations}
+
+    # 1. Build curved rail graph from all LineString/MultiLineString segments in `tracks`
+    # Merge nodes within 12m into shared graph nodes so parallel up/down rails & switches connect cleanly
+    GRID = 0.00014  # ~15m
+    node_coords = []
+    grid_buckets = {}
+    adj = []
+
+    def get_node(lon, lat):
+        gx, gy = int(lon / GRID), int(lat / GRID)
+        best_id = None
+        best_d = 18.0
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for nid in grid_buckets.get((gx + dx, gy + dy), ()):
+                    nlon, nlat = node_coords[nid]
+                    d = dist_m(lon, lat, nlon, nlat)
+                    if d < best_d:
+                        best_d = d
+                        best_id = nid
+        if best_id is not None:
+            return best_id
+        nid = len(node_coords)
+        node_coords.append((round(lon, 6), round(lat, 6)))
+        adj.append({})
+        grid_buckets.setdefault((gx, gy), []).append(nid)
+        return nid
+
+    def add_edge(u, v, w):
+        if u == v:
+            return
+        if v not in adj[u] or w < adj[u][v]:
+            adj[u][v] = w
+            adj[v][u] = w
+
+    raw_lines = []
+    for f in tracks.get("features", []):
+        geom = f["geometry"]
+        if geom["type"] == "LineString":
+            raw_lines.append(geom["coordinates"])
+        elif geom["type"] == "MultiLineString":
+            raw_lines.extend(geom["coordinates"])
+
+    for line in raw_lines:
+        prev_id = None
+        for lon, lat in line:
+            nid = get_node(lon, lat)
+            if prev_id is not None and prev_id != nid:
+                plon, plat = node_coords[prev_id]
+                w = dist_m(plon, plat, node_coords[nid][0], node_coords[nid][1])
+                add_edge(prev_id, nid, w)
+            prev_id = nid
+
+    # Stitch any remaining track gaps/switches up to 55m (e.g. road crossings or dual-track crossovers)
+    n_nodes = len(node_coords)
+    for i in range(n_nodes):
+        lon1, lat1 = node_coords[i]
+        gx, gy = int(lon1 / GRID), int(lat1 / GRID)
+        for dx in range(-4, 5):
+            for dy in range(-4, 5):
+                for j in grid_buckets.get((gx + dx, gy + dy), ()):
+                    if j <= i or j in adj[i]:
+                        continue
+                    lon2, lat2 = node_coords[j]
+                    d = dist_m(lon1, lat1, lon2, lat2)
+                    if d <= 55.0:
+                        # Small penalty so real rail edges are preferred over crossover jumps
+                        add_edge(i, j, d * 1.15)
+
+    print(f"Built curved Light Rail graph: {n_nodes} nodes, {sum(len(a) for a in adj)//2} edges")
+
+    def nearest_node(lon, lat):
+        best_id = None
+        best_d = 1e9
+        for i, (nlon, nlat) in enumerate(node_coords):
+            d = dist_m(lon, lat, nlon, nlat)
+            if d < best_d:
+                best_d = d
+                best_id = i
+        return best_id, best_d
+
+    st_node = {}
+    for s in stations:
+        nid, d = nearest_node(s["lng"], s["lat"])
+        st_node[s["id"]] = nid
+
+    def shortest_path(u, v):
+        if u == v:
+            return [u]
+        pq = [(0.0, u)]
+        dist = {u: 0.0}
+        prev = {}
+        while pq:
+            d, cur = heapq.heappop(pq)
+            if cur == v:
+                path = [v]
+                while cur in prev:
+                    cur = prev[cur]
+                    path.append(cur)
+                path.reverse()
+                return path
+            if d > dist.get(cur, 1e18):
+                continue
+            for nxt, w in adj[cur].items():
+                nd = d + w
+                if nd < dist.get(nxt, 1e18):
+                    dist[nxt] = nd
+                    prev[nxt] = cur
+                    heapq.heappush(pq, (nd, nxt))
+        return None
+
+    # 2. Route all 11 Light Rail lines along the exact curved rail graph
+    features = []
+    for line in ALL_LIGHT_RAIL_LINES:
+        code = line["code"]
+        dir_obj = seqs.get(code, {})
+        if line["circular"]:
+            ids = list(dir_obj.get("1", [])) + list(dir_obj.get("2", []))
+        else:
+            ids = list(dir_obj.get("1", []))
+            dir1_set = set(ids)
+            dir2 = dir_obj.get("2", [])
+            if any(sid not in dir1_set for sid in dir2):
+                ids = ids + list(dir2)
+
+        # Deduplicate consecutive identical station IDs
+        clean_ids = []
+        for sid in ids:
+            if not clean_ids or clean_ids[-1] != sid:
+                clean_ids.append(sid)
+
+        route_coords = []
+        for a_id, b_id in zip(clean_ids, clean_ids[1:]):
+            sa, sb = st_by_id.get(a_id), st_by_id.get(b_id)
+            if not sa or not sb:
+                continue
+            direct_d = dist_m(sa["lng"], sa["lat"], sb["lng"], sb["lat"])
+            path = shortest_path(st_node[a_id], st_node[b_id])
+            if path:
+                path_len = sum(
+                    dist_m(node_coords[u][0], node_coords[u][1], node_coords[v][0], node_coords[v][1])
+                    for u, v in zip(path, path[1:])
+                )
+            else:
+                path_len = 1e9
+
+            if path and path_len <= max(direct_d * 2.4, direct_d + 600):
+                seg_pts = [[round(node_coords[n][0], 5), round(node_coords[n][1], 5)] for n in path]
+            else:
+                seg_pts = [[round(sa["lng"], 5), round(sa["lat"], 5)], [round(sb["lng"], 5), round(sb["lat"], 5)]]
+
+            for pt in seg_pts:
+                if not route_coords or route_coords[-1] != pt:
+                    route_coords.append(pt)
+
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "code": code,
+                "color": line["color"],
+                "name_zh": f"輕鐵 {line['zh']}",
+                "name_en": f"Light Rail {line['en']}",
+            },
+            "geometry": {
+                "type": "LineString",
+                "coordinates": route_coords,
+            },
+        })
+        print(f"  {code:4s}: {len(clean_ids):2d} stations -> {len(route_coords):3d} curved rail vertices")
+
+    data["routeTracks"] = {"type": "FeatureCollection", "features": features}
+    LRT_PATH.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Updated {LRT_PATH.name} ({LRT_PATH.stat().st_size / 1024:.1f} KB) with 11 exact curved Light Rail routes!")
+
+
+if __name__ == "__main__":
+    main()
