@@ -1,11 +1,52 @@
-export const APP_VERSION = 'v4.0.0';
+export const APP_VERSION = 'v4.1.0';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.0.0',
+    version: 'v4.1.0',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全面核實康文署全港 26 個田徑運動場官方資料與實時封場 · 全站圖層重疊去重與分層修正 · 多選分類篩選 · 雙平台每小時自動數據同步',
+    titleEn: 'Official LCSD Verification for All 26 Athletics Sports Grounds + Live Closures · Layer Overlap Fixes · Multi-Select Filters · Hourly Live Data Sync',
+    highlightsZh: '直接對接康文署官方開放數據與場地通告，全面修正全港 26 個田徑運動場（25 個康文署＋啟德青年運動場）之跑道長度/線數、每週保養日、每日開放時間、電話地址及實時工程封場（九龍灣運動場、長洲運動場、元朗大球場）；同時修復圖層重疊問題、開放全站主要圖層多選分類篩選，並設立每小時自動同步工作流確保 Vercel 及 GitHub Pages 所有數據長期保持最新。',
+    highlightsEn: 'Verified all 26 HK athletics sports grounds (25 LCSD + Kai Tak Youth Sports Ground) against live LCSD Open Data & closure notices; resolved map layer overlaps via protectedPane and automatic deduplication; upgraded inline category filters to multi-select; added hourly GitHub Actions sync so both Vercel and GitHub Pages stay continuously updated.',
+    items: [
+      {
+        type: 'fix',
+        zh: '全港 26 個田徑運動場官方核實：補齊九龍仔、巴富街、銅鑼灣、兆麟及粉嶺遊樂場 5 個官方場地，修正全部錯誤每週保養日（如灣仔逢星期六、香港仔逢星期三及五下午、沙田/九龍灣逢星期三、城門谷/斧山道/小西灣/深水埗/大埔逢星期一）、跑道規格（和宜合道 300m 6線、長洲 250m 5線、啟德青年運動場 400m 9線）、個別開放時間及實時工程封場通告。',
+        en: 'Verified all 26 sports grounds from official LCSD APIs: fixed maintenance days, track specs (Wo Yi Hop 300m, Cheung Chau 250m, Kai Tak 400m 9-lane), exact per-ground hours, and live closure detection (Kowloon Bay, Cheung Chau, Yuen Long Stadium).',
+      },
+      {
+        type: 'feat',
+        zh: '多選分類篩選：受保護範圍框線、全港特色景點、燒烤場、大型活動、綠在區區及 8 大城建／運動設施圖層全部升級為「可多選」篩選模式，可同時勾選多個類別即時疊加檢視。',
+        en: 'Upgraded inline category filters to multi-select across Protected Areas, Attractions, BBQ Sites, Events, GREEN@COMMUNITY, and all 8 City Places & Sports Facilities layers.',
+      },
+      {
+        type: 'perf',
+        zh: '圖層重疊檢查與修復：受保護範圍多邊形移至專屬 protectedPane（z-index 425，高於分區底色、低於所有點位標記）；同時開啟運動設施＋田徑場／體育館時自動去除 132 個重複疊點；醫院急症室與專科門診同座標時自動微移避免遮擋。',
+        en: 'Eliminated layer overlaps: moved Protected Area polygons to dedicated protectedPane (z-index 425), auto-deduplicated 132 overlapping sports_facilities markers against sports_grounds/sports, and offset overlapping SOPC/Hospital pins.',
+      },
+      {
+        type: 'feat',
+        zh: '雙平台全自動數據持續更新：新增每小時自動同步工作流（refresh-data.yml）並擴充 deploy.yml，定時自動更新口岸、航班、停水、油價、盛事、燒烤場封閉狀態、康文署運動場封場及醫管局專科輪候，自動同步至 Vercel 及 GitHub Pages。',
+        en: 'Added hourly live data sync workflow (refresh-data.yml) and expanded deploy.yml so Border, Flights, Water, Fuel, Events, BBQ live status, LCSD Sports Grounds, and HA SOPC waits continuously update on both Vercel and GitHub Pages.',
+      },
+      {
+        type: 'feat',
+        zh: '重疊鐵路線自動並行顯示：機場快綫／東涌綫、觀塘綫／荃灣綫、港島綫／將軍澳綫等共軌路段按縮放級別實時計算像素法線偏移，並行並排清晰展示各條線路顏色。',
+        en: 'Zoom-aware pixel-space parallel rendering for shared MTR corridors (AEL+TCL, KTL+TWL, ISL+TKL) so overlapping railway lines stay cleanly separated side-by-side.',
+      },
+      {
+        type: 'fix',
+        zh: '機場巴士路線詳情點擊支援：於香港國際機場抽屜「巴士 (65)」分頁點擊任何城巴／龍運機場巴士路線即可開啟完整路線圖、沿途站點與實時到站，並支援一鍵返回機場頁面。',
+        en: 'Made all 65 airport bus routes in AirportDrawer clickable to open full route map, stops & live ETAs in RouteSearchDrawer with one-click return to Airport.',
+      },
+    ],
+  },
+  {
+    version: 'v4.0.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全港受保護範圍真實邊界框線（228 區）· 75 座山峰 · 306 個特色景點 · 198 個燒烤場實時狀況 · 已恢復供水供電自動消警及系統排版優化',
     titleEn: 'HK Protected Area Boundary Frames (228) · 75 Peaks · 306 Attractions · 198 BBQ Sites Live Status · Auto-Clear Restored Water/Power Alerts & Layout Polish',
     highlightsZh: '全新引入 4 大全港郊野與旅遊圖層：228 個附帶真實彩色邊界框線的受保護範圍（25 個郊野公園、8 個聯合國世界地質公園景區、9 個海岸公園／保護區、12 個加強保育地點、174 個法定古蹟官方多邊形範圍）、75 座香港山峰海拔及難度、306 個全港特色景點（7 大分類）及 198 個漁護署／康文署燒烤場實時開放／封閉狀況；同步過濾已恢復供水供電的過期警報，並全面理順手機頂欄標題截斷、圖例大小與介面排版。',

@@ -39,6 +39,7 @@ import {
   ATTRACTION_CATS,
   PROTECTED_AREA_CATS,
   getPeakElevationMeta,
+  matchesMultiFilter,
 } from '../data/exploreMeta';
 import { REGION_BY_ID } from '../data/hkData';
 import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
@@ -48,6 +49,7 @@ import { formatStatusPopupHtml, getClinicLiveStatus, getFacilityOpenStatus } fro
 import { getBusRouteFare, getFerryFare, LIGHT_RAIL_FARE, TRAM_FARE } from '../utils/transportFares';
 import { advanceVehiclesTick, estimateAllLiveVehicles } from '../utils/vehicleEstimator';
 import { createShapeMarker } from '../utils/canvasShapeMarker';
+import { buildParallelMtrGeoJson } from '../utils/parallelTracks';
 import {
   METRICS,
   METRIC_BY_KEY,
@@ -452,6 +454,7 @@ export default function HKMapCanvas({
       ['landsdLabelPane', 340, 'none'],
       ['mtrTrackPane', 420, 'auto'],
       ['subdistrictPane', 440, 'auto'],
+      ['protectedPane', 425, 'auto'],
       ['poiPane', 450, 'auto'],
       ['carparkPane', 455, 'auto'],
       ['poiBadgePane', 465, 'auto'],
@@ -835,27 +838,35 @@ export default function HKMapCanvas({
         }
       : null;
 
-    if (filteredMtrGeo?.features?.length) {
+    const trackSubGroup = L.layerGroup().addTo(group);
+    const renderMtrTracks = () => {
+      trackSubGroup.clearLayers();
+      if (!filteredMtrGeo?.features?.length) return null;
+      const parallelGeo =
+        activeLineSet.size > 1
+          ? buildParallelMtrGeoJson(filteredMtrGeo, map, 4.4)
+          : filteredMtrGeo;
+
       // Crisp white halo casing so colored tracks sit cleanly over LandsD basemap
-      L.geoJSON(filteredMtrGeo, {
+      L.geoJSON(parallelGeo, {
         pane: 'mtrTrackPane',
         style: () => ({
           color: '#ffffff',
-          weight: activeLineSet.size === 1 ? 7 : 5.5,
-          opacity: 0.78,
+          weight: activeLineSet.size === 1 ? 7 : 5.4,
+          opacity: 0.82,
           lineCap: 'round',
           lineJoin: 'round',
         }),
         interactive: false,
-      }).addTo(group);
+      }).addTo(trackSubGroup);
 
-      // Exact curved official MTR tracks
-      const trackLayer = L.geoJSON(filteredMtrGeo, {
+      // Exact curved official MTR tracks (parallel side-by-side on shared corridors)
+      return L.geoJSON(parallelGeo, {
         pane: 'mtrTrackPane',
         style: (feature) => ({
           color: feature.properties.color || '#0f172a',
-          weight: activeLineSet.size === 1 ? 4.4 : 3.3,
-          opacity: 0.94,
+          weight: activeLineSet.size === 1 ? 4.4 : 3.2,
+          opacity: 0.96,
           lineCap: 'round',
           lineJoin: 'round',
         }),
@@ -865,14 +876,22 @@ export default function HKMapCanvas({
             { sticky: true }
           );
         },
-      }).addTo(group);
+      }).addTo(trackSubGroup);
+    };
 
+    const initialTrackLayer = renderMtrTracks();
+    const onZoomForParallel = () => {
+      if (activeLineSet.size > 1) renderMtrTracks();
+    };
+    map.on('zoomend', onZoomForParallel);
+
+    if (initialTrackLayer) {
       if (activeLineSet.size === 1) {
         const singleCode = activeLineCodes[0];
         if (lastFitMtrSingleRef.current !== singleCode) {
           lastFitMtrSingleRef.current = singleCode;
           try {
-            map.fitBounds(trackLayer.getBounds(), { padding: [56, 56], maxZoom: 14 });
+            map.fitBounds(initialTrackLayer.getBounds(), { padding: [56, 56], maxZoom: 14 });
           } catch {
             // ignore invalid bounds
           }
@@ -958,6 +977,10 @@ export default function HKMapCanvas({
 
     group.addTo(map);
     mtrLayerRef.current = group;
+
+    return () => {
+      map.off('zoomend', onZoomForParallel);
+    };
   }, [overlays.mtr, mtrGeoJson, selectedMtrStation, selectedMtrLines, isZh, measureMode, onSelectMtrStation]);
 
   // Live HKO Weather Stations Overlay
@@ -3369,6 +3392,11 @@ export default function HKMapCanvas({
       const zoom = map.getZoom();
       const cap = zoom >= 15 ? 3200 : zoom >= 14 ? 2200 : zoom >= 13 ? 1300 : 750;
 
+      const sgNamesSet =
+        overlays.sports_grounds && fitnessData?.sports_grounds?.length
+          ? new Set(fitnessData.sports_grounds.map((s) => s.name_zh))
+          : null;
+
       activeLayers.forEach((layerKey) => {
         const cfg = LAYER_CFG[layerKey];
         const rawList = cityPlacesData[layerKey] || [];
@@ -3378,8 +3406,13 @@ export default function HKMapCanvas({
         const filtered = [];
         for (let i = 0; i < rawList.length; i++) {
           const it = rawList[i];
-          if (catFilter !== 'all' && it.cat !== catFilter) continue;
+          if (!matchesMultiFilter(catFilter, it.cat)) continue;
           if (ocFilter !== 'all' && String(it.oc ?? 0) !== ocFilter) continue;
+          // Prevent overlapping duplicate dots when dedicated Sports Grounds or Sports Centres layers are ON
+          if (layerKey === 'sports_facilities') {
+            if (sgNamesSet && sgNamesSet.has(it.zh)) continue;
+            if (overlays.sports && it.cat === 'sports_centre') continue;
+          }
           if (cfg.viewportBound && !bounds.contains([it.lat, it.lng])) continue;
           filtered.push(it);
         }
@@ -3477,6 +3510,9 @@ export default function HKMapCanvas({
     overlays.welfare,
     overlays.gov_orgs,
     overlays.sports_facilities,
+    overlays.sports_grounds,
+    overlays.sports,
+    fitnessData,
     cityPlacesData,
     cityPlaceFilters,
     isZh,
@@ -3534,9 +3570,7 @@ export default function HKMapCanvas({
     const group = L.layerGroup().addTo(map);
     eventsLayerRef.current = group;
 
-    const filtered = eventCatFilter && eventCatFilter !== 'all'
-      ? list.filter((ev) => ev.cat === eventCatFilter)
-      : list;
+    const filtered = list.filter((ev) => matchesMultiFilter(eventCatFilter, ev.cat));
 
     // Group events by venue coordinate so overlapping venue events produce one rich clickable marker
     const byVenue = new Map();
@@ -3691,7 +3725,7 @@ export default function HKMapCanvas({
       const shapeByCat = { station: 'hexagon', store: 'house', spot: 'triangle', smart_bin: 'roundedRect' };
       const rByCat = { station: 8, store: 6.8, spot: 6.2, smart_bin: 5.2 };
       (greenRecyclingData.green_items || []).forEach((it) => {
-        if (greenCatFilter && greenCatFilter !== 'all' && it.cat !== greenCatFilter) return;
+        if (!matchesMultiFilter(greenCatFilter, it.cat)) return;
         const st = getGreenNextRecyclingStatus(it, now);
         if (greenTodayOnly && !st?.isToday) return;
 
@@ -3840,10 +3874,19 @@ export default function HKMapCanvas({
       clusterById[c.id] = c;
     });
 
+    const hospCoords = overlays.hospitals
+      ? (liveData?.hospitals || []).map((h) => [h.lat, h.lng])
+      : [];
+
     sopcData.clinics.forEach((cln) => {
       if (!Number.isFinite(cln.lat) || !Number.isFinite(cln.lng)) return;
       const cl = clusterById[cln.clusterId];
-      const m = L.circleMarker([cln.lat, cln.lng], {
+      // Offset marker slightly if overlapping a public hospital A&E pin so both remain clickable
+      const overlapsHosp = hospCoords.some(
+        ([hLat, hLng]) => Math.abs(hLat - cln.lat) < 0.0004 && Math.abs(hLng - cln.lng) < 0.0004
+      );
+      const drawLng = overlapsHosp ? cln.lng + 0.00028 : cln.lng;
+      const m = L.circleMarker([cln.lat, drawLng], {
         pane: 'poiPane',
         radius: 6.5,
         color: '#ffffff',
@@ -3877,7 +3920,7 @@ export default function HKMapCanvas({
         sopcLayerRef.current = null;
       }
     };
-  }, [overlays.sopc_clinics, sopcData, isZh]);
+  }, [overlays.sopc_clinics, overlays.hospitals, liveData, sopcData, isZh]);
 
   // Protected Areas with Real Polygon Boundary Frames (25 Country Parks, 8 Geopark, 9 Marine Parks, 12 Conservation, 174 Declared Monuments)
   useEffect(() => {
@@ -3889,16 +3932,14 @@ export default function HKMapCanvas({
     }
     if (!overlays.protected_areas || !protectedAreasGeo?.features?.length) return;
 
-    const filteredFeatures = protectedAreasGeo.features.filter((f) => {
-      if (protectedCatFilter && protectedCatFilter !== 'all') {
-        return f.properties?.cat === protectedCatFilter;
-      }
-      return true;
-    });
+    const filteredFeatures = protectedAreasGeo.features.filter((f) =>
+      matchesMultiFilter(protectedCatFilter, f.properties?.cat)
+    );
 
     const geoLayer = L.geoJSON(
       { type: 'FeatureCollection', features: filteredFeatures },
       {
+        pane: 'protectedPane',
         style: (feature) => {
           const meta = PROTECTED_AREA_CATS[feature.properties?.cat] || PROTECTED_AREA_CATS.country_park;
           return {
@@ -4030,7 +4071,7 @@ export default function HKMapCanvas({
 
     peaksAttractionsData.attractions.forEach((at) => {
       if (!Number.isFinite(at.lat) || !Number.isFinite(at.lng)) return;
-      if (attractionCatFilter && attractionCatFilter !== 'all' && at.cat !== attractionCatFilter) return;
+      if (!matchesMultiFilter(attractionCatFilter, at.cat)) return;
       const cm = ATTRACTION_CATS[at.cat] || ATTRACTION_CATS.landmark;
       const m = L.circleMarker([at.lat, at.lng], {
         pane: 'poiPane',
@@ -4080,12 +4121,18 @@ export default function HKMapCanvas({
     const group = L.layerGroup().addTo(map);
     bbqSitesLayerRef.current = group;
 
+    const selected = Array.isArray(bbqCatFilter)
+      ? bbqCatFilter
+      : bbqCatFilter && bbqCatFilter !== 'all'
+        ? [bbqCatFilter]
+        : [];
+    const statusSel = selected.filter((k) => k === 'open' || k === 'closed');
+    const opSel = selected.filter((k) => k === 'afcd' || k === 'lcsd');
+
     bbqSitesData.items.forEach((site) => {
       if (!Number.isFinite(site.lat) || !Number.isFinite(site.lng)) return;
-      if (bbqCatFilter === 'open' && site.status !== 'open') return;
-      if (bbqCatFilter === 'closed' && site.status !== 'closed') return;
-      if (bbqCatFilter === 'afcd' && site.cat !== 'afcd') return;
-      if (bbqCatFilter === 'lcsd' && site.cat !== 'lcsd') return;
+      if (statusSel.length > 0 && !statusSel.includes(site.status)) return;
+      if (opSel.length > 0 && !opSel.includes(site.cat)) return;
 
       const isClosed = site.status === 'closed';
       const fillColor = isClosed ? '#dc2626' : site.cat === 'lcsd' ? '#0284c7' : '#16a34a';

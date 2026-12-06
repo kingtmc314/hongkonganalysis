@@ -1,0 +1,51 @@
+name: Scheduled Live Data Sync (Vercel + GitHub)
+
+on:
+  schedule:
+    # Hourly live sync (24x/day — keeps both Vercel & GitHub main continuously fresh)
+    - cron: '15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: 'live-data-sync'
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Refresh All Live Feeds (Border, Flights, WSD Water, Fuel, Events, BBQ Status, LCSD Sports Grounds)
+        run: |
+          python3 scripts/fetch_border_and_flights.py || true
+          python3 scripts/fetch_city_feeds.py || true
+          python3 scripts/fetch_hk_events.py || true
+          python3 scripts/build_hk_bbq_sites.py || true
+          python3 scripts/build_hk_sports_grounds.py || true
+
+      - name: Daily Refresh of HA SOPC Waiting Times (03:15 HKT / 19:15 UTC)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.schedule, '15 *')
+        run: |
+          HOUR=$(date -u +%H)
+          if [ "$HOUR" = "19" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 scripts/build_hk_sopc_waiting.py || true
+          fi
+
+      - name: Commit & Push Updated Live Data Snapshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet public/data/; then
+            git add public/data/
+            git commit -m "chore(data): scheduled live refresh ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+            git push origin HEAD:main
+          else
+            echo "No live data changes detected."
+          fi

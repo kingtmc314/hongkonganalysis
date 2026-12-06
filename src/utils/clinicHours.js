@@ -5,11 +5,12 @@ export function getHktNow() {
   const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
   const hkt = new Date(utcMs + 8 * 3600000);
   const day = hkt.getDay(); // 0=Sun, 1=Mon ... 6=Sat
+  const date = hkt.getDate(); // 1-31
   const month = hkt.getMonth() + 1; // 1-12
   const mins = hkt.getHours() * 60 + hkt.getMinutes();
   const hh = String(hkt.getHours()).padStart(2, '0');
   const mm = String(hkt.getMinutes()).padStart(2, '0');
-  return { day, month, mins, timeStr: `${hh}:${mm}` };
+  return { day, date, month, mins, timeStr: `${hh}:${mm}` };
 }
 
 function inRange(mins, startH, startM, endH, endM) {
@@ -44,27 +45,29 @@ const KNOWN_MAINTENANCE_OVERRIDES = [
   },
 ];
 
-// Official LCSD Sports Grounds Weekly Maintenance Days (0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri)
-// On maintenance days, LCSD running tracks & grass pitches close for turf/track upkeep.
+// Official LCSD Sports Grounds Weekly Maintenance Days (verified from LCSD facility-sg.json)
 const LCSD_TRACK_MAINT_DAYS = [
-  { pattern: /灣仔運動場|Wan Chai Sports/i, day: 1, dayZh: '逢星期一', dayEn: 'Every Mon' },
-  { pattern: /香港仔運動場|Aberdeen Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
-  { pattern: /小西灣運動場|Siu Sai Wan Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
-  { pattern: /九龍灣運動場|Kowloon Bay Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
-  { pattern: /斧山道運動場|Hammer Hill Road Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
-  { pattern: /深水埗運動場|Sham Shui Po Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
+  { pattern: /灣仔運動場|Wan Chai Sports/i, day: 6, dayZh: '逢星期六', dayEn: 'Every Sat' },
+  { pattern: /香港仔運動場|Aberdeen Sports/i, day: 3, dayZh: '逢星期三全日、星期五14:00起', dayEn: 'Every Wed & Fri from 2pm' },
+  { pattern: /小西灣運動場|Siu Sai Wan Sports/i, day: 1, dayZh: '逢星期一 08:00–17:00', dayEn: 'Every Mon 8am–5pm' },
+  { pattern: /九龍灣運動場|Kowloon Bay Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
+  { pattern: /斧山道運動場|Hammer Hill Road Sports/i, day: 1, dayZh: '逢星期一全日', dayEn: 'Every Mon' },
+  { pattern: /深水埗運動場|Sham Shui Po Sports/i, day: 1, dayZh: '逢星期一 09:00–17:00', dayEn: 'Every Mon 9am–5pm' },
   { pattern: /九龍仔運動場|Kowloon Tsai Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
+  { pattern: /巴富街運動場|Perth Street Sports/i, day: 1, dayZh: '逢星期一', dayEn: 'Every Mon' },
   { pattern: /青衣運動場|Tsing Yi Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
   { pattern: /葵涌運動場|Kwai Chung Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
-  { pattern: /城門谷運動場|Shing Mun Valley Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
-  { pattern: /沙田運動場|Sha Tin Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /和宜合道運動場|Wo Yi Hop Road Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /城門谷運動場|Shing Mun Valley Sports/i, day: 1, dayZh: '逢星期一', dayEn: 'Every Mon' },
+  { pattern: /沙田運動場|Sha Tin Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
   { pattern: /馬鞍山運動場|Ma On Shan Sports/i, day: 2, dayZh: '逢星期二', dayEn: 'Every Tue' },
-  { pattern: /大埔運動場|Tai Po Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /大埔運動場|Tai Po Sports/i, day: 1, dayZh: '逢星期一 12:00–15:00', dayEn: 'Every Mon 12pm–3pm' },
   { pattern: /北區運動場|North District Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
-  { pattern: /將軍澳運動場|Tseung Kwan O Sports/i, day: 1, dayZh: '逢星期一', dayEn: 'Every Mon' },
-  { pattern: /屯門鄧肇堅運動場|Tuen Mun Tang Shiu Kin/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
-  { pattern: /元朗大球場|Yuen Long Stadium/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
-  { pattern: /天水圍運動場|Tin Shui Wai Sports/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /粉嶺遊樂場|Fanling Recreation/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /西貢鄧肇堅運動場|Sai Kung Tang Shiu Kin/i, day: 4, dayZh: '逢星期四', dayEn: 'Every Thu' },
+  { pattern: /將軍澳運動場|Tseung Kwan O Sports/i, day: 1, dayZh: '主場逢星期一、副場逢星期五', dayEn: 'Main: Mon / Secondary: Fri' },
+  { pattern: /屯門鄧肇堅運動場|Tuen Mun Tang Shiu Kin/i, day: 1, dayZh: '逢星期一、每月第2及4個星期四', dayEn: 'Every Mon & 2nd/4th Thu' },
+  { pattern: /兆麟運動場|Siu Lun Sports/i, day: 3, dayZh: '逢星期三', dayEn: 'Every Wed' },
 ];
 
 function buildResult(isOpen, hoursZh, hoursEn, lang, openLabelZh = '現正營業', closedLabelZh = '現已休息', extra = {}) {
@@ -154,15 +157,15 @@ export function getClinicLiveStatus(clinic, lang = 'zh') {
  * Universal real-time open/closed & maintenance evaluator for ALL Hong Kong facility layers.
  */
 export function getFacilityOpenStatus(category, item = {}, lang = 'zh') {
-  const { day, month, mins } = getHktNow();
+  const { day, date, month, mins } = getHktNow();
   const name = `${item?.name_zh || item?.zh || ''} ${item?.name_en || item?.en || ''}`;
 
   // 1. Check explicit item-level status overrides (e.g. maintenance / closed / seasonal)
   if (item?.status === 'maintenance' || item?.status === 'closed') {
     return buildResult(
       false,
-      item.hours || '暫停開放（維修/工程中）',
-      item.hours || 'Temporarily closed for works',
+      item.hours_zh || item.hours || '暫停開放（維修/工程中）',
+      item.hours_en || item.hours || 'Temporarily closed for works',
       lang,
       '',
       '',
@@ -179,17 +182,17 @@ export function getFacilityOpenStatus(category, item = {}, lang = 'zh') {
   if (item?.status === 'seasonal') {
     return buildResult(
       true,
-      item.hours || '部分開放',
-      item.hours || 'Partially open',
+      item.hours_zh || item.hours || '部分開放',
+      item.hours_en || item.hours || 'Partially open',
       lang,
       '部分開放',
       '暫停開放',
       {
         statusType: 'seasonal',
-        labelZh: '分階段開放／請查詢',
-        labelEn: 'Phased / Check Official',
-        noticeZh: item.statusNoteZh || '部分設施分階段開放或受季節影響',
-        noticeEn: item.statusNoteEn || 'Phased opening or seasonal schedule applies',
+        labelZh: '部分設施維修／請留意',
+        labelEn: 'Partial / Check Official',
+        noticeZh: item.statusNoteZh || '部分設施分階段開放或受維修工程影響',
+        noticeEn: item.statusNoteEn || 'Partial maintenance or seasonal schedule applies',
       }
     );
   }
@@ -247,31 +250,65 @@ export function getFacilityOpenStatus(category, item = {}, lang = 'zh') {
       return buildResult(true, '24 小時全年無休營業', 'Open 24/7 All Year', lang, '24h 營業');
 
     case 'sports_grounds': {
-      // Check official LCSD weekly maintenance day!
-      const maint = LCSD_TRACK_MAINT_DAYS.find(m => m.pattern.test(name));
-      if (maint && maint.day === day) {
+      const hoursZh = item.hours_zh || '每日 06:30–22:30';
+      const hoursEn = item.hours_en || 'Daily 06:30–22:30';
+      const maintZh = item.maint_zh || '';
+      const maintEn = item.maint_en || '';
+      const rule = item.maintRule;
+      const nthOfMonth = Math.ceil(date / 7);
+
+      let inMaintNow = false;
+      if (rule) {
+        if (Array.isArray(rule.weekdays) && rule.weekdays.includes(day)) {
+          if (Array.isArray(rule.partialHours) && rule.partialHours.length === 2) {
+            inMaintNow = mins >= rule.partialHours[0] && mins < rule.partialHours[1];
+          } else {
+            inMaintNow = true;
+          }
+        }
+        if (!inMaintNow && Array.isArray(rule.nthRules)) {
+          for (const nr of rule.nthRules) {
+            if (nr.weekday === day && nr.nths.includes(nthOfMonth) && mins >= nr.startMin && mins < nr.endMin) {
+              inMaintNow = true;
+              break;
+            }
+          }
+        }
+      } else {
+        const fallbackMaint = LCSD_TRACK_MAINT_DAYS.find(m => m.pattern.test(name));
+        if (fallbackMaint && fallbackMaint.day === day) inMaintNow = true;
+      }
+
+      if (inMaintNow) {
         return buildResult(
           false,
-          `每日 06:30–22:30（${maint.dayZh}為每週定期保養日）`,
-          `Daily 06:30–22:30 (${maint.dayEn} Weekly Maintenance)`,
+          `${hoursZh}（保養日：${maintZh || '每週定期保養'}）`,
+          `${hoursEn} (Maint: ${maintEn || 'Weekly maintenance'})`,
           lang,
           '',
           '',
           {
             statusType: 'maintenance',
-            labelZh: '今日定期保養日',
-            labelEn: 'Weekly Maintenance Day',
-            noticeZh: `康文署每週草地及跑道保養日（${maint.dayZh}），跑道通常暫停開放，建議轉往附近海濱長廊或查閱康文署公布`,
-            noticeEn: `LCSD weekly turf/track maintenance (${maint.dayEn}); track usually closed to public`,
+            labelZh: '現正定期保養',
+            labelEn: 'Scheduled Maintenance',
+            noticeZh: `康文署官方定期保養時段（${maintZh}），跑道或場地暫停開放；出發前請查閱康文署緩跑開放時間表`,
+            noticeEn: `Official LCSD maintenance (${maintEn}); check LCSD jogging schedule before visiting`,
           }
         );
       }
-      const maintNoteZh = maint ? `（${maint.dayZh}定期保養）` : '（每週設一日保養日）';
-      const maintNoteEn = maint ? ` (${maint.dayEn} maint.)` : ' (Weekly maint. day applies)';
+
+      const openMin = Number.isFinite(item.openMin) ? item.openMin : 390;
+      let closeMin = Number.isFinite(item.closeMin) ? item.closeMin : 1350;
+      if (item.seasonalHours) {
+        closeMin = (month >= 5 && month <= 10) ? 1110 : 1080;
+      }
+      const isOpenNow = mins >= openMin && mins < closeMin;
+      const maintTagZh = maintZh && maintZh !== '不適用' ? ` · 保養日：${maintZh}` : '';
+      const maintTagEn = maintEn && maintEn !== 'Not applicable' ? ` · Maint: ${maintEn}` : '';
       return buildResult(
-        inRange(mins, 6, 30, 22, 30),
-        `每日 06:30–22:30${maintNoteZh}`,
-        `Daily 06:30–22:30${maintNoteEn}`,
+        isOpenNow,
+        `${hoursZh}${maintTagZh}`,
+        `${hoursEn}${maintTagEn}`,
         lang,
         '現正開放'
       );

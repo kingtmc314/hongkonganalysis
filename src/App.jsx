@@ -322,7 +322,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetch('./data/hk-fitness-running.json?v=4')
+    fetch('./data/hk-fitness-running.json?v=5')
       .then((r) => r.json())
       .then((data) => setFitnessData(data))
       .catch((err) => console.error('Failed to load fitness/running dataset:', err));
@@ -660,6 +660,11 @@ export default function App() {
                   : `${MTR_STATIONS[selectedMtrStation].name_en} Stn`
                 : selectedMtrStation,
             }
+          : showAirportDrawer
+          ? {
+              type: 'airport',
+              label: lang === 'zh' ? '香港國際機場' : 'HK Intl Airport',
+            }
           : null);
       closeAllDrawers();
       setRouteReturnContext(returnCtx);
@@ -667,7 +672,7 @@ export default function App() {
       setShowRouteSearchDrawer(true);
       setActiveView('map');
     },
-    [closeAllDrawers, selectedPoi, selectedMtrStation, lang]
+    [closeAllDrawers, selectedPoi, selectedMtrStation, showAirportDrawer, lang]
   );
 
   const handleReturnFromRoute = useCallback(() => {
@@ -687,6 +692,9 @@ export default function App() {
       setSelectedMtrStation(ctx.stationCode);
       const st = MTR_STATIONS[ctx.stationCode];
       if (st) setFlyTarget({ center: [st.lat, st.lng], zoom: 14, ts: Date.now() });
+    } else if (ctx?.type === 'airport') {
+      setShowAirportDrawer(true);
+      setFlyTarget({ center: [22.3145, 113.9365], zoom: 14, ts: Date.now() });
     }
   }, [routeReturnContext]);
 
@@ -1620,6 +1628,7 @@ export default function App() {
               onRefreshFlights={refreshFlightsData}
               onFocusPoi={handleFocusPoi}
               onSelectMtrStation={handleSelectMtrStation}
+              onInspectRoute={handleInspectRoute}
               onOpenBorderDrawer={handleOpenBorderDrawer}
               onSimulateLocation={handleSimulateLocation}
               onClose={() => setShowAirportDrawer(false)}

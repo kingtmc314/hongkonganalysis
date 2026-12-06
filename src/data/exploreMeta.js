@@ -86,3 +86,24 @@ export function getPeakElevationMeta(ele) {
   }
   return { color: '#15803d', tierZh: '入門山岳 (<400m)', tierEn: 'Low Peak (<400m)' };
 }
+
+export function matchesMultiFilter(filterVal, itemVal) {
+  if (!filterVal || filterVal === 'all') return true;
+  if (Array.isArray(filterVal)) return filterVal.length === 0 || filterVal.includes(itemVal);
+  return filterVal === itemVal;
+}
+
+export function toggleMultiFilter(prev, key) {
+  if (key === 'all') return [];
+  const arr = Array.isArray(prev) ? prev : (prev && prev !== 'all' ? [prev] : []);
+  return arr.includes(key) ? arr.filter((k) => k !== key) : [...arr, key];
+}
+
+export function isMultiSelected(filterVal, key) {
+  if (key === 'all') {
+    return !filterVal || filterVal === 'all' || (Array.isArray(filterVal) && filterVal.length === 0);
+  }
+  if (Array.isArray(filterVal)) return filterVal.includes(key);
+  return filterVal === key;
+}
+

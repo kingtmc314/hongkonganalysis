@@ -50,6 +50,7 @@ export default function AirportDrawer({
   onRefreshFlights,
   onFocusPoi,
   onSelectMtrStation,
+  onInspectRoute,
   onOpenBorderDrawer,
   onSimulateLocation,
   onClose,
@@ -571,8 +572,21 @@ export default function AirportDrawer({
                 const isOvernightRoute = b.cat === 'N';
                 const isTungChungShuttle = b.cat === 'S' && b.route !== 'S52';
 
+                const openBusRouteDetails = () => {
+                  onInspectRoute?.({
+                    op: isCtb ? 'ctb' : 'kmb',
+                    route: b.route,
+                    preferredDest: isZh ? b.destZh : b.destEn,
+                  });
+                };
+
                 return (
-                  <div key={b.route} className="transport-card">
+                  <div
+                    key={b.route}
+                    className="transport-card"
+                    onClick={onInspectRoute ? openBusRouteDetails : undefined}
+                    style={{ cursor: onInspectRoute ? 'pointer' : 'default' }}
+                  >
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                         <span
@@ -618,16 +632,34 @@ export default function AirportDrawer({
                         </span>
                       )}
 
-                      {isTungChungShuttle && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          style={{ padding: '1px 6px', fontSize: 10 }}
-                          onClick={() => onSelectMtrStation('TUC')}
-                        >
-                          🚆 {isZh ? '轉東涌站港鐵 ›' : 'Tung Chung MTR ›'}
-                        </button>
-                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 'auto' }}>
+                        {isTungChungShuttle && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ padding: '1px 6px', fontSize: 10 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectMtrStation('TUC');
+                            }}
+                          >
+                            🚆 {isZh ? '轉東涌站港鐵 ›' : 'Tung Chung MTR ›'}
+                          </button>
+                        )}
+                        {onInspectRoute && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ padding: '2px 7px', fontSize: 10.2, fontWeight: 700, color: '#0369a1', borderColor: '#bae6fd', background: '#f0f9ff' }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openBusRouteDetails();
+                            }}
+                          >
+                            🗺️ {isZh ? '路線/站點詳情 ›' : 'Route & Stops ›'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

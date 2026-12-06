@@ -38,6 +38,8 @@ import {
   ATTRACTION_CATS,
   BBQ_FILTER_OPTS,
   PROTECTED_AREA_CATS,
+  isMultiSelected,
+  toggleMultiFilter,
 } from '../data/exploreMeta';
 import { GREEN_CATS } from '../data/greenRecyclingMeta';
 import { REGIONS } from '../data/hkData';
@@ -113,7 +115,7 @@ const HUB_LAYERS = {
     { key: 'water_free', zh: '免費飲水機 / 加水站 (353)', en: 'Free Water Stations (353)', dot: '#0284c7' },
     { key: 'water_paid', zh: '付款智能加水站 (16)', en: 'Paid Water Refill (16)', dot: '#4f46e5' },
     { key: 'fitness_247', zh: '24/7 Fitness 官方全港分店 (160)', en: '24/7 Fitness Official HK (160)', dot: '#111827' },
-    { key: 'sports_grounds', zh: '田徑運動場 400m (含保養日提示)', en: 'Sports Grounds 400m (Maint. Alerts)', dot: '#dc2626' },
+    { key: 'sports_grounds', zh: '田徑運動場 (26 · 康文署核實開放/保養/封閉)', en: 'Athletics Sports Grounds (26 · Verified LCSD)', dot: '#dc2626', live: true },
     { key: 'sports', zh: '康文署體育館 (200)', en: 'LCSD Sports Centres (200)', dot: '#0891b2' },
     { key: 'sports_lockers', zh: '運動用 Locker / 淋浴站 (71)', en: 'Sports Lockers & Showers (71)', dot: '#7c3aed' },
   ],
@@ -1538,7 +1540,7 @@ export default function LeftControlPanel({
                     );
                   })()}
 
-                  {/* Inline Category Filter for Major Events */}
+                  {/* Inline Category Filter for Major Events (Multi-Select) */}
                   {item.key === 'events' && overlays.events && (
                     <div
                       style={{
@@ -1550,25 +1552,25 @@ export default function LeftControlPanel({
                       }}
                     >
                       <div style={{ fontSize: 10.2, fontWeight: 700, color: '#be185d', marginBottom: 4 }}>
-                        🎪 {isZh ? '活動類別篩選（地圖即時同步）' : 'Event Category Filter'}
+                        🎪 {isZh ? '活動類別篩選（可多選 · 即時同步）' : 'Event Category Filter (Multi-select)'}
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
                         <button
                           type="button"
-                          onClick={() => setEventCatFilter?.('all')}
-                          className={`chip-pill ${(eventCatFilter || 'all') === 'all' ? 'active' : ''}`}
+                          onClick={() => setEventCatFilter?.([])}
+                          className={`chip-pill ${isMultiSelected(eventCatFilter, 'all') ? 'active' : ''}`}
                           style={{ padding: '1px 6px', fontSize: 10 }}
                         >
                           {isZh ? `全部 (${eventsData?.total || 0})` : `All (${eventsData?.total || 0})`}
                         </button>
                         {Object.entries(EVENT_CATS).map(([ck, cm]) => {
-                          const active = eventCatFilter === ck;
+                          const active = isMultiSelected(eventCatFilter, ck);
                           const cnt = eventsData?.counts?.[ck] || 0;
                           return (
                             <button
                               key={ck}
                               type="button"
-                              onClick={() => setEventCatFilter?.(ck)}
+                              onClick={() => setEventCatFilter?.((p) => toggleMultiFilter(p, ck))}
                               style={{
                                 padding: '1px 6px',
                                 borderRadius: 999,
@@ -1588,7 +1590,7 @@ export default function LeftControlPanel({
                     </div>
                   )}
 
-                  {/* Inline Category Filter for Protected Areas Polygon Frames */}
+                  {/* Inline Category Filter for Protected Areas Polygon Frames (Multi-Select) */}
                   {item.key === 'protected_areas' && overlays.protected_areas && (
                     <div
                       style={{
@@ -1600,24 +1602,24 @@ export default function LeftControlPanel({
                       }}
                     >
                       <div style={{ fontSize: 10.2, fontWeight: 700, color: '#15803d', marginBottom: 4 }}>
-                        🗺️ {isZh ? '受保護範圍框線分類（點擊篩選）' : 'Protected Area Boundary Filter'}
+                        🗺️ {isZh ? '受保護範圍框線分類（可多選）' : 'Protected Area Filter (Multi-select)'}
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
                         <button
                           type="button"
-                          onClick={() => setProtectedCatFilter?.('all')}
-                          className={`chip-pill ${(protectedCatFilter || 'all') === 'all' ? 'active' : ''}`}
+                          onClick={() => setProtectedCatFilter?.([])}
+                          className={`chip-pill ${isMultiSelected(protectedCatFilter, 'all') ? 'active' : ''}`}
                           style={{ padding: '1px 6px', fontSize: 10 }}
                         >
                           {isZh ? `全部 (${protectedAreasGeo?.features?.length || 228})` : `All (${protectedAreasGeo?.features?.length || 228})`}
                         </button>
                         {Object.entries(PROTECTED_AREA_CATS).map(([ck, cm]) => {
-                          const active = protectedCatFilter === ck;
+                          const active = isMultiSelected(protectedCatFilter, ck);
                           return (
                             <button
                               key={ck}
                               type="button"
-                              onClick={() => setProtectedCatFilter?.(active ? 'all' : ck)}
+                              onClick={() => setProtectedCatFilter?.((p) => toggleMultiFilter(p, ck))}
                               style={{
                                 padding: '1px 6px',
                                 borderRadius: 999,
@@ -1637,7 +1639,7 @@ export default function LeftControlPanel({
                     </div>
                   )}
 
-                  {/* Inline Category Filter for HK Featured Attractions */}
+                  {/* Inline Category Filter for HK Featured Attractions (Multi-Select) */}
                   {item.key === 'hk_attractions' && overlays.hk_attractions && (
                     <div
                       style={{
@@ -1649,25 +1651,25 @@ export default function LeftControlPanel({
                       }}
                     >
                       <div style={{ fontSize: 10.2, fontWeight: 700, color: '#1d4ed8', marginBottom: 4 }}>
-                        🌟 {isZh ? '特色景點分類（地圖即時篩選）' : 'Featured Attraction Filter'}
+                        🌟 {isZh ? '特色景點分類（可多選 · 即時篩選）' : 'Featured Attractions (Multi-select)'}
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
                         <button
                           type="button"
-                          onClick={() => setAttractionCatFilter?.('all')}
-                          className={`chip-pill ${(attractionCatFilter || 'all') === 'all' ? 'active' : ''}`}
+                          onClick={() => setAttractionCatFilter?.([])}
+                          className={`chip-pill ${isMultiSelected(attractionCatFilter, 'all') ? 'active' : ''}`}
                           style={{ padding: '1px 6px', fontSize: 10 }}
                         >
                           {isZh ? `全部 (${peaksAttractionsData?.attractionsCount || 306})` : `All (${peaksAttractionsData?.attractionsCount || 306})`}
                         </button>
                         {Object.entries(ATTRACTION_CATS).map(([ck, cm]) => {
-                          const active = attractionCatFilter === ck;
+                          const active = isMultiSelected(attractionCatFilter, ck);
                           const cnt = peaksAttractionsData?.attractionCounts?.[ck] || 0;
                           return (
                             <button
                               key={ck}
                               type="button"
-                              onClick={() => setAttractionCatFilter?.(active ? 'all' : ck)}
+                              onClick={() => setAttractionCatFilter?.((p) => toggleMultiFilter(p, ck))}
                               style={{
                                 padding: '1px 6px',
                                 borderRadius: 999,
@@ -1687,7 +1689,7 @@ export default function LeftControlPanel({
                     </div>
                   )}
 
-                  {/* Inline Status & Operator Filter for HK BBQ Sites */}
+                  {/* Inline Status & Operator Filter for HK BBQ Sites (Multi-Select) */}
                   {item.key === 'bbq_sites' && overlays.bbq_sites && (
                     <div
                       style={{
@@ -1700,7 +1702,7 @@ export default function LeftControlPanel({
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                         <span style={{ fontSize: 10.2, fontWeight: 700, color: '#c2410c' }}>
-                          🔥 {isZh ? '燒烤場開放狀況 / 營辦機構篩選' : 'BBQ Site Status & Operator Filter'}
+                          🔥 {isZh ? '燒烤場篩選（可多選）' : 'BBQ Filter (Multi-select)'}
                         </span>
                         {bbqSitesData?.counts && (
                           <span className="num" style={{ fontSize: 9.5, color: '#15803d', fontWeight: 700 }}>
@@ -1710,12 +1712,14 @@ export default function LeftControlPanel({
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3.5 }}>
                         {BBQ_FILTER_OPTS.map((opt) => {
-                          const active = (bbqCatFilter || 'all') === opt.key;
+                          const active = isMultiSelected(bbqCatFilter, opt.key);
                           return (
                             <button
                               key={opt.key}
                               type="button"
-                              onClick={() => setBbqCatFilter?.(opt.key)}
+                              onClick={() =>
+                                setBbqCatFilter?.((p) => (opt.key === 'all' ? [] : toggleMultiFilter(p, opt.key)))
+                              }
                               style={{
                                 padding: '1px 6px',
                                 borderRadius: 999,
@@ -1735,17 +1739,17 @@ export default function LeftControlPanel({
                     </div>
                   )}
 
-                  {/* Sub-Category & OC Filters for 8 City Places, Gov & Sports Facilities Layers */}
+                  {/* Sub-Category & OC Filters for 8 City Places, Gov & Sports Facilities Layers (Multi-Select) */}
                   {['gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare', 'sports_facilities'].includes(item.key) && overlays[item.key] && (() => {
                     const cfgMap = {
-                      gov_orgs: { field: 'govOrgsCat', cats: GOV_ORG_CATS, titleZh: '政府部門／公營機構分類', titleEn: 'Gov / Public Body Category' },
-                      buildings: { field: 'buildingsCat', cats: BUILDING_CATS, titleZh: '樓宇類型細分', titleEn: 'Building Type', hasOc: true },
-                      commercial_buildings: { field: 'commercialCat', cats: COMMERCIAL_CATS, titleZh: '商業大廈分類', titleEn: 'Commercial Type' },
-                      malls: { field: 'mallsCat', cats: MALL_CATS, titleZh: '商場分類', titleEn: 'Mall Category' },
-                      restaurants: { field: 'restaurantsCat', cats: RESTAURANT_CATS, titleZh: '食肆分類 (食環署)', titleEn: 'Dining Category (FEHD)' },
-                      religious: { field: 'religiousCat', cats: RELIGIOUS_CATS, titleZh: '宗教場所分類', titleEn: 'Religious Category' },
-                      welfare: { field: 'welfareCat', cats: WELFARE_CATS, titleZh: '社福設施分類', titleEn: 'Social Welfare Type' },
-                      sports_facilities: { field: 'sportsFacCat', cats: SPORTS_FACILITY_CATS, titleZh: '全港運動設施及泳池分類', titleEn: 'Sports Facilities & Pools' },
+                      gov_orgs: { field: 'govOrgsCat', cats: GOV_ORG_CATS, titleZh: '政府部門／公營機構分類（可多選）', titleEn: 'Gov / Public Body (Multi-select)' },
+                      buildings: { field: 'buildingsCat', cats: BUILDING_CATS, titleZh: '樓宇類型細分（可多選）', titleEn: 'Building Type (Multi-select)', hasOc: true },
+                      commercial_buildings: { field: 'commercialCat', cats: COMMERCIAL_CATS, titleZh: '商業大廈分類（可多選）', titleEn: 'Commercial Type (Multi-select)' },
+                      malls: { field: 'mallsCat', cats: MALL_CATS, titleZh: '商場分類（可多選）', titleEn: 'Mall Category (Multi-select)' },
+                      restaurants: { field: 'restaurantsCat', cats: RESTAURANT_CATS, titleZh: '食肆分類 (食環署 · 可多選)', titleEn: 'Dining Category (Multi-select)' },
+                      religious: { field: 'religiousCat', cats: RELIGIOUS_CATS, titleZh: '宗教場所分類（可多選）', titleEn: 'Religious Category (Multi-select)' },
+                      welfare: { field: 'welfareCat', cats: WELFARE_CATS, titleZh: '社福設施分類（可多選）', titleEn: 'Social Welfare (Multi-select)' },
+                      sports_facilities: { field: 'sportsFacCat', cats: SPORTS_FACILITY_CATS, titleZh: '全港運動設施及泳池分類（可多選）', titleEn: 'Sports Facilities & Pools (Multi-select)' },
                     };
                     const cfg = cfgMap[item.key];
                     const curCat = cityPlaceFilters?.[cfg.field] || 'all';
@@ -1772,19 +1776,19 @@ export default function LeftControlPanel({
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                           <button
                             type="button"
-                            className={`chip-pill ${curCat === 'all' ? 'active' : ''}`}
+                            className={`chip-pill ${isMultiSelected(curCat, 'all') ? 'active' : ''}`}
                             style={{ padding: '2px 7px', fontSize: 10 }}
-                            onClick={() => setCityPlaceFilters?.((p) => ({ ...p, [cfg.field]: 'all' }))}
+                            onClick={() => setCityPlaceFilters?.((p) => ({ ...p, [cfg.field]: [] }))}
                           >
                             {isZh ? '全部' : 'All'}
                           </button>
                           {Object.entries(cfg.cats).map(([ck, meta]) => {
-                            const active = curCat === ck;
+                            const active = isMultiSelected(curCat, ck);
                             return (
                               <button
                                 key={ck}
                                 type="button"
-                                onClick={() => setCityPlaceFilters?.((p) => ({ ...p, [cfg.field]: active ? 'all' : ck }))}
+                                onClick={() => setCityPlaceFilters?.((p) => ({ ...p, [cfg.field]: toggleMultiFilter(p[cfg.field], ck) }))}
                                 style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',
@@ -1847,7 +1851,7 @@ export default function LeftControlPanel({
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
                         <span style={{ fontSize: 10.5, fontWeight: 800, color: '#15803d' }}>
-                          🌿 {isZh ? '綠在區區細分（環保署官方）' : 'GREEN@COMMUNITY Types (EPD)'}
+                          🌿 {isZh ? '綠在區區細分（環保署官方 · 可多選）' : 'GREEN@COMMUNITY Types (Multi-select)'}
                         </span>
                         <span className="num" style={{ fontSize: 9.5, color: '#166534' }}>
                           {greenRecyclingData?.green_items ? `${greenRecyclingData.green_items.length.toLocaleString()}` : (isZh ? '載入中…' : 'Loading…')}
@@ -1856,20 +1860,20 @@ export default function LeftControlPanel({
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                         <button
                           type="button"
-                          className={`chip-pill ${(greenCatFilter || 'all') === 'all' ? 'active' : ''}`}
+                          className={`chip-pill ${isMultiSelected(greenCatFilter, 'all') ? 'active' : ''}`}
                           style={{ padding: '2px 7px', fontSize: 10 }}
-                          onClick={() => setGreenCatFilter?.('all')}
+                          onClick={() => setGreenCatFilter?.([])}
                         >
                           {isZh ? '全部 4 類' : 'All 4 Types'}
                         </button>
                         {Object.entries(GREEN_CATS).map(([ck, meta]) => {
-                          const active = greenCatFilter === ck;
+                          const active = isMultiSelected(greenCatFilter, ck);
                           const cnt = greenRecyclingData?.counts?.[ck];
                           return (
                             <button
                               key={ck}
                               type="button"
-                              onClick={() => setGreenCatFilter?.(active ? 'all' : ck)}
+                              onClick={() => setGreenCatFilter?.((p) => toggleMultiFilter(p, ck))}
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',

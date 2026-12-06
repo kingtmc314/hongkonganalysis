@@ -592,6 +592,60 @@ export default function PoiDetailDrawer({
           </div>
         )}
 
+        {/* 0-SG. VERIFIED OFFICIAL SPORTS GROUND SPECS, HOURS & MAINTENANCE */}
+        {key === 'sports_grounds' && (
+          <div className="stat-card" style={{ borderColor: '#dc2626', background: '#fff7f7', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#dc2626', color: '#ffffff' }}>
+                🏃 {isZh ? (poi.track || '400m 跑道') : (poi.track_en || poi.track || '400m Track')}
+              </span>
+              {poi.operator && (
+                <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#ffffff', border: '1px solid #fecaca', color: '#991b1b' }}>
+                  {poi.operator === 'KTSP' ? (isZh ? '啟德體育園' : 'Kai Tak Sports Park') : (isZh ? '康文署官方核實' : 'Official LCSD')}
+                </span>
+              )}
+              {poi.floodlight === false && (
+                <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 999, background: '#fef3c7', color: '#92400e' }}>
+                  ☀️ {isZh ? '無晚間照明（傍晚關閉）' : 'No Floodlights (Closes Dusk)'}
+                </span>
+              )}
+            </div>
+            <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px', fontSize: 11.2, lineHeight: 1.5, color: '#1e293b', display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {poi.hours_zh && (
+                <div><strong>🕒 {isZh ? '官方開放時間：' : 'Official Hours: '}</strong>{isZh ? poi.hours_zh : (poi.hours_en || poi.hours_zh)}</div>
+              )}
+              {poi.maint_zh && (
+                <div><strong>🔧 {isZh ? '定期保養日：' : 'Maintenance Day: '}</strong>{isZh ? poi.maint_zh : (poi.maint_en || poi.maint_zh)}</div>
+              )}
+              {poi.phone && (
+                <div>
+                  <strong>📞 {isZh ? '場地電話：' : 'Phone: '}</strong>
+                  <a href={`tel:${String(poi.phone).split('/')[0].replace(/[^0-9+]/g, '')}`} style={{ color: '#0b5cab', fontWeight: 800, textDecoration: 'none' }}>
+                    {poi.phone}
+                  </a>
+                </div>
+              )}
+              {poi.facilities_zh && (
+                <div style={{ color: '#475569', fontSize: 10.6, marginTop: 2 }}>
+                  <strong>🏟️ {isZh ? '設施：' : 'Facilities: '}</strong>{poi.facilities_zh}
+                </div>
+              )}
+            </div>
+            {poi.url && (
+              <a
+                href={poi.url}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-sm"
+                style={{ justifyContent: 'center', background: '#dc2626', borderColor: '#dc2626', color: '#ffffff', fontWeight: 800, textDecoration: 'none' }}
+              >
+                <ExternalLink size={12} />
+                <span>{isZh ? '查閱官方每月緩步跑開放時間表' : 'View Official Monthly Jogging Schedule'}</span>
+              </a>
+            )}
+          </div>
+        )}
+
         {/* 0. LIVE SPORTS GROUND WEATHER & TRACK CONDITIONS */}
         {key === 'sports_grounds' && sportsWeather && (() => {
           const aqhiSt = sportsWeather.nearestAqhi ? getAqhiBadgeStyle(sportsWeather.nearestAqhi.aqhi) : null;
