@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   Car,
@@ -10,15 +10,24 @@ import {
   LocateFixed,
   MapPin,
   Navigation,
+  RefreshCw,
   TrainFront,
   Wind,
   X,
 } from 'lucide-react';
 import { DISTRICT_BY_ID } from '../data/hkData';
-import { MTR_STATION_LIST } from '../data/mtrData';
+import { fetchMtrStationSchedule, MTR_STATION_LIST, MTR_STATIONS } from '../data/mtrData';
 import { getClinicLiveStatus, getFacilityOpenStatus } from '../utils/clinicHours';
+import {
+  BUS_OP_META,
+  fetchBusStopLiveEtas,
+  fetchLightRailLiveEtas,
+  getFerryServiceSummary,
+  getTramServiceSummary,
+} from '../utils/liveTransportApi';
 import { getAqhiBadgeStyle, haversineKm } from '../utils/metrics';
 import {
+  getBusRouteFare,
   getBusStopFareSummary,
   getFerryFare,
   getMtrStationFare,
@@ -150,7 +159,7 @@ export default function NearbyLocationDrawer({
     const nearestBus = topNearest(
       (extraData.busStops || []).map((b) => ({ ...b, name_zh: b.zh, name_en: b.en })),
       pt,
-      3
+      4
     );
     const nearestCctv = topNearest(
       (extraData.cctv || []).map((c) => ({ ...c, name_zh: c.zh, name_en: c.en })),
@@ -262,6 +271,108 @@ export default function NearbyLocationDrawer({
   }, [userLocation, districts, subdistricts, liveData, fitnessData, supportData, schoolsData, privateHospitalsData, extraData]);
 
   const aqhiStyle = getAqhiBadgeStyle(nearby?.nearestAqhi?.aqhi);
+
+  // Live Transport ETAs (MTR + Bus + Light Rail) directly inside "My Location"
+  const [liveTransport, setLiveTransport] = useState({
+    loading: false,
+    updatedAt: '',
+    mtr: {},
+    bus: {},
+    lrt: {},
+  });
+  const [expandedBusStops, setExpandedBusStops] = useState({});
+  const [transportRefreshTick, setTransportRefreshTick] = useState(0);
+
+  const visibleMtr = useMemo(() => {
+    if (!nearby?.nearestMtr?.length) return [];
+    return tab === 'all' ? nearby.nearestMtr.slice(0, 2) : nearby.nearestMtr;
+  }, [nearby, tab]);
+
+  const visibleBus = useMemo(() => {
+    if (!nearby?.nearestBus?.length) return [];
+    return tab === 'all' ? nearby.nearestBus.slice(0, 2) : nearby.nearestBus;
+  }, [nearby, tab]);
+
+  const visibleLrt = useMemo(() => {
+    if (!nearby?.nearestLrt?.length) return [];
+    return tab === 'all' ? nearby.nearestLrt.slice(0, 2) : nearby.nearestLrt;
+  }, [nearby, tab]);
+
+  const transportTargetKey = useMemo(() => {
+    const mKey = visibleMtr.map((s) => s.code).join(',');
+    const bKey = visibleBus.map((s) => s.id).join(',');
+    const lKey = visibleLrt.map((s) => s.id).join(',');
+    return `${mKey}|${bKey}|${lKey}|${lang}`;
+  }, [visibleMtr, visibleBus, visibleLrt, lang]);
+
+  const fetchAllNearbyTransport = useCallback(async () => {
+    if (tab !== 'all' && tab !== 'transport') return;
+    if (!visibleMtr.length && !visibleBus.length && !visibleLrt.length) return;
+    setLiveTransport((prev) => ({ ...prev, loading: true }));
+
+    const [mtrResults, busResults, lrtResults] = await Promise.all([
+      Promise.allSettled(
+        visibleMtr.map(async (st) => ({
+          code: st.code,
+          lines: await fetchMtrStationSchedule(st.code, st.lines),
+        }))
+      ),
+      Promise.allSettled(
+        visibleBus.map(async (stop) => ({
+          id: stop.id,
+          data: await fetchBusStopLiveEtas(stop, lang),
+        }))
+      ),
+      Promise.allSettled(
+        visibleLrt.map(async (st) => ({
+          id: st.id,
+          trains: await fetchLightRailLiveEtas(st.id),
+        }))
+      ),
+    ]);
+
+    const nextMtr = {};
+    mtrResults.forEach((r) => {
+      if (r.status === 'fulfilled') nextMtr[r.value.code] = r.value.lines;
+    });
+    const nextBus = {};
+    busResults.forEach((r) => {
+      if (r.status === 'fulfilled') nextBus[r.value.id] = r.value.data;
+    });
+    const nextLrt = {};
+    lrtResults.forEach((r) => {
+      if (r.status === 'fulfilled') nextLrt[r.value.id] = r.value.trains;
+    });
+
+    const nowStr = new Date().toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Hong_Kong',
+    });
+
+    setLiveTransport({
+      loading: false,
+      updatedAt: nowStr,
+      mtr: nextMtr,
+      bus: nextBus,
+      lrt: nextLrt,
+    });
+  }, [tab, visibleMtr, visibleBus, visibleLrt, lang]);
+
+  useEffect(() => {
+    if (tab !== 'all' && tab !== 'transport') return;
+    fetchAllNearbyTransport();
+    const timer = setInterval(fetchAllNearbyTransport, 30000);
+    return () => clearInterval(timer);
+  }, [transportTargetKey, tab, transportRefreshTick, fetchAllNearbyTransport]);
+
+  const formatMtrDest = (destCode) => {
+    const st = MTR_STATIONS[destCode];
+    if (!st) return destCode;
+    return isZh ? st.name_zh : st.name_en;
+  };
 
   const renderPoiGroup = (titleZh, titleEn, emoji, color, overlayKey, items, subtitleFn) => {
     if (!items?.length) return null;
@@ -516,117 +627,612 @@ export default function NearbyLocationDrawer({
               </div>
             )}
 
-            {/* === TRANSPORT === */}
+            {/* === TRANSPORT (WITH DIRECT LIVE ROUTES & SCHEDULES) === */}
             {(tab === 'all' || tab === 'transport') && (
               <>
-                <div>
-                  <div className="section-title">
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <TrainFront size={13} color="#0075c2" />
-                      {isZh ? '最近港鐵站 (點擊即睇實時到站)' : 'Nearest MTR Stations (Live ETA)'}
+                {/* Live Transport Status Bar */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '6px 10px',
+                    borderRadius: 10,
+                    background: 'var(--bg-active)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: 11,
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, color: 'var(--accent-primary)' }}>
+                    <span className="live-tag" style={{ fontSize: 9.5 }}>{isZh ? '實時' : 'LIVE'}</span>
+                    <span>
+                      {liveTransport.loading
+                        ? isZh ? '正在同步附近所有路線及班次…' : 'Syncing live routes & ETAs…'
+                        : liveTransport.updatedAt
+                        ? isZh
+                          ? `附近交通實時班次 · ${liveTransport.updatedAt} 更新`
+                          : `Nearby Live ETAs · ${liveTransport.updatedAt}`
+                        : isZh
+                        ? '附近交通路線及實時班次'
+                        : 'Nearby Routes & Live ETAs'}
                     </span>
-                  </div>
-                  <div className="child-list">
-                    {(tab === 'all' ? nearby.nearestMtr.slice(0, 2) : nearby.nearestMtr).map((st) => (
-                      <button
-                        key={st.code}
-                        className="child-row"
-                        onClick={() => onSelectMtrStation(st.code)}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                          <span
-                            className="region-swatch"
-                            style={{ width: 10, height: 10, background: st.lines[0]?.color || '#0b5cab', flexShrink: 0 }}
-                          />
-                          <div style={{ minWidth: 0 }}>
-                            <div className="child-name">{isZh ? `${st.name_zh}站` : `${st.name_en} Stn`}</div>
-                            <div className="child-sub">
-                              {st.lines.map((l) => (isZh ? l.name_zh : l.code)).join(' · ')}
-                            </div>
-                            <div style={{ fontSize: 10, color: '#0f766e', fontWeight: 600, marginTop: 1 }}>
-                              💰 {getMtrStationFare({ code: st.code, lines: st.lines.map((l) => l.code) }, lang)}
-                            </div>
-                          </div>
-                        </div>
-                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <div className="num" style={{ fontWeight: 700, fontSize: 12, color: 'var(--accent-primary)' }}>
-                            {formatDist(st.distKm)}
-                          </div>
-                          <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                            {isZh ? '實時班次 ›' : 'Live ETA ›'}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                  </span>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => setTransportRefreshTick((t) => t + 1)}
+                    disabled={liveTransport.loading}
+                    style={{ padding: '2px 7px', fontSize: 10.5 }}
+                    title={isZh ? '立即刷新全部班次' : 'Refresh all live ETAs'}
+                  >
+                    <RefreshCw size={11} className={liveTransport.loading ? 'spin' : ''} />
+                    <span>{isZh ? '刷新' : 'Refresh'}</span>
+                  </button>
                 </div>
 
-                {renderPoiGroup(
-                  '最近巴士站 (九巴/城巴/嶼巴/港鐵巴士 · 實時到站)',
-                  'Nearest Bus Stops (KMB/CTB/NLB/MTR Bus Live ETA)',
-                  '🚌',
-                  '#dc2626',
-                  'bus_stops',
-                  nearby.nearestBus,
-                  (it) => {
-                    const ops = it.ops?.length ? it.ops : [it.op || 'kmb'];
-                    const opLabel = ops
-                      .map((o) =>
-                        o === 'ctb'
-                          ? isZh ? '城巴' : 'CTB'
-                          : o === 'nlb'
-                          ? isZh ? '嶼巴' : 'NLB'
-                          : o === 'mtrb'
-                          ? isZh ? '港鐵巴士' : 'MTR Bus'
-                          : isZh ? '九巴' : 'KMB'
-                      )
-                      .join('+');
-                    const sharedTag = ops.length > 1 ? (isZh ? ' 共用站' : ' Shared') : '';
-                    return `${opLabel}${sharedTag} · 💰 ${getBusStopFareSummary(it, lang)}`;
-                  }
+                {/* 1. Nearest MTR Stations with Direct Inline Live Next Trains */}
+                {visibleMtr.length > 0 && (
+                  <div>
+                    <div className="section-title">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <TrainFront size={13} color="#0075c2" />
+                        {isZh ? '最近港鐵站 · 實時列車班次' : 'Nearest MTR · Live Next Trains'}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {visibleMtr.map((st) => {
+                        const lineSchedules = liveTransport.mtr[st.code] || [];
+                        return (
+                          <div
+                            key={st.code}
+                            style={{
+                              borderRadius: 10,
+                              border: '1px solid var(--border-subtle)',
+                              background: 'var(--bg-surface)',
+                              padding: '8px 10px',
+                            }}
+                          >
+                            {/* Station Header */}
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                justifyContent: 'space-between',
+                                gap: 8,
+                                marginBottom: 6,
+                              }}
+                            >
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  <span
+                                    className="region-swatch"
+                                    style={{ width: 9, height: 9, background: st.lines[0]?.color || '#0b5cab', flexShrink: 0 }}
+                                  />
+                                  <strong style={{ fontSize: 13 }}>
+                                    {isZh ? `${st.name_zh}站` : `${st.name_en} Stn`}
+                                  </strong>
+                                  <span className="num" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-primary)' }}>
+                                    {formatDist(st.distKm)}
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: 10, color: '#0f766e', fontWeight: 600, marginTop: 2 }}>
+                                  💰 {getMtrStationFare({ code: st.code, lines: st.lines.map((l) => l.code) }, lang)}
+                                </div>
+                              </div>
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => onSelectMtrStation(st.code)}
+                                style={{ padding: '2px 7px', fontSize: 10.5, flexShrink: 0 }}
+                              >
+                                {isZh ? '全部月台 ›' : 'Full ›'}
+                              </button>
+                            </div>
+
+                            {/* Inline Live Schedules by Line & Direction */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                              {st.lines.map((line) => {
+                                const sched = lineSchedules.find((s) => s.lineCode === line.code);
+                                const dirs = [];
+                                if (sched?.up?.length) dirs.push({ dir: 'UP', trains: sched.up });
+                                if (sched?.down?.length) dirs.push({ dir: 'DOWN', trains: sched.down });
+                                return (
+                                  <div
+                                    key={`${st.code}-${line.code}`}
+                                    style={{
+                                      padding: '5px 7px',
+                                      borderRadius: 7,
+                                      background: 'var(--bg-subtle)',
+                                      borderLeft: `3px solid ${line.color}`,
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
+                                      <span
+                                        style={{
+                                          background: line.color,
+                                          color: '#fff',
+                                          fontSize: 10,
+                                          fontWeight: 700,
+                                          padding: '1px 6px',
+                                          borderRadius: 999,
+                                        }}
+                                      >
+                                        {isZh ? line.name_zh : line.name_en}
+                                      </span>
+                                      {sched?.isDelay && (
+                                        <span style={{ fontSize: 10, fontWeight: 700, color: '#dc2626' }}>
+                                          ⚠️ {isZh ? '班次延誤' : 'Delayed'}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {dirs.length > 0 ? (
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                        {dirs.map((d) => {
+                                          const destName = formatMtrDest(d.trains[0].dest);
+                                          return (
+                                            <div
+                                              key={d.dir}
+                                              style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                gap: 6,
+                                                flexWrap: 'wrap',
+                                                fontSize: 11,
+                                              }}
+                                            >
+                                              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                                → {destName}
+                                              </span>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                                                {d.trains.slice(0, 3).map((tr, i) => {
+                                                  const n = Number(tr.ttnt);
+                                                  const label =
+                                                    Number.isNaN(n)
+                                                      ? tr.ttnt
+                                                      : n <= 0
+                                                      ? isZh ? '即將到達' : 'Now'
+                                                      : `${n}${isZh ? '分' : 'm'}`;
+                                                  return (
+                                                    <span
+                                                      key={`${d.dir}-${i}`}
+                                                      className="num"
+                                                      style={{
+                                                        padding: '1px 6px',
+                                                        borderRadius: 6,
+                                                        fontSize: 10.5,
+                                                        fontWeight: 700,
+                                                        background: i === 0 ? '#dcfce7' : 'var(--bg-surface)',
+                                                        color: i === 0 ? '#15803d' : 'var(--text-secondary)',
+                                                        border: i === 0 ? '1px solid #86efac' : '1px solid var(--border-subtle)',
+                                                      }}
+                                                    >
+                                                      {label}
+                                                      {tr.plat ? ` · P${tr.plat}` : ''}
+                                                    </span>
+                                                  );
+                                                })}
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    ) : (
+                                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                                        {liveTransport.loading
+                                          ? isZh ? '載入實時班次中…' : 'Loading live trains…'
+                                          : isZh ? '暫無實時列車班次（或非服務時段）' : 'No live trains right now'}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
 
-                {renderPoiGroup(
-                  '最近運輸署實時交通快拍 CCTV',
-                  'Nearest Live Traffic CCTV',
-                  '📹',
-                  '#0284c7',
-                  'traffic_cctv',
-                  nearby.nearestCctv,
-                  (it) => `${it.reg || ''} · ${isZh ? '點擊睇實時路況圖' : 'Tap for live snapshot'}`
+                {/* 2. Nearest Bus Stops (KMB / CTB / NLB / MTR Bus) with Direct Inline All Routes & Live ETAs */}
+                {visibleBus.length > 0 && (
+                  <div>
+                    <div className="section-title">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#dc2626' }}>
+                        <span>🚌</span>
+                        <span>{isZh ? '最近巴士站 · 全部路線與實時班次' : 'Nearest Bus Stops · All Routes & Live ETAs'}</span>
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {visibleBus.map((stop) => {
+                        const ops = stop.ops?.length ? stop.ops : [stop.op || 'kmb'];
+                        const busData = liveTransport.bus[stop.id];
+                        const cards = busData?.cards || [];
+                        const inactiveRoutes = busData?.inactiveRoutes || [];
+                        const isExpanded = tab === 'transport' || !!expandedBusStops[stop.id];
+                        const shownCards = isExpanded ? cards : cards.slice(0, 5);
+                        const hiddenCount = cards.length - shownCards.length;
+
+                        return (
+                          <div
+                            key={stop.id}
+                            style={{
+                              borderRadius: 10,
+                              border: '1px solid var(--border-subtle)',
+                              background: 'var(--bg-surface)',
+                              padding: '8px 10px',
+                            }}
+                          >
+                            {/* Bus Stop Header */}
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                justifyContent: 'space-between',
+                                gap: 8,
+                                marginBottom: 6,
+                              }}
+                            >
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                  <strong style={{ fontSize: 12.5 }}>
+                                    {isZh ? stop.name_zh : stop.name_en}
+                                  </strong>
+                                  <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#dc2626' }}>
+                                    {formatDist(stop.distKm)}
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
+                                  {ops.map((o) => {
+                                    const meta = BUS_OP_META[o] || BUS_OP_META.kmb;
+                                    return (
+                                      <span
+                                        key={o}
+                                        style={{
+                                          background: meta.bg,
+                                          color: '#fff',
+                                          fontSize: 9.5,
+                                          fontWeight: 700,
+                                          padding: '1px 5px',
+                                          borderRadius: 999,
+                                        }}
+                                      >
+                                        {isZh ? meta.zh : meta.en}
+                                      </span>
+                                    );
+                                  })}
+                                  {ops.length > 1 && (
+                                    <span
+                                      style={{
+                                        background: '#f3e8ff',
+                                        color: '#7e22ce',
+                                        border: '1px solid #d8b4fe',
+                                        fontSize: 9.5,
+                                        fontWeight: 700,
+                                        padding: '0 5px',
+                                        borderRadius: 999,
+                                      }}
+                                    >
+                                      {isZh ? '共用站' : 'Shared'}
+                                    </span>
+                                  )}
+                                  {cards.length > 0 && (
+                                    <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                                      · {cards.length} {isZh ? '條實時路線' : 'live routes'}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => onFocusPoi(stop.lat, stop.lng, 'bus_stops')}
+                                style={{ padding: '2px 7px', fontSize: 10.5, flexShrink: 0 }}
+                              >
+                                {isZh ? '地圖 ›' : 'Map ›'}
+                              </button>
+                            </div>
+
+                            {/* Live Bus Route Cards */}
+                            {shownCards.length > 0 ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                {shownCards.map((c, idx) => {
+                                  const meta = BUS_OP_META[c.op] || BUS_OP_META.kmb;
+                                  const fare = getBusRouteFare(c.route, c.op.toUpperCase(), lang);
+                                  const rmkText = c.arrivals[0]?.rmk;
+                                  return (
+                                    <div
+                                      key={`${stop.id}-${c.op}-${c.route}-${c.dest}-${idx}`}
+                                      style={{
+                                        padding: '5px 7px',
+                                        borderRadius: 7,
+                                        background: 'var(--bg-subtle)',
+                                        border: '1px solid var(--border-subtle)',
+                                      }}
+                                    >
+                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                                          <span
+                                            style={{
+                                              background: meta.bg,
+                                              color: '#fff',
+                                              padding: '1px 6px',
+                                              borderRadius: 5,
+                                              fontWeight: 800,
+                                              fontSize: 11,
+                                              flexShrink: 0,
+                                            }}
+                                          >
+                                            {c.route}
+                                          </span>
+                                          <span
+                                            style={{
+                                              fontWeight: 700,
+                                              fontSize: 11,
+                                              color: 'var(--text-primary)',
+                                              whiteSpace: 'nowrap',
+                                              overflow: 'hidden',
+                                              textOverflow: 'ellipsis',
+                                            }}
+                                          >
+                                            → {c.dest}
+                                          </span>
+                                        </div>
+                                        <span
+                                          style={{
+                                            fontSize: 9.5,
+                                            fontWeight: 700,
+                                            color: '#0f766e',
+                                            background: '#f0fdfa',
+                                            border: '1px solid #99f6e4',
+                                            padding: '0 5px',
+                                            borderRadius: 999,
+                                            flexShrink: 0,
+                                          }}
+                                        >
+                                          {fare}
+                                        </span>
+                                      </div>
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                                        {c.arrivals.map((a, aIdx) => (
+                                          <span
+                                            key={aIdx}
+                                            className="num"
+                                            style={{
+                                              padding: '1px 6px',
+                                              borderRadius: 6,
+                                              fontSize: 10.5,
+                                              fontWeight: 700,
+                                              background: aIdx === 0 ? '#dcfce7' : 'var(--bg-surface)',
+                                              color: aIdx === 0 ? '#15803d' : 'var(--text-secondary)',
+                                              border: aIdx === 0 ? '1px solid #86efac' : '1px solid var(--border-subtle)',
+                                            }}
+                                          >
+                                            {a.mins === 0 ? (isZh ? '即將到站' : 'Now') : `${a.mins}${isZh ? '分' : 'm'}`}
+                                            {a.clock && (
+                                              <span style={{ opacity: 0.72, fontWeight: 500, marginLeft: 3 }}>
+                                                ({a.clock})
+                                              </span>
+                                            )}
+                                          </span>
+                                        ))}
+                                        {rmkText && (
+                                          <span
+                                            style={{
+                                              fontSize: 9.5,
+                                              color: '#b45309',
+                                              background: '#fef3c7',
+                                              padding: '0 5px',
+                                              borderRadius: 4,
+                                            }}
+                                          >
+                                            {rmkText}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+
+                                {hiddenCount > 0 && (
+                                  <button
+                                    className="btn btn-sm"
+                                    onClick={() =>
+                                      setExpandedBusStops((prev) => ({ ...prev, [stop.id]: true }))
+                                    }
+                                    style={{ width: '100%', justifyContent: 'center', fontSize: 11, padding: '4px 8px' }}
+                                  >
+                                    {isZh
+                                      ? `展開全部 ${cards.length} 條實時路線（尚有 ${hiddenCount} 條）▾`
+                                      : `Show all ${cards.length} live routes (+${hiddenCount} more) ▾`}
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: 11, color: 'var(--text-muted)', padding: '4px 0' }}>
+                                {liveTransport.loading || !busData
+                                  ? isZh ? '正在載入此站所有巴士路線及實時班次…' : 'Loading all routes & live ETAs…'
+                                  : isZh ? '暫無實時班次（或非服務時段）' : 'No live arrivals right now'}
+                              </div>
+                            )}
+
+                            {/* Other Known Routes at this Stop (Off-hours / No current ETA) */}
+                            {inactiveRoutes.length > 0 && (
+                              <div style={{ marginTop: 6, paddingTop: 5, borderTop: '1px dashed var(--border-subtle)' }}>
+                                <div style={{ fontSize: 10, color: 'var(--text-muted)', marginBottom: 3 }}>
+                                  {isZh ? '其他途經路線（暫無班次／非服務時段）：' : 'Other routes (no active ETA):'}
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                  {inactiveRoutes.slice(0, 14).map((ir, idx) => {
+                                    const meta = BUS_OP_META[ir.op] || BUS_OP_META.kmb;
+                                    return (
+                                      <span
+                                        key={`${ir.op}-${ir.route}-${idx}`}
+                                        title={ir.dest ? `→ ${ir.dest}${ir.rmk ? ` (${ir.rmk})` : ''}` : ''}
+                                        style={{
+                                          fontSize: 10,
+                                          fontWeight: 700,
+                                          padding: '1px 5px',
+                                          borderRadius: 4,
+                                          border: `1px solid ${meta.bg}`,
+                                          color: meta.bg,
+                                          background: 'var(--bg-surface)',
+                                        }}
+                                      >
+                                        {ir.route}
+                                        {ir.dest ? ` ${ir.dest}` : ''}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
 
-                {renderPoiGroup('最近電動車充電站 (快充/中充)', 'Nearest EV Chargers', '⚡', '#10b981', 'ev_chargers', nearby.nearestEv, (it) => it.sub || '')}
+                {/* 3. Nearest Light Rail Stops with Direct Inline Live Trains */}
+                {visibleLrt.length > 0 && (
+                  <div>
+                    <div className="section-title">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#d97706' }}>
+                        <span>🚊</span>
+                        <span>{isZh ? '最近輕鐵站 · 實時班次' : 'Nearest Light Rail · Live Trains'}</span>
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {visibleLrt.map((st) => {
+                        const trains = liveTransport.lrt[st.id] || [];
+                        return (
+                          <div
+                            key={st.id}
+                            style={{
+                              borderRadius: 10,
+                              border: '1px solid var(--border-subtle)',
+                              background: 'var(--bg-surface)',
+                              padding: '8px 10px',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  <strong style={{ fontSize: 12.5 }}>{isZh ? st.name_zh : st.name_en}</strong>
+                                  <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#d97706' }}>
+                                    {formatDist(st.distKm)}
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
+                                  {(st.routes || []).map((r) => (
+                                    <span
+                                      key={r}
+                                      style={{
+                                        background: '#fef3c7',
+                                        color: '#92400e',
+                                        border: '1px solid #fcd34d',
+                                        fontSize: 10,
+                                        fontWeight: 700,
+                                        padding: '0 5px',
+                                        borderRadius: 4,
+                                      }}
+                                    >
+                                      {r}
+                                    </span>
+                                  ))}
+                                  <span style={{ fontSize: 10, color: '#0f766e', fontWeight: 600 }}>
+                                    💰 {isZh ? LIGHT_RAIL_FARE.shortZh : LIGHT_RAIL_FARE.shortEn}
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => onFocusPoi(st.lat, st.lng, 'light_rail')}
+                                style={{ padding: '2px 7px', fontSize: 10.5, flexShrink: 0 }}
+                              >
+                                {isZh ? '地圖 ›' : 'Map ›'}
+                              </button>
+                            </div>
 
-                {renderPoiGroup(
-                  '最近輕鐵站 (點擊可查實時班次)',
-                  'Nearest Light Rail Stops',
-                  '🚊',
-                  '#d97706',
-                  'light_rail',
-                  nearby.nearestLrt,
-                  (it) => `${it.routes ? `${isZh ? '路線' : 'Routes'}: ${it.routes.join('/')} · ` : ''}💰 ${isZh ? LIGHT_RAIL_FARE.shortZh : LIGHT_RAIL_FARE.shortEn}`
+                            {trains.length > 0 ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                {trains.slice(0, 8).map((t, idx) => (
+                                  <div
+                                    key={`${st.id}-${t.platform}-${t.routeNo}-${idx}`}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
+                                      gap: 6,
+                                      padding: '3px 6px',
+                                      borderRadius: 6,
+                                      background: 'var(--bg-subtle)',
+                                      fontSize: 11,
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                                      <span
+                                        style={{
+                                          background: '#d97706',
+                                          color: '#fff',
+                                          padding: '0 5px',
+                                          borderRadius: 4,
+                                          fontWeight: 800,
+                                          fontSize: 10.5,
+                                        }}
+                                      >
+                                        {t.routeNo}
+                                      </span>
+                                      <span style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        → {isZh ? t.destZh : t.destEn}
+                                      </span>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                                      <span className="num" style={{ fontWeight: 700, color: '#15803d', fontSize: 11 }}>
+                                        {isZh ? t.timeZh : t.timeEn}
+                                      </span>
+                                      <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                                        P{t.platform} ({t.cars}{isZh ? '卡' : 'c'})
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                                {liveTransport.loading
+                                  ? isZh ? '載入輕鐵實時班次中…' : 'Loading Light Rail ETA…'
+                                  : isZh ? '暫無實時輕鐵班次' : 'No live Light Rail trains'}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
 
+                {/* 4. Tram Stops & Ferry Piers with Route / Headway / Fare */}
                 {renderPoiGroup(
-                  '最近電車站',
-                  'Nearest Tram Stops',
+                  '最近電車站 (路線及班次)',
+                  'Nearest Tram Stops (Routes & Headway)',
                   '🚃',
                   '#047857',
                   'tram',
                   nearby.nearestTram,
-                  () => `💰 ${isZh ? TRAM_FARE.zh : TRAM_FARE.en}`
+                  (it) => `${getTramServiceSummary(it, lang)} · 💰 ${isZh ? TRAM_FARE.zh : TRAM_FARE.en}`
                 )}
                 {renderPoiGroup(
-                  '最近渡輪碼頭',
-                  'Nearest Ferry Piers',
+                  '最近渡輪碼頭 (航線及班次)',
+                  'Nearest Ferry Piers (Routes & Headway)',
                   '⛴️',
                   '#0284c7',
                   'ferry',
                   nearby.nearestFerry,
-                  (it) => `💰 ${getFerryFare(`${it.name_zh || ''} ${it.name_en || ''}`, lang)}`
+                  (it) => `${getFerryServiceSummary(it, lang)} · 💰 ${getFerryFare(`${it.name_zh || ''} ${it.name_en || ''}`, lang)}`
                 )}
 
+                {/* 5. Live Carparks */}
                 {nearby.nearestCarparks.length > 0 && (
                   <div>
                     <div className="section-title">
@@ -662,6 +1268,18 @@ export default function NearbyLocationDrawer({
                     </div>
                   </div>
                 )}
+
+                {/* 6. Live Traffic CCTV & EV Chargers */}
+                {renderPoiGroup(
+                  '最近運輸署實時交通快拍 CCTV',
+                  'Nearest Live Traffic CCTV',
+                  '📹',
+                  '#0284c7',
+                  'traffic_cctv',
+                  nearby.nearestCctv,
+                  (it) => `${it.reg || ''} · ${isZh ? '點擊睇實時路況圖' : 'Tap for live snapshot'}`
+                )}
+                {renderPoiGroup('最近電動車充電站 (快充/中充)', 'Nearest EV Chargers', '⚡', '#10b981', 'ev_chargers', nearby.nearestEv, (it) => it.sub || '')}
               </>
             )}
 
