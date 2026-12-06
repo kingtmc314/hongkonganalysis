@@ -649,6 +649,8 @@ export default function App() {
             schoolFilters={schoolFilters}
             setSchoolFilters={setSchoolFilters}
             supportData={supportData}
+            liveData={liveData}
+            userLocation={userLocation}
             privateHospitalsData={privateHospitalsData}
             clinicOpenOnly={clinicOpenOnly}
             setClinicOpenOnly={setClinicOpenOnly}

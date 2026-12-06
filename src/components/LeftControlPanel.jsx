@@ -20,6 +20,7 @@ import {
 import { REGIONS } from '../data/hkData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { getClinicLiveStatus, getHktNow } from '../utils/clinicHours';
+import { haversineKm } from '../utils/metrics';
 import { METRICS, METRIC_GROUPS } from '../utils/metrics';
 
 const TRUNK_ROUTE_META = [
@@ -108,6 +109,8 @@ export default function LeftControlPanel({
   schoolFilters,
   setSchoolFilters,
   supportData,
+  liveData,
+  userLocation,
   privateHospitalsData,
   clinicOpenOnly,
   setClinicOpenOnly,
@@ -127,6 +130,8 @@ export default function LeftControlPanel({
   const isZh = lang === 'zh';
   const [query, setQuery] = useState('');
   const [activeHub, setActiveHub] = useState('transport');
+  const [medicalSubTab, setMedicalSubTab] = useState('clinics'); // 'clinics' | 'ae' | 'private'
+  const [medicalQuery, setMedicalQuery] = useState('');
   const effectiveHub = activeHubOverride || activeHub;
   const [openSec, setOpenSec] = useState({
     metrics: false,
@@ -180,10 +185,74 @@ export default function LeftControlPanel({
       });
   }, [schoolsData, schoolFilters, activeHub]);
 
-  const openClinicCount = useMemo(() => {
+  const annotatedClinics = useMemo(() => {
     const list = supportData?.clinics || [];
-    return list.filter((c) => getClinicLiveStatus(c, lang).isOpen).length;
-  }, [supportData, lang]);
+    const pt = userLocation ? [userLocation.lat, userLocation.lng] : null;
+    return list.map((c) => ({
+      ...c,
+      liveSt: getClinicLiveStatus(c, lang),
+      distKm: pt ? haversineKm(pt, [c.lat, c.lng]) : null,
+    }));
+  }, [supportData, lang, userLocation]);
+
+  const openClinicCount = useMemo(
+    () => annotatedClinics.filter((c) => c.liveSt.isOpen).length,
+    [annotatedClinics]
+  );
+
+  const filteredClinics = useMemo(() => {
+    const q = medicalQuery.trim().toLowerCase();
+    return annotatedClinics
+      .filter((c) => {
+        if (clinicOpenOnly && !c.liveSt.isOpen) return false;
+        if (q) {
+          const hay = `${c.name_zh || ''} ${c.name_en || ''} ${c.type || ''} ${c.district || ''}`.toLowerCase();
+          return hay.includes(q);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.liveSt.isOpen !== b.liveSt.isOpen) return a.liveSt.isOpen ? -1 : 1;
+        if (a.distKm != null && b.distKm != null) return a.distKm - b.distKm;
+        return (a.name_zh || '').localeCompare(b.name_zh || '');
+      });
+  }, [annotatedClinics, clinicOpenOnly, medicalQuery]);
+
+  const sortedAeHospitals = useMemo(() => {
+    const list = liveData?.hospitals || [];
+    const pt = userLocation ? [userLocation.lat, userLocation.lng] : null;
+    const q = medicalQuery.trim().toLowerCase();
+    const parseHrs = (s) => {
+      if (!s) return 99;
+      const m = String(s).match(/([\d.]+)/);
+      return m ? Number(m[1]) : 99;
+    };
+    return list
+      .map((h) => ({
+        ...h,
+        waitNum: parseHrs(h.t45p50),
+        distKm: pt ? haversineKm(pt, [h.lat, h.lng]) : null,
+      }))
+      .filter((h) => !q || `${h.name_zh || ''} ${h.apiName || ''}`.toLowerCase().includes(q))
+      .sort((a, b) => a.waitNum - b.waitNum || (a.distKm ?? 99) - (b.distKm ?? 99));
+  }, [liveData, userLocation, medicalQuery]);
+
+  const sortedPrivateHospitals = useMemo(() => {
+    const list = privateHospitalsData || [];
+    const pt = userLocation ? [userLocation.lat, userLocation.lng] : null;
+    const q = medicalQuery.trim().toLowerCase();
+    return list
+      .map((h) => ({
+        ...h,
+        distKm: pt ? haversineKm(pt, [h.lat, h.lng]) : null,
+      }))
+      .filter((h) => !q || `${h.zh || ''} ${h.en || ''} ${h.addrZh || ''}`.toLowerCase().includes(q))
+      .sort((a, b) => {
+        if (a.has24h !== b.has24h) return a.has24h ? -1 : 1;
+        if (a.distKm != null && b.distKm != null) return a.distKm - b.distKm;
+        return 0;
+      });
+  }, [privateHospitalsData, userLocation, medicalQuery]);
 
   const hktNow = getHktNow();
 
@@ -586,26 +655,174 @@ export default function LeftControlPanel({
                   checked={clinicOpenOnly}
                   onChange={(e) => {
                     setClinicOpenOnly(e.target.checked);
+                    setMedicalSubTab('clinics');
                     if (!overlays.clinics) setOverlays((p) => ({ ...p, clinics: true }));
                   }}
                 />
               </label>
             </div>
 
-            {overlays.private_hospitals && privateHospitalsData?.length > 0 && (
-              <div className="ui-card" style={{ padding: '8px 9px', borderColor: '#d8b4fe', background: '#faf5ff' }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#7e22ce', marginBottom: 6 }}>
-                  🏥 {isZh ? `全港私家醫院名錄 (${privateHospitalsData.length}間)` : `HK Private Hospitals (${privateHospitalsData.length})`}
+            {/* Instant "See a Doctor Now" Live Directory (Always Visible Immediately) */}
+            <div className="ui-card" style={{ padding: '8px 9px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, marginBottom: 6 }}>
+                {[
+                  { id: 'clinics', zh: `🩺 診所 (${filteredClinics.length})`, en: `🩺 Clinics (${filteredClinics.length})`, col: '#16a34a' },
+                  { id: 'ae', zh: `🏥 急症 (${sortedAeHospitals.length})`, en: `🏥 A&E (${sortedAeHospitals.length})`, col: '#b91c1c' },
+                  { id: 'private', zh: `🟣 私院 (${sortedPrivateHospitals.length})`, en: `🟣 Private (${sortedPrivateHospitals.length})`, col: '#7e22ce' },
+                ].map((t) => {
+                  const active = medicalSubTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setMedicalSubTab(t.id);
+                        if (t.id === 'clinics' && !overlays.clinics) setOverlays((p) => ({ ...p, clinics: true }));
+                        if (t.id === 'ae' && !overlays.hospitals) setOverlays((p) => ({ ...p, hospitals: true }));
+                        if (t.id === 'private' && !overlays.private_hospitals) setOverlays((p) => ({ ...p, private_hospitals: true }));
+                      }}
+                      style={{
+                        padding: '4px 3px',
+                        borderRadius: 6,
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: active ? `1.5px solid ${t.col}` : '1px solid var(--border-subtle)',
+                        background: active ? `${t.col}14` : 'var(--bg-surface)',
+                        color: active ? t.col : 'var(--text-secondary)',
+                      }}
+                    >
+                      {isZh ? t.zh : t.en}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <input
+                type="text"
+                value={medicalQuery}
+                onChange={(e) => setMedicalQuery(e.target.value)}
+                placeholder={isZh ? '搜尋診所、醫院、地區…' : 'Search clinic, hospital, area…'}
+                style={{
+                  width: '100%',
+                  padding: '5px 8px',
+                  borderRadius: 6,
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface)',
+                  fontSize: 11.5,
+                  marginBottom: 6,
+                  boxSizing: 'border-box',
+                }}
+              />
+
+              {/* Tab 1: Open-Now / All Clinics */}
+              {medicalSubTab === 'clinics' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
+                  {filteredClinics.length === 0 ? (
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', padding: '10px 4px' }}>
+                      {isZh ? '暫時沒有符合條件嘅開診診所，可改睇「公立急症」或「24h 私家醫院」' : 'No matching open clinics right now — try A&E or 24h Private Hospitals'}
+                    </div>
+                  ) : (
+                    filteredClinics.slice(0, 30).map((c, idx) => (
+                      <button
+                        key={`${c.name_zh}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          onFocusPoi(c.lat, c.lng, 'clinics', c);
+                          onCloseSidebar();
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: '6px 7px',
+                          borderRadius: 7,
+                          border: `1px solid ${c.liveSt.isOpen ? '#bbf7d0' : 'var(--border-subtle)'}`,
+                          background: c.liveSt.isOpen ? '#f0fdf4' : 'var(--bg-surface)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {isZh ? c.name_zh : c.name_en}
+                          </span>
+                          <span style={{ fontSize: 9.5, fontWeight: 700, padding: '1px 5px', borderRadius: 999, background: c.liveSt.bg, color: c.liveSt.color, flexShrink: 0 }}>
+                            {c.liveSt.badge}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {c.liveSt.hours}
+                          </span>
+                          {c.distKm != null && (
+                            <span className="num" style={{ fontWeight: 700, color: '#16a34a', flexShrink: 0 }}>
+                              {c.distKm < 1 ? `${Math.round(c.distKm * 1000)}m` : `${c.distKm.toFixed(1)}km`}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ))
+                  )}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflowY: 'auto' }}>
-                  {privateHospitalsData.map((h) => (
+              )}
+
+              {/* Tab 2: Live HA Public Hospital A&E Wait Times */}
+              {medicalSubTab === 'ae' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
+                  {sortedAeHospitals.map((h) => {
+                    const waitCol = h.waitNum <= 2 ? '#15803d' : h.waitNum <= 4 ? '#d97706' : '#dc2626';
+                    return (
+                      <button
+                        key={h.apiName}
+                        type="button"
+                        onClick={() => {
+                          onFocusPoi(h.lat, h.lng, 'hospitals', h);
+                          onCloseSidebar();
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: '6px 7px',
+                          borderRadius: 7,
+                          border: '1px solid var(--border-subtle)',
+                          background: 'var(--bg-surface)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                            {isZh ? h.name_zh : h.apiName}
+                          </span>
+                          <strong className="num" style={{ fontSize: 11.5, color: waitCol, flexShrink: 0 }}>
+                            {h.t45p50 || '—'}
+                          </strong>
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 1, display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{isZh ? `緊急中位數: ${h.t3p50 || '—'}` : `Urgent: ${h.t3p50 || '—'}`}</span>
+                          {h.distKm != null && (
+                            <span className="num" style={{ fontWeight: 700, color: '#b91c1c' }}>
+                              {h.distKm < 1 ? `${Math.round(h.distKm * 1000)}m` : `${h.distKm.toFixed(1)}km`}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Tab 3: All 13 Licensed Private Hospitals */}
+              {medicalSubTab === 'private' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
+                  {sortedPrivateHospitals.map((h) => (
                     <button
                       key={h.id}
-                      onClick={() => onFocusPoi(h.lat, h.lng, 'private_hospitals', h)}
+                      type="button"
+                      onClick={() => {
+                        onFocusPoi(h.lat, h.lng, 'private_hospitals', h);
+                        onCloseSidebar();
+                      }}
                       style={{
                         textAlign: 'left',
-                        padding: '5px 7px',
-                        borderRadius: 6,
+                        padding: '6px 7px',
+                        borderRadius: 7,
                         border: '1px solid #e9d5ff',
                         background: '#ffffff',
                         cursor: 'pointer',
@@ -619,14 +836,21 @@ export default function LeftControlPanel({
                           {h.has24h ? '24h' : isZh ? '門診' : 'OPD'}
                         </span>
                       </div>
-                      <div style={{ fontSize: 10, color: '#64748b', marginTop: 1 }}>
-                        📞 {h.phone} · {isZh ? h.feeZh.split('·')[0] : h.feeEn.split('·')[0]}
+                      <div style={{ fontSize: 10, color: '#64748b', marginTop: 1, display: 'flex', justifyContent: 'space-between', gap: 4 }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          📞 {h.phone} · {isZh ? h.feeZh.split('·')[0] : h.feeEn.split('·')[0]}
+                        </span>
+                        {h.distKm != null && (
+                          <span className="num" style={{ fontWeight: 700, color: '#7e22ce', flexShrink: 0 }}>
+                            {h.distKm < 1 ? `${Math.round(h.distKm * 1000)}m` : `${h.distKm.toFixed(1)}km`}
+                          </span>
+                        )}
                       </div>
                     </button>
                   ))}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
 
