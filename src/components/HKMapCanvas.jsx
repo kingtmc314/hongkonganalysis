@@ -351,7 +351,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if ((overlays.light_rail || overlays.live_vehicles) && !lightRailData) {
-      fetch('./data/hk-light-rail.json?v=6')
+      fetch('./data/hk-light-rail.json?v=7')
         .then((r) => r.json())
         .then((d) => setLightRailData(d))
         .catch(() => {});

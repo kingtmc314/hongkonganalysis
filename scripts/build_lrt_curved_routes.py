@@ -41,8 +41,8 @@ def main():
     st_by_id = {s["id"]: s for s in stations}
 
     # 1. Build curved rail graph from all LineString/MultiLineString segments in `tracks`
-    # Merge nodes within 12m into shared graph nodes so parallel up/down rails & switches connect cleanly
-    GRID = 0.00014  # ~15m
+    # Use strict 5.5m merge so parallel UP/DOWN rails NEVER merge & cause left-right zig-zagging!
+    GRID = 0.00008  # ~8.5m
     node_coords = []
     grid_buckets = {}
     adj = []
@@ -50,7 +50,7 @@ def main():
     def get_node(lon, lat):
         gx, gy = int(lon / GRID), int(lat / GRID)
         best_id = None
-        best_d = 18.0
+        best_d = 5.5
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 for nid in grid_buckets.get((gx + dx, gy + dy), ()):
@@ -82,7 +82,7 @@ def main():
         elif geom["type"] == "MultiLineString":
             raw_lines.extend(geom["coordinates"])
 
-    # Densify every OSM rail segment every 15m so T-junctions touching mid-segment fuse 100% seamlessly!
+    # Densify every OSM rail segment every 10m so T-junctions & curves fuse cleanly without cutting corners
     for line in raw_lines:
         prev_id = None
         for idx in range(len(line)):
@@ -92,7 +92,7 @@ def main():
                 continue
             lon1, lat1 = line[idx - 1]
             seg_d = dist_m(lon1, lat1, lon2, lat2)
-            steps = max(1, int(math.ceil(seg_d / 15.0)))
+            steps = max(1, int(math.ceil(seg_d / 10.0)))
             for s in range(1, steps + 1):
                 u = s / steps
                 mlon = lon1 + (lon2 - lon1) * u
@@ -104,7 +104,7 @@ def main():
                     add_edge(prev_id, nid, w)
                 prev_id = nid
 
-    # Stitch only tiny rail-switch gaps up to 22m with a high penalty so real curved rail edges are always followed
+    # Stitch only real rail-switch/crossover gaps up to 18m with a strong 8x penalty so Dijkstra stays strictly on ONE rail!
     n_nodes = len(node_coords)
     for i in range(n_nodes):
         lon1, lat1 = node_coords[i]
@@ -116,10 +116,10 @@ def main():
                         continue
                     lon2, lat2 = node_coords[j]
                     d = dist_m(lon1, lat1, lon2, lat2)
-                    if d <= 22.0:
-                        add_edge(i, j, d * 4.0)
+                    if d <= 18.0:
+                        add_edge(i, j, d * 8.0)
 
-    print(f"Built densified curved Light Rail graph: {n_nodes} nodes, {sum(len(a) for a in adj)//2} edges")
+    print(f"Built precision 5.5m Light Rail graph: {n_nodes} nodes, {sum(len(a) for a in adj)//2} edges")
 
     def nearest_node(lon, lat):
         best_id = None
@@ -161,6 +161,21 @@ def main():
                     heapq.heappush(pq, (nd, nxt))
         return None
 
+    def smooth_curve(coords, passes=3):
+        """Gentle Laplacian curve smoothing (keeps endpoints exact) for Heavy-Rail-grade smooth curves."""
+        if len(coords) < 4:
+            return coords
+        pts = [list(p) for p in coords]
+        for _ in range(passes):
+            nxt = [pts[0]]
+            for i in range(1, len(pts) - 1):
+                x = 0.25 * pts[i - 1][0] + 0.5 * pts[i][0] + 0.25 * pts[i + 1][0]
+                y = 0.25 * pts[i - 1][1] + 0.5 * pts[i][1] + 0.25 * pts[i + 1][1]
+                nxt.append([round(x, 6), round(y, 6)])
+            nxt.append(pts[-1])
+            pts = nxt
+        return [[round(p[0], 5), round(p[1], 5)] for p in pts]
+
     def route_ids_to_coords(id_list):
         clean = []
         for sid in id_list:
@@ -181,13 +196,13 @@ def main():
             else:
                 path_len = 1e9
             if path and path_len <= max(direct_d * 2.4, direct_d + 600):
-                seg_pts = [[round(node_coords[n][0], 5), round(node_coords[n][1], 5)] for n in path]
+                seg_pts = [[round(node_coords[n][0], 6), round(node_coords[n][1], 6)] for n in path]
             else:
-                seg_pts = [[round(sa["lng"], 5), round(sa["lat"], 5)], [round(sb["lng"], 5), round(sb["lat"], 5)]]
+                seg_pts = [[round(sa["lng"], 6), round(sa["lat"], 6)], [round(sb["lng"], 6), round(sb["lat"], 6)]]
             for pt in seg_pts:
                 if not coords or coords[-1] != pt:
                     coords.append(pt)
-        return coords, clean
+        return smooth_curve(coords, passes=3), clean
 
     # 2. Route all 11 Light Rail lines (both combined AND per-direction) along the exact curved rail graph
     features = []

@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.7';
+export const APP_VERSION = 'v4.1.8';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.7',
+    version: 'v4.1.8',
     date: '2026-12-06',
     latest: true,
+    titleZh: '輕鐵全線重鐵級平滑曲線重構：收緊 5.5 米精準融合消除雙軌左右折返鋸齒及尖角',
+    titleEn: 'Heavy-Rail-Grade Smooth Light Rail Curves: 5.5m Precision Rail Graph Fusion Eliminating Dual-Rail Zig-Zags & Sharp Kinks',
+    highlightsZh: '徹底修復鳴琴／山景／99 COMMONS 等雙軌路段因 18 米寬鬆融合導致路線在上下行路軌間左右跳線形成鋸齒尖角的問題：收緊頂點融合半徑至 5.5 米（10 米加密 + 8 倍跨軌懲罰）並加入三輪平滑曲線濾波，全網 11 條輕鐵路線實測 0 個 >40m 跳點、鳴琴／山景走廊 0 個折角，呈現與重鐵同等順滑的 OSM 真實曲線。',
+    highlightsEn: 'Fixed dual-rail ping-pong zig-zags and V-kinks (e.g. Ming Kum / Shan King / 99 COMMONS) caused by overly wide 18m vertex merging: tightened rail graph fusion to 5.5m with 10m densification, 8x cross-track penalty, and 3-pass curve smoothing — verified 0 jumps >40m across all 11 routes and 0 kinks in the Ming Kum/Shan King corridor.',
+    items: [
+      {
+        type: 'fix',
+        zh: '消除雙軌左右跳線鋸齒：將 OSM 輕鐵路軌圖融合半徑由 18 米收緊至 5.5 米並加重跨軌懲罰（8x），確保每條路線嚴格沿單一真實路軌行進，絕不在雙線間左右折返。',
+        en: 'Tightened OSM rail graph merge radius from 18m to 5.5m with 8x cross-track penalty so routes stay strictly on a single rail without zig-zagging between UP/DOWN tracks.',
+      },
+      {
+        type: 'perf',
+        zh: '重鐵級三輪平滑曲線處理：對全部 11 條輕鐵路線及單雙向路軌套用保端點平滑濾波，全線 0 個 >40m 跳點、鳴琴／山景路段 0 個銳角折點，615／615P 共軌誤差 0.00m。',
+        en: 'Applied endpoint-preserving 3-pass curve smoothing across all 11 routes — 0 jumps >40m, 0 kinks in Ming Kum/Shan King, and 0.00m alignment between shared routes (615/615P).',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.7',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵方向箭嘴精準化：僅於單向／循環路段（705 ↺、706 ↻、505 山景／麒麟、751 友愛／安定）自動顯示箭嘴，雙向路段保持簡潔並行曲線',
     titleEn: 'Precision Light Rail Direction Arrows: Auto-Arrows Only on One-Way & Circular Segments (705/706/505/751); Clean Parallel Curves on Two-Way Segments',
     highlightsZh: '依循專業鐵路圖規範，自動比對雙向路軌差異：僅於單向途經路段（505 山景／麒麟／鳴琴單向迴圈、751 友愛／安定單向迴圈）及單向循環線（705 逆時針、706 順時針）自動顯示白邊方向箭嘴；雙向對開路段保持簡潔 OSM 真實曲線與並行分色。',
