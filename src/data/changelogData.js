@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.4';
+export const APP_VERSION = 'v4.1.5';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.4',
+    version: 'v4.1.5',
     date: '2026-12-06',
     latest: true,
+    titleZh: '重構共軌並行演算法（消除轉車站錯位與反向重疊）· 新增輕鐵單向／雙向行車方向選擇、地圖行車箭嘴及單向途經站標示',
+    titleEn: 'Reference-Normal Parallel Track Engine (Zero Crossing Shift / Zero Opposite-Direction Overlap) + Light Rail Direction Selector & On-Map Arrows',
+    highlightsZh: '全面升級共軌並行偏移演算法為「路段方向匹配＋基準線法線」模式，轉車站交叉路口維持零偏移居中、反向共軌路段（如 705 逆時針／706 順時針、機場快綫／東涌綫）嚴格向兩側分開不重疊；同時為全部 11 條輕鐵路線新增「雙向／方向一／方向二」切換，於地圖繪製沿軌行車箭嘴（➤）並自動篩選及標註單向途經車站（如 505 麒麟／山景路段）。',
+    highlightsEn: 'Rebuilt parallelTracks.js with segment-level parallel matching (|dot|>=0.82) and shared reference normals so perpendicular interchanges never shift and opposite-direction shared tracks never overlap; added Light Rail direction switcher (Both / Dir 1 / Dir 2) with on-map directional arrows and one-way station badges.',
+    items: [
+      {
+        type: 'fix',
+        zh: '修復共軌偏移錯位與重疊：改以路段平行度（|cos| ≥ 0.82）判斷真正共軌路段並共用基準線法線，徹底解決轉車站交叉位誤移位及反向路線重疊問題。',
+        en: 'Fixed false shifts at railway crossings and opposite-direction overlaps using segment-level parallel matching and shared reference normals.',
+      },
+      {
+        type: 'feat',
+        zh: '輕鐵行車方向切換與地圖箭嘴（➤）：單選輕鐵路線時可切換「雙向全線／方向一／方向二」，地圖即時顯示該方向真實曲線路軌、沿線行車箭嘴及所經站點，並標註「僅指定方向途經」車站。',
+        en: 'Added direction switcher (Both / Dir 1 / Dir 2) for Light Rail routes with on-map directional arrows, direction-specific curved tracks, and one-way station indicators.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.4',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '輕鐵 11 線與港鐵共軌並行全面貼合原本鐵路真實曲線（消除直線化與彎位折角）',
     titleEn: 'Exact Curved OSM Rail Geometry for All 11 Parallel Light Rail Routes & Continuous Curve Normals on MTR',
     highlightsZh: '沿原本輕鐵真實彎曲路軌網為全部 11 條輕鐵路線重建精確曲線路徑（69–199 個真實曲線節點／線），並優化並行偏移演算法採用連續曲線法線，確保港鐵與輕鐵於任何彎道及共軌並行路段均平滑貼合原鐵路曲線。',

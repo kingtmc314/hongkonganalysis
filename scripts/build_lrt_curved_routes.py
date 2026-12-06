@@ -150,28 +150,13 @@ def main():
                     heapq.heappush(pq, (nd, nxt))
         return None
 
-    # 2. Route all 11 Light Rail lines along the exact curved rail graph
-    features = []
-    for line in ALL_LIGHT_RAIL_LINES:
-        code = line["code"]
-        dir_obj = seqs.get(code, {})
-        if line["circular"]:
-            ids = list(dir_obj.get("1", [])) + list(dir_obj.get("2", []))
-        else:
-            ids = list(dir_obj.get("1", []))
-            dir1_set = set(ids)
-            dir2 = dir_obj.get("2", [])
-            if any(sid not in dir1_set for sid in dir2):
-                ids = ids + list(dir2)
-
-        # Deduplicate consecutive identical station IDs
-        clean_ids = []
-        for sid in ids:
-            if not clean_ids or clean_ids[-1] != sid:
-                clean_ids.append(sid)
-
-        route_coords = []
-        for a_id, b_id in zip(clean_ids, clean_ids[1:]):
+    def route_ids_to_coords(id_list):
+        clean = []
+        for sid in id_list:
+            if not clean or clean[-1] != sid:
+                clean.append(sid)
+        coords = []
+        for a_id, b_id in zip(clean, clean[1:]):
             sa, sb = st_by_id.get(a_id), st_by_id.get(b_id)
             if not sa or not sb:
                 continue
@@ -184,16 +169,39 @@ def main():
                 )
             else:
                 path_len = 1e9
-
             if path and path_len <= max(direct_d * 2.4, direct_d + 600):
                 seg_pts = [[round(node_coords[n][0], 5), round(node_coords[n][1], 5)] for n in path]
             else:
                 seg_pts = [[round(sa["lng"], 5), round(sa["lat"], 5)], [round(sb["lng"], 5), round(sb["lat"], 5)]]
-
             for pt in seg_pts:
-                if not route_coords or route_coords[-1] != pt:
-                    route_coords.append(pt)
+                if not coords or coords[-1] != pt:
+                    coords.append(pt)
+        return coords, clean
 
+    # 2. Route all 11 Light Rail lines (both combined AND per-direction) along the exact curved rail graph
+    features = []
+    dir_tracks = {}
+    for line in ALL_LIGHT_RAIL_LINES:
+        code = line["code"]
+        dir_obj = seqs.get(code, {})
+        d1_ids = list(dir_obj.get("1", []))
+        d2_ids = list(dir_obj.get("2", []))
+
+        if line["circular"]:
+            comb_ids = d1_ids + d2_ids
+            c1, _ = route_ids_to_coords(comb_ids)
+            c2 = c1
+            route_coords, clean_ids = c1, comb_ids
+        else:
+            c1, _ = route_ids_to_coords(d1_ids)
+            c2, _ = route_ids_to_coords(d2_ids)
+            dir1_set = set(d1_ids)
+            if any(sid not in dir1_set for sid in d2_ids):
+                route_coords, clean_ids = route_ids_to_coords(d1_ids + d2_ids)
+            else:
+                route_coords, clean_ids = c1, d1_ids
+
+        dir_tracks[code] = {"1": c1, "2": c2}
         features.append({
             "type": "Feature",
             "properties": {
@@ -207,11 +215,12 @@ def main():
                 "coordinates": route_coords,
             },
         })
-        print(f"  {code:4s}: {len(clean_ids):2d} stations -> {len(route_coords):3d} curved rail vertices")
+        print(f"  {code:4s}: dir1={len(c1):3d} pts | dir2={len(c2):3d} pts | comb={len(route_coords):3d} pts")
 
     data["routeTracks"] = {"type": "FeatureCollection", "features": features}
+    data["dirTracks"] = dir_tracks
     LRT_PATH.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Updated {LRT_PATH.name} ({LRT_PATH.stat().st_size / 1024:.1f} KB) with 11 exact curved Light Rail routes!")
+    print(f"Updated {LRT_PATH.name} ({LRT_PATH.stat().st_size / 1024:.1f} KB) with 11 curved routes + per-direction tracks!")
 
 
 if __name__ == "__main__":

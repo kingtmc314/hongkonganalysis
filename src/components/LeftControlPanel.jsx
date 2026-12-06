@@ -211,6 +211,8 @@ export default function LeftControlPanel({
   selectedLightRailLines,
   onToggleLightRailLine,
   onSelectAllLightRailLines,
+  lightRailDir,
+  setLightRailDir,
   cityPlacesData,
   cityPlaceFilters,
   setCityPlaceFilters,
@@ -1657,6 +1659,46 @@ export default function LeftControlPanel({
                                 );
                               })}
                             </div>
+                            {singleLine && !singleLine.circular && (
+                              <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed #fcd34d' }}>
+                                <div style={{ fontSize: 10, fontWeight: 700, color: '#92400e', marginBottom: 4 }}>
+                                  🧭 {isZh ? `選擇 ${singleLine.code} 行車方向（地圖顯示箭嘴及該方向途經站點）` : `Select ${singleLine.code} Direction`}
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                  {[
+                                    { key: 'both', zh: '雙向全線', en: 'Both Ways' },
+                                    { key: '1', zh: `→ ${singleLine.dir1Zh}`, en: `→ ${singleLine.dir1En}` },
+                                    { key: '2', zh: `→ ${singleLine.dir2Zh}`, en: `→ ${singleLine.dir2En}` },
+                                  ].map((opt) => {
+                                    const act = (lightRailDir || 'both') === opt.key;
+                                    return (
+                                      <button
+                                        key={opt.key}
+                                        type="button"
+                                        onClick={() => setLightRailDir?.(opt.key)}
+                                        style={{
+                                          padding: '2px 7px',
+                                          borderRadius: 999,
+                                          fontSize: 10,
+                                          fontWeight: act ? 800 : 600,
+                                          border: `1.5px solid ${act ? singleLine.color : '#fcd34d'}`,
+                                          background: act ? singleLine.color : '#ffffff',
+                                          color: act ? '#ffffff' : '#334155',
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        {isZh ? opt.zh : opt.en}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                            {singleLine && singleLine.circular && (
+                              <div style={{ marginTop: 5, fontSize: 10.2, fontWeight: 700, color: singleLine.color }}>
+                                🧭 {isZh ? `循環線方向：${singleLine.dir1Zh}（地圖已標示行車箭嘴）` : `Circular direction: ${singleLine.dir1En}`}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

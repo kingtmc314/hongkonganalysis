@@ -231,6 +231,7 @@ export default function HKMapCanvas({
   onSelectAllTrunks,
   selectedMtrLines,
   selectedLightRailLines,
+  lightRailDir,
   onSelectRunRoute,
   onSelectEntity,
   onSelectMtrStation,
@@ -350,7 +351,7 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     if ((overlays.light_rail || overlays.live_vehicles) && !lightRailData) {
-      fetch('./data/hk-light-rail.json?v=4')
+      fetch('./data/hk-light-rail.json?v=5')
         .then((r) => r.json())
         .then((d) => setLightRailData(d))
         .catch(() => {});
@@ -847,7 +848,7 @@ export default function HKMapCanvas({
       if (!filteredMtrGeo?.features?.length) return null;
       const parallelGeo =
         activeLineSet.size > 1
-          ? buildParallelMtrGeoJson(filteredMtrGeo, map, 4.4)
+          ? buildParallelMtrGeoJson(filteredMtrGeo, map, 3.4)
           : filteredMtrGeo;
 
       // Crisp white halo casing so colored tracks sit cleanly over LandsD basemap
@@ -855,7 +856,7 @@ export default function HKMapCanvas({
         pane: 'mtrTrackPane',
         style: () => ({
           color: '#ffffff',
-          weight: activeLineSet.size === 1 ? 7 : 5.4,
+          weight: activeLineSet.size === 1 ? 7 : 4.8,
           opacity: 0.82,
           lineCap: 'round',
           lineJoin: 'round',
@@ -868,7 +869,7 @@ export default function HKMapCanvas({
         pane: 'mtrTrackPane',
         style: (feature) => ({
           color: feature.properties.color || '#0f172a',
-          weight: activeLineSet.size === 1 ? 4.4 : 3.2,
+          weight: activeLineSet.size === 1 ? 4.4 : 2.9,
           opacity: 0.96,
           lineCap: 'round',
           lineJoin: 'round',
@@ -1332,43 +1333,39 @@ export default function HKMapCanvas({
       : ALL_LIGHT_RAIL_LINES.map((l) => l.code);
     const activeLrtSet = new Set(activeLrtCodes);
 
-    // Use exact curved OSM per-route geometries (`routeTracks`) filtered by activeLrtSet
+    const singleCode = activeLrtSet.size === 1 ? activeLrtCodes[0] : null;
+    const singleLineMeta = singleCode ? LIGHT_RAIL_LINE_BY_CODE[singleCode] : null;
+    const effectiveDir =
+      singleLineMeta && singleLineMeta.circular
+        ? '1'
+        : singleLineMeta && (lightRailDir === '1' || lightRailDir === '2')
+          ? lightRailDir
+          : 'both';
+
+    // Use exact curved OSM per-route geometries (`dirTracks` for single direction, else `routeTracks`)
     let routeFeatures = [];
-    if (lightRailData.routeTracks?.features?.length) {
+    if (singleCode && effectiveDir !== 'both' && lightRailData.dirTracks?.[singleCode]?.[effectiveDir]?.length >= 2) {
+      const dirLabelZh = effectiveDir === '1' ? singleLineMeta.dir1Zh : singleLineMeta.dir2Zh;
+      const dirLabelEn = effectiveDir === '1' ? singleLineMeta.dir1En : singleLineMeta.dir2En;
+      routeFeatures = [
+        {
+          type: 'Feature',
+          properties: {
+            code: singleCode,
+            color: singleLineMeta.color,
+            name_zh: `輕鐵 ${singleCode} ${dirLabelZh}`,
+            name_en: `Light Rail ${singleCode} ${dirLabelEn}`,
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: lightRailData.dirTracks[singleCode][effectiveDir],
+          },
+        },
+      ];
+    } else if (lightRailData.routeTracks?.features?.length) {
       routeFeatures = lightRailData.routeTracks.features.filter((f) =>
         activeLrtSet.has(f.properties?.code)
       );
-    } else {
-      const stById = new Map();
-      (lightRailData.stations || []).forEach((s) => stById.set(s.id, s));
-      const seqs = lightRailData.routeSequences || {};
-      ALL_LIGHT_RAIL_LINES.forEach((line) => {
-        if (!activeLrtSet.has(line.code)) return;
-        const dirObj = seqs[line.code];
-        if (!dirObj) return;
-        const ids = line.circular
-          ? [...(dirObj['1'] || []), ...(dirObj['2'] || [])]
-          : [...(dirObj['1'] || [])];
-        const coords = [];
-        ids.forEach((id) => {
-          const s = stById.get(id);
-          if (!s || !Number.isFinite(s.lat) || !Number.isFinite(s.lng)) return;
-          const prev = coords[coords.length - 1];
-          if (!prev || prev[0] !== s.lng || prev[1] !== s.lat) coords.push([s.lng, s.lat]);
-        });
-        if (coords.length >= 2) {
-          routeFeatures.push({
-            type: 'Feature',
-            properties: {
-              code: line.code,
-              color: line.color,
-              name_zh: `輕鐵 ${line.zh}`,
-              name_en: `Light Rail ${line.en}`,
-            },
-            geometry: { type: 'LineString', coordinates: coords },
-          });
-        }
-      });
     }
 
     const lrtGeo = { type: 'FeatureCollection', features: routeFeatures };
@@ -1376,7 +1373,7 @@ export default function HKMapCanvas({
     const renderLrtTracks = () => {
       trackSubGroup.clearLayers();
       if (!lrtGeo.features.length) return null;
-      const gap = activeLrtSet.size <= 3 ? 4.2 : 2.8;
+      const gap = activeLrtSet.size <= 3 ? 3.2 : 2.2;
       const parallelGeo =
         activeLrtSet.size > 1
           ? buildParallelMtrGeoJson(lrtGeo, map, gap)
@@ -1386,20 +1383,20 @@ export default function HKMapCanvas({
         pane: 'mtrTrackPane',
         style: () => ({
           color: '#ffffff',
-          weight: activeLrtSet.size === 1 ? 6.5 : 4.2,
-          opacity: 0.8,
+          weight: activeLrtSet.size === 1 ? 6.2 : 3.8,
+          opacity: 0.82,
           lineCap: 'round',
           lineJoin: 'round',
         }),
         interactive: false,
       }).addTo(trackSubGroup);
 
-      return L.geoJSON(parallelGeo, {
+      const lineLayer = L.geoJSON(parallelGeo, {
         pane: 'mtrTrackPane',
         style: (feature) => ({
           color: feature.properties.color || '#d97706',
-          weight: activeLrtSet.size === 1 ? 4.2 : 2.5,
-          opacity: 0.95,
+          weight: activeLrtSet.size === 1 ? 4.0 : 2.3,
+          opacity: 0.96,
           lineCap: 'round',
           lineJoin: 'round',
         }),
@@ -1410,16 +1407,38 @@ export default function HKMapCanvas({
           );
         },
       }).addTo(trackSubGroup);
+
+      // Draw crisp directional chevron arrows along the curved track when a single direction or circular line is active
+      if (singleCode && effectiveDir !== 'both' && routeFeatures[0]?.geometry?.coordinates?.length >= 4) {
+        const coords = routeFeatures[0].geometry.coordinates;
+        const col = singleLineMeta?.color || '#d97706';
+        const step = Math.max(5, Math.floor(coords.length / 12));
+        for (let i = Math.floor(step / 2); i < coords.length - 1; i += step) {
+          const [lng1, lat1] = coords[i];
+          const [lng2, lat2] = coords[Math.min(coords.length - 1, i + 1)];
+          const p1 = map.latLngToLayerPoint([lat1, lng1]);
+          const p2 = map.latLngToLayerPoint([lat2, lng2]);
+          const deg = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
+          const arrowIcon = L.divIcon({
+            className: '',
+            html: `<div style="transform:rotate(${deg.toFixed(1)}deg);color:${col};font-size:13px;font-weight:900;line-height:1;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none">➤</div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+          });
+          L.marker([lat1, lng1], { icon: arrowIcon, pane: 'mtrTrackPane', interactive: false }).addTo(trackSubGroup);
+        }
+      }
+
+      return lineLayer;
     };
 
     const initialLrtLayer = renderLrtTracks();
     const onZoomForLrt = () => {
-      if (activeLrtSet.size > 1) renderLrtTracks();
+      if (activeLrtSet.size > 1 || (singleCode && effectiveDir !== 'both')) renderLrtTracks();
     };
     map.on('zoomend', onZoomForLrt);
 
-    if (initialLrtLayer && activeLrtSet.size === 1) {
-      const singleCode = activeLrtCodes[0];
+    if (initialLrtLayer && singleCode) {
       if (lastFitLrtSingleRef.current !== singleCode) {
         lastFitLrtSingleRef.current = singleCode;
         try {
@@ -1428,16 +1447,22 @@ export default function HKMapCanvas({
           // ignore
         }
       }
-    } else if (activeLrtSet.size !== 1) {
+    } else if (!singleCode) {
       lastFitLrtSingleRef.current = '';
     }
 
-    // Filtered Light Rail Stations with touch-friendly 28x28px hit targets + Live ETA API
+    // Filtered Light Rail Stations (also filtered by selected direction when dir 1 or 2 is chosen!)
     const isTouchDevice =
       typeof window !== 'undefined' &&
       ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-    const singleLrtColor =
-      activeLrtSet.size === 1 ? LIGHT_RAIL_LINE_BY_CODE[activeLrtCodes[0]]?.color : null;
+    const singleLrtColor = singleLineMeta?.color || null;
+    const singleSeq = singleCode ? lightRailData.routeSequences?.[singleCode] : null;
+    const dir1Set = singleSeq ? new Set(singleSeq['1'] || []) : null;
+    const dir2Set = singleSeq ? new Set(singleSeq['2'] || []) : null;
+    const activeDirStationSet =
+      singleCode && effectiveDir !== 'both' && singleSeq && !singleLineMeta?.circular
+        ? new Set(singleSeq[effectiveDir] || [])
+        : null;
 
     (lightRailData.stations || []).forEach((st) => {
       const stRoutes = st.routes || [];
@@ -1446,6 +1471,24 @@ export default function HKMapCanvas({
         !stRoutes.some((r) => activeLrtSet.has(r))
       ) {
         return;
+      }
+      if (activeDirStationSet && !activeDirStationSet.has(st.id)) {
+        return;
+      }
+
+      // Detect if this station is served in ONE direction only for the selected single route
+      let oneWayTagZh = '';
+      let oneWayTagEn = '';
+      if (singleLineMeta && !singleLineMeta.circular && dir1Set && dir2Set) {
+        const in1 = dir1Set.has(st.id);
+        const in2 = dir2Set.has(st.id);
+        if (in1 && !in2) {
+          oneWayTagZh = `僅 ${singleLineMeta.dir1Zh} 途經`;
+          oneWayTagEn = `${singleLineMeta.dir1En} only`;
+        } else if (in2 && !in1) {
+          oneWayTagZh = `僅 ${singleLineMeta.dir2Zh} 途經`;
+          oneWayTagEn = `${singleLineMeta.dir2En} only`;
+        }
       }
 
       const pinStyle = singleLrtColor
@@ -1469,10 +1512,13 @@ export default function HKMapCanvas({
           return `<span style="display:inline-block;background:${col};color:#ffffff;border-radius:4px;padding:0 5px;font-size:10px;font-weight:800;margin-right:3px">${r}</span>`;
         })
         .join('');
+      const oneWayHtml = oneWayTagZh
+        ? `<div style="margin:3px 0;font-size:10.5px;font-weight:800;color:#b45309">🧭 ${isZh ? oneWayTagZh : oneWayTagEn}</div>`
+        : '';
 
       if (!isTouchDevice) {
         m.bindTooltip(
-          `🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} LRT`} (${stRoutes.join('/')})`,
+          `🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} LRT`} (${stRoutes.join('/')})${oneWayTagZh ? ` · ${isZh ? oneWayTagZh : oneWayTagEn}` : ''}`,
           { direction: 'top', offset: [0, -8] }
         );
       }
@@ -1480,6 +1526,7 @@ export default function HKMapCanvas({
       m.bindPopup(
         `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong>` +
           `<div style="margin:4px 0">${routeBadges}</div>` +
+          oneWayHtml +
           `<span style="color:#64748b;font-size:11.5px">${isZh ? '載入實時輕鐵班次中…' : 'Loading live Light Rail ETA…'}</span>`
       );
 
@@ -1508,6 +1555,7 @@ export default function HKMapCanvas({
           m.setPopupContent(
             `<strong>🚊 ${isZh ? `${st.name_zh}輕鐵站` : `${st.name_en} Light Rail`}</strong>` +
               `<div style="margin:4px 0">${routeBadges}</div>` +
+              oneWayHtml +
               `<div style="margin:3px 0;padding:2px 7px;border-radius:6px;background:#fefce8;border:1px solid #fde047;color:#854d0e;font-weight:700;font-size:10.5px;display:inline-block">💰 ${isZh ? LIGHT_RAIL_FARE.zh : LIGHT_RAIL_FARE.en}</div>` +
               `<div style="margin-top:4px;font-size:12px;line-height:1.55">${
                 lines.length ? lines.slice(0, 8).join('') : isZh ? '暫無實時班次' : 'No live trains'
@@ -1518,6 +1566,7 @@ export default function HKMapCanvas({
           m.setPopupContent(
             `<strong>🚊 ${isZh ? st.name_zh : st.name_en}</strong>` +
               `<div style="margin:4px 0">${routeBadges}</div>` +
+              oneWayHtml +
               `<span>${isZh ? '未能載入輕鐵實時班次' : 'Failed to fetch Light Rail ETA'}</span>`
           );
         }
@@ -1532,7 +1581,7 @@ export default function HKMapCanvas({
     return () => {
       map.off('zoomend', onZoomForLrt);
     };
-  }, [overlays.light_rail, lightRailData, selectedLightRailLines, isZh]);
+  }, [overlays.light_rail, lightRailData, selectedLightRailLines, lightRailDir, isZh]);
 
   // Render 1,051 Official HKMA Bank Branches at 60fps via Canvas Renderer
   useEffect(() => {

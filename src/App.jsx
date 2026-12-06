@@ -168,6 +168,7 @@ export default function App() {
   const [selectedTrunkNums, setSelectedTrunkNums] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   const [selectedMtrLines, setSelectedMtrLines] = useState(() => ALL_MTR_LINES.map((l) => l.code));
   const [selectedLightRailLines, setSelectedLightRailLines] = useState(() => ALL_LIGHT_RAIL_LINES.map((l) => l.code));
+  const [lightRailDir, setLightRailDir] = useState('both'); // 'both' | '1' | '2'
 
   const [selectedKey, setSelectedKey] = useState(null); // { level, id }
   const [selectedMtrStation, setSelectedMtrStation] = useState(null); // e.g. 'CEN'
@@ -349,7 +350,7 @@ export default function App() {
       fetch('./data/hk-route-index.json?v=1').then((r) => r.json()),
       fetch('./data/hk-energy-stations.json?v=1').then((r) => r.json()),
       fetch('./data/hk-bus-stops.json?v=9').then((r) => r.json()),
-      fetch('./data/hk-light-rail.json?v=4').then((r) => r.json()),
+      fetch('./data/hk-light-rail.json?v=5').then((r) => r.json()),
       fetch('./data/hk-mtr-routes.geojson?v=7').then((r) => r.json()),
     ]).then(([gmbRes, idxRes, engRes, busRes, lrtRes, mtrRes]) => {
       if (gmbRes.status === 'fulfilled') setGmbStops(gmbRes.value);
@@ -1375,8 +1376,16 @@ export default function App() {
             onToggleMtrLine={handleToggleMtrLine}
             onSelectAllMtrLines={handleSelectAllMtrLines}
             selectedLightRailLines={selectedLightRailLines}
-            onToggleLightRailLine={handleToggleLightRailLine}
-            onSelectAllLightRailLines={handleSelectAllLightRailLines}
+            onToggleLightRailLine={(code) => {
+              setLightRailDir('both');
+              handleToggleLightRailLine(code);
+            }}
+            onSelectAllLightRailLines={() => {
+              setLightRailDir('both');
+              handleSelectAllLightRailLines();
+            }}
+            lightRailDir={lightRailDir}
+            setLightRailDir={setLightRailDir}
             cityPlacesData={cityPlacesData}
             cityPlaceFilters={cityPlaceFilters}
             setCityPlaceFilters={setCityPlaceFilters}
@@ -1469,6 +1478,7 @@ export default function App() {
             onSelectAllTrunks={handleSelectAllTrunks}
             selectedMtrLines={selectedMtrLines}
             selectedLightRailLines={selectedLightRailLines}
+            lightRailDir={lightRailDir}
             onSelectRunRoute={handleSelectRunRoute}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
