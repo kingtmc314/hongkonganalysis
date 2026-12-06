@@ -36,6 +36,14 @@ export const BUS_OP_META = {
   mtrb: { zh: '港鐵巴士', en: 'MTR Bus', bg: '#0284c7' },
 };
 
+export function formatBearingDir(deg, lang = 'zh') {
+  if (deg == null || Number.isNaN(Number(deg))) return '';
+  const dirsZh = ['北行 ↑', '東北行 ↗', '東行 →', '東南行 ↘', '南行 ↓', '西南行 ↙', '西行 ←', '西北行 ↖'];
+  const dirsEn = ['NB ↑', 'NEB ↗', 'EB →', 'SEB ↘', 'SB ↓', 'SWB ↙', 'WB ←', 'NWB ↖'];
+  const idx = Math.round((((Number(deg) % 360) + 360) % 360) / 45) % 8;
+  return lang === 'zh' ? dirsZh[idx] : dirsEn[idx];
+}
+
 export function fmtHktClock(isoStr) {
   if (!isoStr) return '';
   try {

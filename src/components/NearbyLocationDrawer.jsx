@@ -23,6 +23,7 @@ import {
   BUS_OP_META,
   fetchBusStopLiveEtas,
   fetchLightRailLiveEtas,
+  formatBearingDir,
   getFerryServiceSummary,
   getTramServiceSummary,
 } from '../utils/liveTransportApi';
@@ -94,7 +95,7 @@ export default function NearbyLocationDrawer({
       fetch('./data/hk-banks.json').then((r) => r.json()),
       fetch('./data/hk-light-rail.json').then((r) => r.json()),
       fetch('./data/hk-tram-ferry.json').then((r) => r.json()),
-      fetch('./data/hk-bus-stops.json?v=5').then((r) => r.json()),
+      fetch('./data/hk-bus-stops.json?v=6').then((r) => r.json()),
       fetch('./data/hk-traffic-cctv.json').then((r) => r.json()),
       fetch('./data/hk-extra-pois.json').then((r) => r.json()),
     ]).then(([civic, banks, lightRail, tramFerry, busStops, cctv, extraPois]) => {
@@ -879,6 +880,11 @@ export default function NearbyLocationDrawer({
                                   <strong style={{ fontSize: 12.5 }}>
                                     {isZh ? stop.name_zh : stop.name_en}
                                   </strong>
+                                  {stop.dir != null && (
+                                    <span style={{ fontSize: 9.5, fontWeight: 700, padding: '0 5px', borderRadius: 4, background: '#e0f2fe', color: '#0369a1' }}>
+                                      {formatBearingDir(stop.dir, lang)}
+                                    </span>
+                                  )}
                                   <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#dc2626' }}>
                                     {formatDist(stop.distKm)}
                                   </span>

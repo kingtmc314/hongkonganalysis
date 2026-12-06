@@ -18,6 +18,7 @@ import {
   BUS_OP_META,
   fetchBusStopLiveEtas,
   fetchLightRailLiveEtas,
+  formatBearingDir,
   getFerryServiceSummary,
   getTramServiceSummary,
 } from '../utils/liveTransportApi';
@@ -389,7 +390,12 @@ export default function PoiDetailDrawer({
               })}
               {(poi.ops?.length || 1) > 1 && (
                 <span style={{ background: '#f3e8ff', color: '#7e22ce', border: '1px solid #d8b4fe', fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 999 }}>
-                  {isZh ? `多營辦商共用站 (${poi.subStops?.length || 2} 月台)` : `Shared Stop (${poi.subStops?.length || 2} bays)`}
+                  {isZh ? `同方向共用站 (${poi.subStops?.length || 2} 月台)` : `Same-Dir Shared (${poi.subStops?.length || 2} bays)`}
+                </span>
+              )}
+              {poi.dir != null && (
+                <span style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 999 }}>
+                  {formatBearingDir(poi.dir, lang)}
                 </span>
               )}
             </div>
