@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v3.2.0';
+export const APP_VERSION = 'v3.2.1';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v3.2.0',
+    version: 'v3.2.1',
     date: '2026-12-06',
     latest: true,
+    titleZh: '電車 12 條 OSM 真實路軌重建 · 鐵路/巴士站周邊轉乘及銀行公廁便利店',
+    titleEn: 'HK Tramways 12-Direction OSM Track Rebuild & Station/Stop Nearby Transit + Amenities Hub',
+    highlightsZh: '全面以 OpenStreetMap 真實路軌重建全港 12 條雙向電車路線（解決原東/西行交錯飛線）；同時為所有港鐵、輕鐵、巴士、小巴、電車及渡輪站詳情卡加入「附近其他交通 + 銀行 / 公廁 / 便利店 / 藥房 / 飲水機」一鍵導覽與地圖疊加。',
+    highlightsEn: 'Rebuilt all 12 directional HK Tramways tracks from real OpenStreetMap geometry (fixing E/W zigzag polylines) and added a Nearby Other Transit & Amenities Hub (banks, toilets, convenience stores, pharmacies, water stations) directly inside every MTR, LRT, Bus, GMB, Tram & Ferry detail drawer.',
+    items: [
+      {
+        type: 'fix',
+        zh: '重建 12 條雙向港島真實電車路軌：改由官方 OSM relation 串接（0.0m 斷點、全部 115 個電車站貼合路軌 ≤ 8.5m），完整沿堅尼地城、石塘咀、中上環、灣仔、跑馬地迴圈、銅鑼灣、北角春秧街及筲箕灣真實行車；實時電車改為單向迴圈巡航。',
+        en: 'Rebuilt all 12 directional HK Tramways tracks from OSM relations (0.0m gap, all 115 tram stops within 8.5m), cleanly tracing Happy Valley, North Point Chun Yeung St, Causeway Bay & Western Market loops with forward-only live tram simulation.',
+      },
+      {
+        type: 'feat',
+        zh: '鐵路站與巴士站周邊生活圈：點擊任何港鐵、輕鐵、巴士、專線小巴、電車或渡輪站，即直接列出 300m / 500m / 800m 內的其他交通轉乘站（含實時空位停車場）及附近銀行分行、公廁、便利店/補給站、藥房與飲水機，一鍵定位或在地圖顯示。',
+        en: 'Station & Bus Stop Nearby Hub: clicking any MTR, LRT, bus, GMB, tram or ferry stop displays nearby connecting transport (300m/500m/800m) plus banks, public toilets, convenience stores, pharmacies & water stations.',
+      },
+    ],
+  },
+  {
+    version: 'v3.2.0',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '導覽列架構重塑 · 精準路網/海道/突發座標 · 巴士目的地分區 · 口岸統一優化',
     titleEn: 'Navbar Restructure, Exact Road/Sea/Incident Routing, Bus Area Filters & Border Hub Unification',
     highlightsZh: '重構 6 大導覽分頁及下拉選單、實時車輛按交通圖層連動且嚴格貼合路軌與海上航道、49 條渡輪零穿越陸地、所有巴士站支援目的地分區篩選與分組、4 級交通意外精準地理編碼及整合口岸接駁卡片。',

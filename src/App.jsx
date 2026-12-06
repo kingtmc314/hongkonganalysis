@@ -1069,6 +1069,11 @@ export default function App() {
               districts={enrichedDistricts}
               subdistricts={enrichedSubdistricts}
               fuelPrices={cityLive?.fuelPrices}
+              busStops={busStopsAll}
+              gmbStops={gmbStops}
+              fitnessData={fitnessData}
+              supportData={supportData}
+              carparks={liveData?.carparks}
               hasReturnDrawer={Boolean(
                 showRouteSearchDrawer ||
                   showJourneyDrawer ||
@@ -1082,6 +1087,16 @@ export default function App() {
                   selectedEntity
               )}
               onSelectMtrStation={handleSelectMtrStation}
+              onFocusPoi={handleFocusPoi}
+              onEnableNearbyOverlays={(keys) =>
+                setOverlays((p) => {
+                  const next = { ...p };
+                  keys.forEach((k) => {
+                    next[k] = true;
+                  });
+                  return next;
+                })
+              }
               onSimulateLocation={handleSimulateLocation}
               onPlanJourneyTo={handlePlanJourneyTo}
               onRecenter={(lat, lng) => setFlyTarget({ center: [lat, lng], zoom: 17, ts: Date.now() })}
@@ -1235,7 +1250,22 @@ export default function App() {
             <MtrLiveDrawer
               lang={lang}
               stationCode={selectedMtrStation}
+              busStops={busStopsAll}
+              gmbStops={gmbStops}
+              fitnessData={fitnessData}
+              supportData={supportData}
+              carparks={liveData?.carparks}
               onSelectStation={handleSelectMtrStation}
+              onFocusPoi={handleFocusPoi}
+              onEnableNearbyOverlays={(keys) =>
+                setOverlays((p) => {
+                  const next = { ...p };
+                  keys.forEach((k) => {
+                    next[k] = true;
+                  });
+                  return next;
+                })
+              }
               onClose={() => setSelectedMtrStation(null)}
             />
           )}

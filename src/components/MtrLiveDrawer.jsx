@@ -8,11 +8,19 @@ import {
 } from '../data/mtrData';
 import { getMtrStationFare } from '../utils/transportFares';
 import { getFacilityOpenStatus } from '../utils/clinicHours';
+import StationNearbyHub from './StationNearbyHub';
 
 export default function MtrLiveDrawer({
   lang,
   stationCode,
+  busStops,
+  gmbStops,
+  fitnessData,
+  supportData,
+  carparks,
   onSelectStation,
+  onFocusPoi,
+  onEnableNearbyOverlays,
   onClose,
 }) {
   const isZh = lang === 'zh';
@@ -325,6 +333,22 @@ export default function MtrLiveDrawer({
             );
           })
         )}
+
+        <StationNearbyHub
+          lang={lang}
+          lat={station.lat}
+          lng={station.lng}
+          currentType="mtr"
+          currentId={station.code}
+          busStops={busStops}
+          gmbStops={gmbStops}
+          fitnessData={fitnessData}
+          supportData={supportData}
+          carparks={carparks}
+          onSelectMtrStation={onSelectStation}
+          onFocusPoi={onFocusPoi}
+          onEnableNearbyOverlays={onEnableNearbyOverlays}
+        />
 
         <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.45 }}>
           {isZh

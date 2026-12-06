@@ -248,7 +248,7 @@ export default function HKMapCanvas({
   // Lazy-load Tram/Ferry, Civic POIs, HKMA Banks, Bus Stops, TD CCTV, Trunk Routes & Extra POIs
   useEffect(() => {
     if ((overlays.tram || overlays.ferry || overlays.live_vehicles) && !tramFerryData) {
-      fetch('./data/hk-tram-ferry.json?v=3')
+      fetch('./data/hk-tram-ferry.json?v=4')
         .then((r) => r.json())
         .then((d) => setTramFerryData(d))
         .catch(() => {});
@@ -974,9 +974,9 @@ export default function HKMapCanvas({
       pane: 'mtrTrackPane',
       style: (f) => ({
         color: f.properties.mode === 'tram' ? '#047857' : '#0284c7',
-        weight: f.properties.mode === 'tram' ? 3 : 2,
+        weight: f.properties.mode === 'tram' ? 2.6 : 2,
         dashArray: f.properties.mode === 'ferry' ? '5 6' : undefined,
-        opacity: 0.85,
+        opacity: f.properties.mode === 'tram' ? 0.75 : 0.85,
       }),
       onEachFeature: (f, layer) => {
         layer.bindTooltip(

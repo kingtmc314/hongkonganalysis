@@ -429,12 +429,13 @@ export async function estimateAllLiveVehicles({
       const fullName = isZh ? (f.properties?.name_zh || '電車') : (f.properties?.name_en || 'Tram');
       const parts = fullName.replace(/線$/, '').split(/\s*[-–→]\s*/);
 
-      [true, false].forEach((forward, dirIdx) => {
+      const dirs = f.properties?.directional ? [true] : [true, false];
+      dirs.forEach((forward, dirIdx) => {
         const tramPath = forward ? basePts : [...basePts].reverse();
         const pathLenM = polylineLengthMeters(tramPath);
         if (pathLenM < 50) return;
 
-        const phase = (nowPhase + idx * 0.13 + dirIdx * 0.48) % 1;
+        const phase = (nowPhase + idx * 0.083 + dirIdx * 0.48) % 1;
         const distM = phase * pathLenM;
         const pos = samplePointAlongPath(tramPath, distM);
         if (!pos || !isValidHkCoord(pos.lat, pos.lng)) return;

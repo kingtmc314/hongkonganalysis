@@ -32,6 +32,7 @@ import {
   TRAM_FARE,
 } from '../utils/transportFares';
 import { getQueueBadge } from './BorderDrawer';
+import StationNearbyHub from './StationNearbyHub';
 
 const CATEGORY_META = {
   bus_stops: { emoji: '🚌', zh: '巴士站', en: 'Bus Stop', color: '#dc2626' },
@@ -89,8 +90,15 @@ export default function PoiDetailDrawer({
   districts,
   subdistricts,
   fuelPrices,
+  busStops,
+  gmbStops,
+  fitnessData,
+  supportData,
+  carparks,
   hasReturnDrawer,
   onSelectMtrStation,
+  onFocusPoi,
+  onEnableNearbyOverlays,
   onSimulateLocation,
   onPlanJourneyTo,
   onRecenter,
@@ -104,6 +112,7 @@ export default function PoiDetailDrawer({
   const [cctvTick, setCctvTick] = useState(0);
 
   const key = poi?.overlayKey || 'poi';
+  const isTransitStop = ['bus_stops', 'gmb_stops', 'light_rail', 'tram', 'ferry'].includes(key);
   const meta = CATEGORY_META[key] || { emoji: '📍', zh: '地點詳情', en: 'Location Details', color: '#0b5cab' };
 
   const lat = Number(poi?.lat);
@@ -1439,8 +1448,27 @@ export default function PoiDetailDrawer({
           </div>
         )}
 
+        {/* Nearby Connecting Transit & Amenities Hub for Bus / GMB / LRT / Tram / Ferry Stops */}
+        {isTransitStop && hasCoords && (
+          <StationNearbyHub
+            lang={lang}
+            lat={lat}
+            lng={lng}
+            currentType={key}
+            currentId={poi?.id || poi?.code || poi?.name_zh || ''}
+            busStops={busStops}
+            gmbStops={gmbStops}
+            fitnessData={fitnessData}
+            supportData={supportData}
+            carparks={carparks}
+            onSelectMtrStation={onSelectMtrStation}
+            onFocusPoi={onFocusPoi}
+            onEnableNearbyOverlays={onEnableNearbyOverlays}
+          />
+        )}
+
         {/* Nearest MTR Connection around this Point */}
-        {geoContext?.nearestMtr && (
+        {!isTransitStop && geoContext?.nearestMtr && (
           <div>
             <div className="section-title">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
