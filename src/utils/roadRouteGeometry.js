@@ -577,16 +577,26 @@ export async function snapRoadRouteOsrm(stops) {
   };
 }
 
-// Real-world Wui Tung Street (匯東街) seawall carriageway linking Yu Nga Court (怡東路北端) <-> Yu Hing Court / Cheung Tung (錦東街).
-// Patches stale CSDI/OSRM snapshots that still detour 2km south via Ying Hei Rd -> Ying Tung Rd -> Kam Tung St.
+// Exact HK LandsD Official Road Centreline (STREETCODE 13864 怡東路 + STREETCODE 14550 匯東街)
+// linking Yu Nga Court (裕雅苑雅盛閣) <-> Yi Tung Rd / Wui Tung St junction <-> Wui Tung St bus stop (裕豐苑／裕興苑).
 const WUI_TUNG_ST_EB = [
-  [22.29650, 113.94846],
-  [22.29698, 113.94895],
-  [22.29755, 113.94955],
-  [22.29815, 113.95022],
-  [22.29870, 113.95088],
-  [22.29914, 113.95158],
-  [22.29934, 113.95191],
+  [22.296498, 113.948437],
+  [22.296574, 113.948188],
+  [22.296646, 113.947992],
+  [22.296693, 113.947933],
+  [22.296737, 113.947908],
+  [22.296879, 113.947845],
+  [22.296944, 113.948016],
+  [22.297147, 113.948644],
+  [22.297285, 113.949071],
+  [22.297330, 113.949186],
+  [22.297432, 113.949446],
+  [22.297544, 113.949690],
+  [22.297922, 113.950207],
+  [22.298443, 113.950837],
+  [22.298727, 113.951170],
+  [22.299260, 113.951825],
+  [22.299340, 113.951910],
 ];
 
 function isWuiTungWestEnd(pt) {

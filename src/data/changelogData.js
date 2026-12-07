@@ -1,11 +1,27 @@
-export const APP_VERSION = 'v4.1.19';
-export const APP_RELEASE_DATE = '2026-12-06';
+export const APP_VERSION = 'v4.1.20';
+export const APP_RELEASE_DATE = '2026-12-07';
 
 export const CHANGELOG_RELEASES = [
   {
+    version: 'v4.1.20',
+    date: '2026-12-07',
+    latest: true,
+    titleZh: '匯東街改用香港地政總署 (LandsD) 官方道路中心線座標（精準貼合怡東路彎位及匯東街路面）',
+    titleEn: 'Exact HK LandsD Official Road Centreline for Wui Tung Street & Yi Tung Road Junction',
+    highlightsZh: '直接採用地政總署 CSDI 官方道路中心線（怡東路 STREETCODE 13864＋匯東街 STREETCODE 14550）共 17 個測繪點，令所有途經東涌東匯東街的巴士路線雙向完全貼合真實路面及路口彎位。',
+    highlightsEn: 'Replaced the estimated Wui Tung Street bridge with the exact 17-vertex HK LandsD official Road Centreline (Yi Tung Road + Wui Tung Street) so all Tung Chung East bus routes hug the true road alignment.',
+    items: [
+      {
+        type: 'fix',
+        zh: '匯東街及怡東路路口改用香港地政總署 (LandsD) 官方測繪道路中心線，消除橫切草地／偏離路面現象。',
+        en: 'Applied exact HK LandsD Road Centreline coordinates for Yi Tung Road and Wui Tung Street.',
+      },
+    ],
+  },
+  {
     version: 'v4.1.19',
     date: '2026-12-06',
-    latest: true,
+    latest: false,
     titleZh: '東涌東「匯東街」巴士走線修正（E11A/B、E21A/D/X、E32A、E36A、N31、37A 等直駁海濱新路，消除 2km 舊圖繞道）',
     titleEn: 'Tung Chung East Wui Tung Street Bus Route Fix (Direct Seawall Alignment for E11A/B, E21A/D/X, E32A, E36A, N31, 37A)',
     highlightsZh: '核實運輸署 2026 年東涌東改道後，發現政府 CSDI 及 OSRM 舊路網仍未接通「匯東街」海濱新路段，導致 E36A、E32A、E11A/B、E21A/D/X、N31、37A 等路線在裕雅苑與裕興苑／翔東邨之間被迫折返迎禧路繞行 2 公里。現已於路線幾何引擎自動偵測並修補雙向匯東街直通路段。',
