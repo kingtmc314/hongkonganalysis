@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.1.17';
+export const APP_VERSION = 'v4.1.18';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.17',
+    version: 'v4.1.18',
     date: '2026-12-06',
     latest: true,
+    titleZh: '全面校準特別交通消息／停水公告定位（青山公路各段＋大埔公路＋屋苑轉車站＋ALS 街道精準定位）＋港鐵氣泡卡即時列車時刻表',
+    titleEn: 'Alert & Water-Notice Geocoder Accuracy Audit (Castle Peak / Tai Po Rd Sections, Estates, Toll Plazas & ALS Street Lookup) + MTR Popup Live Timetable',
+    highlightsZh: '全面檢修所有實時消息定位：修正「青山公路－深井段近碧堤半島」等長公路路段誤落山頭的問題，補齊青山公路 17 段、大埔公路 7 段、主要轉車站及大型屋苑精準座標，拆分全港細分區域錨點，並升級水務署停水公告改用政府 ALS 街道精準定位（移除 ±800m 大幅偏移）；同時於港鐵站地圖氣泡卡直接顯示基本服務時間、班距及實時下一班列車到站時間。',
+    highlightsEn: 'Audited and upgraded all alert geocoders: fixed Castle Peak Rd mountain misplacement, added exact anchors for all 17 Castle Peak Rd & 7 Tai Po Rd sections, major estates & bus interchanges, split fine-grained HK sub-area anchors, and upgraded WSD water suspensions to HK Gov ALS street-level geocoding; also added basic service hours + live next-train arrivals directly inside MTR station map popups.',
+    items: [
+      {
+        type: 'fix',
+        zh: '特別交通消息定位全面校準：支援「青山公路－深井段近碧堤半島」等帶破折號路段與「半島／園／城／灣／村／轉車站」地標解析，移除青山公路誤落山坡的舊座標並補齊 50+ 精準路段／屋苑／轉車站座標。',
+        en: 'Upgraded TD Special Traffic News parser for dashed road sections and estate/interchange landmarks, fixing off-road Castle Peak Rd placement and adding 50+ exact road-section/estate anchors.',
+      },
+      {
+        type: 'fix',
+        zh: '水務署停水及停電公告改用政府地址搜尋服務 (ALS) 街道精準定位，並將後備錨點細分至深井、汀九、青龍頭、青衣、馬鞍山、天水圍、西貢、柴灣等獨立社區（消除 ±800m 亂飄）。',
+        en: 'Upgraded WSD water suspension & outage feeds to HK Gov ALS street lookup with fine-grained sub-area fallbacks (eliminating ±800m random scatter).',
+      },
+      {
+        type: 'feature',
+        zh: '港鐵站地圖氣泡卡新增基本時刻表（首尾班及班距）＋即時下一班列車到站時間與月台（rt.data.gov.hk），點按「詳情 ›」可展開完整多班次側欄。',
+        en: 'Added basic service schedule (first/last train & headway) plus live next-train arrivals and platforms directly inside MTR station Leaflet popups.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.17',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '中環↔香港站直達轉乘（地圖連接線＋路線規劃）＋全圖層地圖氣泡資訊卡「詳情 ›」按鈕',
     titleEn: 'Central ↔ Hong Kong Direct Paid-Area Interchange + Universal Map Popup "Details ›" Button Across All Layers',
     highlightsZh: '打通港鐵中環站↔香港站（站內直達轉乘，同時支援尖沙咀↔尖東隧道轉乘）於路線規劃及地圖實時連接線顯示；並將「細資訊卡 → 詳情」整合至全港 50+ 圖層（連同港鐵站）的地圖氣泡卡底部，點按標記先顯示即時精簡氣泡卡，再按「詳情 ›」才開啟詳細側欄。',

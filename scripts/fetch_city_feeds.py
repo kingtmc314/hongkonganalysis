@@ -18,40 +18,110 @@ from pathlib import Path
 OUT_FILE = Path(__file__).resolve().parent.parent / "public" / "data" / "hk-city-live.json"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 
-# Hong Kong 18 Districts & Major Sub-Areas coordinate anchors for WSD & Outage geocoding
+import urllib.parse
+
+# Fine-grained HK sub-area & 18-district fallback anchors for WSD & Outage geocoding
 GEO_ANCHORS = [
-    (["中西區", "Central", "Sheung Wan", "上環", "中環", "半山", "Mid-Levels", "Sai Ying Pun", "西營盤", "堅尼地城", "Kennedy Town", "山頂", "Peak"], 22.2820, 114.1510),
-    (["灣仔", "Wan Chai", "銅鑼灣", "Causeway Bay", "跑馬地", "Happy Valley", "大坑", "Tai Hang", "天后", "Tin Hau"], 22.2775, 114.1815),
-    (["東區", "Eastern", "北角", "North Point", "鰂魚涌", "Quarry Bay", "太古", "Taikoo", "西灣河", "Sai Wan Ho", "筲箕灣", "Shau Kei Wan", "柴灣", "Chai Wan", "小西灣", "Siu Sai Wan"], 22.2800, 114.2220),
-    (["南區", "Southern", "香港仔", "Aberdeen", "鴨脷洲", "Ap Lei Chau", "黃竹坑", "Wong Chuk Hang", "薄扶林", "Pok Fu Lam", "赤柱", "Stanley", "淺水灣", "Repulse Bay", "石澳", "Shek O"], 22.2440, 114.1650),
-    (["油尖旺", "Yau Tsim Mong", "尖沙咀", "Tsim Sha Tsui", "油麻地", "Yau Ma Tei", "佐敦", "Jordan", "旺角", "Mong Kok", "太子", "Prince Edward", "大角咀", "Tai Kok Tsui"], 22.3130, 114.1695),
-    (["深水埗", "Sham Shui Po", "長沙灣", "Cheung Sha Wan", "荔枝角", "Lai Chi Kok", "美孚", "Mei Foo", "石硤尾", "Shek Kip Mei"], 22.3310, 114.1570),
-    (["九龍城", "Kowloon City", "紅磡", "Hung Hom", "土瓜灣", "To Kwa Wan", "何文田", "Ho Man Tin", "九龍塘", "Kowloon Tong", "啟德", "Kai Tak"], 22.3230, 114.1880),
-    (["黃大仙", "Wong Tai Sin", "新蒲崗", "San Po Kong", "慈雲山", "Tsz Wan Shan", "鑽石山", "Diamond Hill", "樂富", "Lok Fu", "橫頭磡"], 22.3420, 114.1960),
-    (["觀塘", "Kwun Tong", "牛頭角", "Ngau Tau Kok", "九龍灣", "Kowloon Bay", "藍田", "Lam Tin", "油塘", "Yau Tong", "秀茂坪", "Sau Mau Ping"], 22.3140, 114.2240),
-    (["荃灣", "Tsuen Wan", "深井", "Sham Tseng", "馬灣", "Ma Wan", "汀九", "梨木樹"], 22.3710, 114.1130),
-    (["葵青", "Kwai Tsing", "葵涌", "Kwai Chung", "青衣", "Tsing Yi", "葵芳", "Kwai Fong"], 22.3570, 114.1220),
-    (["屯門", "Tuen Mun", "藍地", "Lam Tei", "掃管笏", "大欖"], 22.3920, 113.9740),
-    (["元朗", "Yuen Long", "天水圍", "Tin Shui Wai", "錦田", "Kam Tin", "洪水橋", "Hung Shui Kiu", "八鄉", "新田", "落馬洲"], 22.4450, 114.0270),
-    (["北區", "North", "上水", "Sheung Shui", "粉嶺", "Fanling", "打鼓嶺", "沙頭角", "Sha Tau Kok"], 22.4950, 114.1380),
-    (["大埔", "Tai Po", "太和", "Tai Wo", "大美督", "西貢北"], 22.4500, 114.1650),
-    (["沙田", "Sha Tin", "大圍", "Tai Wai", "火炭", "Fo Tan", "馬鞍山", "Ma On Shan", "小瀝源"], 22.3850, 114.1950),
-    (["西貢", "Sai Kung", "將軍澳", "Tseung Kwan O", "坑口", "Hang Hau", "調景嶺", "Tiu Keng Leng", "清水灣", "Clear Water Bay"], 22.3260, 114.2650),
-    (["離島", "Islands", "東涌", "Tung Chung", "大嶼山", "Lantau", "愉景灣", "Discovery Bay", "長洲", "Cheung Chau", "南丫島", "Lamma", "梅窩", "Mui Wo", "坪洲", "Peng Chau"], 22.2750, 113.9500),
+    (["北角", "炮台山", "North Point", "Fortress Hill"], 22.2909, 114.2007),
+    (["鰂魚涌", "太古", "Quarry Bay", "Taikoo"], 22.2864, 114.2127),
+    (["西灣河", "筲箕灣", "Sai Wan Ho", "Shau Kei Wan"], 22.2792, 114.2265),
+    (["柴灣", "小西灣", "杏花邨", "Chai Wan", "Siu Sai Wan"], 22.2648, 114.2372),
+    (["銅鑼灣", "天后", "跑馬地", "大坑", "Causeway Bay", "Tin Hau", "Happy Valley"], 22.2785, 114.1850),
+    (["灣仔", "Wan Chai"], 22.2776, 114.1745),
+    (["中環", "金鐘", "半山", "Central", "Admiralty", "Mid-Levels"], 22.2810, 114.1590),
+    (["上環", "西營盤", "堅尼地城", "Sheung Wan", "Sai Ying Pun", "Kennedy Town"], 22.2845, 114.1410),
+    (["香港仔", "鴨脷洲", "田灣", "華富", "Aberdeen", "Ap Lei Chau"], 22.2478, 114.1552),
+    (["黃竹坑", "壽臣山", "Wong Chuk Hang"], 22.2485, 114.1682),
+    (["淺水灣", "深水灣", "Repulse Bay"], 22.2368, 114.1972),
+    (["赤柱", "石澳", "Stanley", "Shek O"], 22.2188, 114.2128),
+    (["尖沙咀", "佐敦", "Tsim Sha Tsui", "Jordan"], 22.3005, 114.1720),
+    (["油麻地", "旺角", "太子", "大角咀", "Yau Ma Tei", "Mong Kok", "Tai Kok Tsui"], 22.3170, 114.1690),
+    (["深水埗", "石硤尾", "Sham Shui Po", "Shek Kip Mei"], 22.3308, 114.1622),
+    (["長沙灣", "荔枝角", "美孚", "Cheung Sha Wan", "Lai Chi Kok", "Mei Foo"], 22.3368, 114.1482),
+    (["紅磡", "土瓜灣", "Hung Hom", "To Kwa Wan"], 22.3118, 114.1882),
+    (["何文田", "九龍塘", "Ho Man Tin", "Kowloon Tong"], 22.3278, 114.1788),
+    (["啟德", "九龍城", "Kai Tak", "Kowloon City"], 22.3282, 114.1945),
+    (["黃大仙", "新蒲崗", "慈雲山", "鑽石山", "樂富", "彩虹", "橫頭磡", "Wong Tai Sin", "Diamond Hill"], 22.3405, 114.1980),
+    (["九龍灣", "牛頭角", "Kowloon Bay", "Ngau Tau Kok"], 22.3208, 114.2135),
+    (["觀塘", "秀茂坪", "Kwun Tong", "Sau Mau Ping"], 22.3135, 114.2255),
+    (["藍田", "油塘", "鯉魚門", "Lam Tin", "Yau Tong"], 22.3018, 114.2362),
+    (["深井", "Sham Tseng"], 22.3668, 114.0616),
+    (["汀九", "油柑頭", "Ting Kau"], 22.3688, 114.0785),
+    (["青龍頭", "Tsing Lung Tau"], 22.3619, 114.0468),
+    (["馬灣", "Ma Wan"], 22.3502, 114.0615),
+    (["荃灣", "梨木樹", "Tsuen Wan"], 22.3715, 114.1140),
+    (["青衣", "Tsing Yi"], 22.3532, 114.1045),
+    (["葵涌", "葵芳", "葵興", "石籬", "Kwai Chung", "Kwai Fong"], 22.3608, 114.1292),
+    (["掃管笏", "黃金海岸", "小欖", "大欖", "So Kwun Wat", "Tai Lam"], 22.3705, 113.9985),
+    (["屯門", "藍地", "兆康", "三聖", "Tuen Mun", "Lam Tei"], 22.3920, 113.9740),
+    (["天水圍", "流浮山", "Tin Shui Wai"], 22.4592, 114.0025),
+    (["洪水橋", "屏山", "Hung Shui Kiu"], 22.4345, 113.9955),
+    (["元朗", "錦田", "八鄉", "新田", "Yuen Long", "Kam Tin"], 22.4450, 114.0270),
+    (["上水", "古洞", "Sheung Shui"], 22.5012, 114.1278),
+    (["粉嶺", "沙頭角", "打鼓嶺", "Fanling"], 22.4922, 114.1422),
+    (["大埔", "太和", "大美督", "Tai Po"], 22.4500, 114.1650),
+    (["馬鞍山", "烏溪沙", "Ma On Shan"], 22.4242, 114.2315),
+    (["沙田", "大圍", "火炭", "小瀝源", "Sha Tin", "Tai Wai", "Fo Tan"], 22.3822, 114.1885),
+    (["將軍澳", "坑口", "調景嶺", "寶琳", "康城", "Tseung Kwan O", "Hang Hau", "Tiu Keng Leng"], 22.3152, 114.2625),
+    (["西貢", "清水灣", "Sai Kung", "Clear Water Bay"], 22.3818, 114.2735),
+    (["東涌", "Tung Chung"], 22.2892, 113.9412),
+    (["愉景灣", "Discovery Bay"], 22.2952, 114.0155),
+    (["長洲", "Cheung Chau"], 22.2088, 114.0292),
+    (["南丫島", "Lamma"], 22.2262, 114.1112),
+    (["梅窩", "大澳", "大嶼山", "Mui Wo", "Lantau"], 22.2648, 113.9992),
+    (["中西區", "Central & Western"], 22.2820, 114.1510),
+    (["東區", "Eastern"], 22.2840, 114.2180),
+    (["南區", "Southern"], 22.2480, 114.1620),
+    (["油尖旺", "Yau Tsim Mong"], 22.3130, 114.1695),
+    (["北區", "North"], 22.4950, 114.1380),
+    (["離島", "Islands"], 22.2750, 113.9500),
 ]
 
 
-def geocode_text(text, seed_str=""):
+def lookup_als(query):
+    """Query official HK Gov Address Lookup Service (ALS) for exact street/building WGS84 coordinates."""
+    q = (query or "").strip()
+    if len(q) < 3:
+        return None
+    try:
+        url = f"https://www.als.gov.hk/lookup?q={urllib.parse.quote(q)}&n=2"
+        req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        for sug in data.get("SuggestedAddress", []):
+            score = float((sug.get("ValidationInformation") or {}).get("Score") or 0)
+            if score < 60:
+                continue
+            pa = (sug.get("Address") or {}).get("PremisesAddress") or {}
+            geo = pa.get("GeospatialInformation")
+            if isinstance(geo, list):
+                geo = geo[0] if geo else {}
+            lat = float((geo or {}).get("Latitude") or 0)
+            lng = float((geo or {}).get("Longitude") or 0)
+            if 22.14 <= lat <= 22.57 and 113.82 <= lng <= 114.44:
+                return round(lat, 5), round(lng, 5)
+    except Exception:
+        return None
+    return None
+
+
+def geocode_text(text, seed_str="", als_query=""):
+    # Tier 1: Exact HK Gov ALS lookup on street/building address when available
+    if als_query:
+        first_chunk = als_query.split("、")[0].split(",")[0].split(";")[0].split("及")[0].strip()[:48]
+        hit = lookup_als(first_chunk)
+        if hit:
+            return hit
     low = (text or "").lower()
     lat, lng = 22.3193, 114.1694
     for keys, alat, alng in GEO_ANCHORS:
         if any(k.lower() in low for k in keys):
             lat, lng = alat, alng
             break
-    # Deterministic spread so items in the same district don't stack at 1 pixel
+    # Tiny +-25m deterministic de-overlap (never +-800m scatter into sea/mountains!)
     h = sum(ord(c) * (i + 1) for i, c in enumerate(seed_str or text)) % 100
-    dlat = ((h % 10) - 4.5) * 0.0014
-    dlng = (((h // 10) % 10) - 4.5) * 0.0016
+    dlat = ((h % 10) - 4.5) * 0.00005
+    dlng = (((h // 10) % 10) - 4.5) * 0.00006
     return round(lat + dlat, 5), round(lng + dlng, 5)
 
 
@@ -70,7 +140,7 @@ def fetch_wsd():
     lines = [ln.strip() for ln in txt.replace("\r", "").split("\n") if ln.strip()]
     if len(lines) < 2:
         return []
-    notices = []
+    rows = []
     for ln in lines[1:]:
         parts = ln.split("|")
         if len(parts) < 15:
@@ -80,27 +150,38 @@ def fetch_wsd():
         combined_status = f"{status_en} {status_zh}".lower()
         if any(k in combined_status for k in ["resumed", "restored", "cancel", "complet", "恢復", "已取消", "完結", "結束"]):
             continue
+        rows.append(parts)
+
+    def _build_notice(parts):
         sid = parts[0].strip()
-        lat, lng = geocode_text(f"{parts[4]} {parts[3]} {parts[10]} {parts[9]}", sid)
-        notices.append({
+        addr_zh = parts[10].strip()
+        addr_en = parts[9].strip()
+        dist_zh = parts[4].strip()
+        dist_en = parts[3].strip()
+        als_q = f"{dist_zh}{addr_zh}" if addr_zh else f"{dist_en} {addr_en}"
+        lat, lng = geocode_text(f"{addr_zh} {addr_en} {dist_zh} {dist_en}", sid, als_query=als_q)
+        return {
             "id": sid,
             "waterTypeEn": parts[1].strip(),
             "waterTypeZh": parts[2].strip(),
-            "districtEn": parts[3].strip(),
-            "districtZh": parts[4].strip(),
+            "districtEn": dist_en,
+            "districtZh": dist_zh,
             "natureEn": parts[5].strip(),
             "natureZh": parts[6].strip(),
             "startTime": parts[7].strip(),
             "resumeTime": parts[8].strip(),
-            "addrEn": parts[9].strip(),
-            "addrZh": parts[10].strip(),
+            "addrEn": addr_en,
+            "addrZh": addr_zh,
             "causeEn": parts[11].strip(),
             "causeZh": parts[12].strip(),
-            "statusEn": status_en,
-            "statusZh": status_zh,
+            "statusEn": parts[13].strip(),
+            "statusZh": parts[14].strip(),
             "lat": lat,
             "lng": lng,
-        })
+        }
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        notices = list(ex.map(_build_notice, rows))
     return notices
 
 

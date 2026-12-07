@@ -42,7 +42,7 @@ import {
   matchesMultiFilter,
 } from '../data/exploreMeta';
 import { REGION_BY_ID } from '../data/hkData';
-import { ALL_MTR_LINES, MTR_STATION_LIST } from '../data/mtrData';
+import { ALL_MTR_LINES, MTR_STATION_LIST, MTR_STATIONS, fetchMtrStationSchedule } from '../data/mtrData';
 import { ALL_LIGHT_RAIL_LINES, LIGHT_RAIL_LINE_BY_CODE } from '../data/lightRailMeta';
 import { formatHaWait } from '../services/realtimeApi';
 import { getQueueBadge } from './BorderDrawer';
@@ -1105,20 +1105,73 @@ export default function HKMapCanvas({
         : hasLrtHub
           ? `<div style="margin-top:6px;font-size:11.5px;font-weight:600;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:7px;padding:4px 8px">🚊 ${isZh ? '輕鐵八達通免費轉乘站' : 'Free Light Rail Octopus Interchange'}</div>`
           : '';
-      marker.bindPopup(
-        `<div style="min-width:190px">` +
+      const isAel = st.lines.some((l) => l.code === 'AEL');
+      const basicScheduleHtml = `<div style="margin-top:6px;font-size:11px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:4px 7px">🕐 ${
+        isAel
+          ? isZh
+            ? '首尾班約 05:50–00:48 · 每 10 分鐘一班'
+            : 'Service ~05:50–00:48 · Every 10 min'
+          : isZh
+            ? '首尾班約 05:50–01:00 · 繁忙約 2–4 分／非繁忙 4–8 分'
+            : 'Service ~05:50–01:00 · Peak 2–4m / Off-peak 4–8m'
+      }</div>`;
+      const buildMtrPopupHtml = (etaBlock) =>
+        `<div style="min-width:215px">` +
           `<div style="font-size:14px;font-weight:800;color:#0f172a">🚇 ${isZh ? `${st.name_zh}站` : `${st.name_en} Station`}</div>` +
           `<div style="margin-top:2px">${lineBadgesHtml}</div>` +
           xferBadgeHtml +
-          `<div style="margin-top:6px;font-size:11px;color:#64748b">${isZh ? '點擊「詳情」查看港鐵實時到站時間' : 'Tap Details for live MTR train arrivals'}</div>` +
-        `</div>`,
-        { maxWidth: 280 }
+          basicScheduleHtml +
+          etaBlock +
+        `</div>`;
+
+      marker.bindPopup(
+        buildMtrPopupHtml(
+          `<div style="margin-top:6px;font-size:11.5px;color:#64748b">⏳ ${isZh ? '載入實時列車時刻表...' : 'Loading live train schedule...'}</div>`
+        ),
+        { maxWidth: 300 }
       );
 
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         if (!measureMode) {
           onSelectMtrStation(st.code);
+          fetchMtrStationSchedule(st.code, st.lines)
+            .then((schedList) => {
+              const rows = [];
+              (schedList || []).forEach((s) => {
+                const dirs = [...(s.up || []).slice(0, 1), ...(s.down || []).slice(0, 1)];
+                dirs.forEach((tr) => {
+                  const destSt = MTR_STATIONS[tr.dest];
+                  const destLbl = destSt ? (isZh ? destSt.name_zh : destSt.name_en) : tr.dest;
+                  const ttntNum = Number(tr.ttnt);
+                  const etaStr =
+                    tr.ttnt === '0' || ttntNum === 0
+                      ? isZh
+                        ? '即將到達'
+                        : 'Arriving'
+                      : Number.isFinite(ttntNum)
+                        ? isZh
+                          ? `${ttntNum} 分鐘`
+                          : `${ttntNum} min`
+                        : tr.ttnt || '-';
+                  const platStr = tr.plat ? ` P${tr.plat}` : '';
+                  rows.push(
+                    `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin-top:3px">` +
+                      `<span><strong style="color:${s.color}">${isZh ? s.lineZh : s.lineCode}</strong> → ${destLbl}</span>` +
+                      `<span style="white-space:nowrap"><strong style="color:#059669">${etaStr}</strong><span style="color:#64748b;font-size:11px">${platStr}</span></span>` +
+                    `</div>`
+                  );
+                });
+              });
+              const etaHtml = rows.length
+                ? `<div style="margin-top:6px">${rows.slice(0, 6).join('')}</div>` +
+                  `<div style="margin-top:5px;font-size:10.5px;color:#94a3b8">MTR Next Train Live API (${st.code})</div>`
+                : `<div style="margin-top:6px;font-size:11.5px;color:#64748b">${
+                    isZh ? '目前無即時班次資料（或屬非服務時段）' : 'No live arrivals right now (or outside service hours)'
+                  }</div>`;
+              marker.setPopupContent(buildMtrPopupHtml(etaHtml));
+            })
+            .catch(() => {});
         }
       });
 

@@ -82,7 +82,57 @@ const EXACT_HK_LANDMARKS = [
   ['香港國際機場', '機場客運大樓', 'International Airport', 22.308, 113.9185, '香港國際機場'],
   ['觀塘道', 'Kwun Tong Road', 22.315, 114.2225, '觀塘道'],
   ['太子道東', 'Prince Edward Road East', 22.3338, 114.1986, '太子道東'],
-  ['青山公路', "Castle Peak Road", 22.3738, 114.066, '青山公路'],
+  // Castle Peak Road (青山公路) specific sections & major coastal estates (NEVER generic mountain point!)
+  ['碧堤半島', 'Bellagio', 22.3665, 114.0604, '碧堤半島（深井）'],
+  ['豪景花園', 'Hong Kong Garden', 22.3619, 114.0491, '豪景花園（青龍頭）'],
+  ['浪翠園', 'Sea Crest Villa', 22.3652, 114.0558, '浪翠園（青龍頭）'],
+  ['麗城花園', 'Belvedere Garden', 22.3712, 114.1014, '麗城花園（荃灣西）'],
+  ['海韻花園', 'Rhine Garden', 22.3669, 114.0631, '海韻花園（深井）'],
+  ['黃金海岸', 'Gold Coast', 22.3724, 113.9936, '香港黃金海岸'],
+  ['青山公路－深井段', '青山公路深井段', '深井段', 'Castle Peak Road - Sham Tseng', 22.3668, 114.0616, '青山公路－深井段'],
+  ['青山公路－汀九段', '青山公路汀九段', '汀九段', 'Castle Peak Road - Ting Kau', 22.3688, 114.0785, '青山公路－汀九段'],
+  ['青山公路－青龍頭段', '青山公路青龍頭段', '青龍頭段', 'Castle Peak Road - Tsing Lung Tau', 22.3619, 114.0468, '青山公路－青龍頭段'],
+  ['青山公路－荃灣段', '青山公路荃灣段', '荃灣段', 'Castle Peak Road - Tsuen Wan', 22.3728, 114.1132, '青山公路－荃灣段'],
+  ['青山公路－葵涌段', '青山公路葵涌段', '葵涌段', 'Castle Peak Road - Kwai Chung', 22.3662, 114.1342, '青山公路－葵涌段'],
+  ['青山公路－大欖段', '青山公路大欖段', '大欖段', 'Castle Peak Road - Tai Lam', 22.3638, 114.0205, '青山公路－大欖段'],
+  ['青山公路－掃管笏段', '青山公路掃管笏段', '掃管笏段', 'Castle Peak Road - So Kwun Wat', 22.3705, 113.9968, '青山公路－掃管笏段'],
+  ['青山公路－青山灣段', '青山公路青山灣段', '青山灣段', 'Castle Peak Road - Castle Peak Bay', 22.3822, 113.9806, '青山公路－青山灣段'],
+  ['青山公路－新墟段', '青山公路新墟段', '新墟段', 'Castle Peak Road - San Hui', 22.3982, 113.9776, '青山公路－新墟段'],
+  ['青山公路－嶺南段', '青山公路嶺南段', '嶺南段', 'Castle Peak Road - Lingnan', 22.4106, 113.9822, '青山公路－嶺南段'],
+  ['青山公路－藍地段', '青山公路藍地段', '藍地段', 'Castle Peak Road - Lam Tei', 22.4215, 113.9838, '青山公路－藍地段'],
+  ['青山公路－洪水橋段', '青山公路洪水橋段', '洪水橋段', 'Castle Peak Road - Hung Shui Kiu', 22.4342, 113.9942, '青山公路－洪水橋段'],
+  ['青山公路－屏山段', '青山公路屏山段', '屏山段', 'Castle Peak Road - Ping Shan', 22.4446, 114.0112, '青山公路－屏山段'],
+  ['青山公路－元朗段', '青山公路元朗段', '元朗大馬路', 'Castle Peak Road - Yuen Long', 22.4445, 114.0278, '青山公路－元朗段'],
+  ['青山公路－潭尾段', '青山公路潭尾段', '潭尾段', 'Castle Peak Road - Tam Mi', 22.4662, 114.0545, '青山公路－潭尾段'],
+  ['青山公路－新田段', '青山公路新田段', '新田段', 'Castle Peak Road - San Tin', 22.4955, 114.0752, '青山公路－新田段'],
+  ['青山公路－古洞段', '青山公路古洞段', '古洞段', 'Castle Peak Road - Kwu Tung', 22.5095, 114.1045, '青山公路－古洞段'],
+  // Tai Po Road (大埔公路) specific sections
+  ['大埔公路－沙田段', '大埔公路沙田段', 'Tai Po Road - Sha Tin', 22.3865, 114.1872, '大埔公路－沙田段'],
+  ['大埔公路－大圍段', '大埔公路大圍段', 'Tai Po Road - Tai Wai', 22.3712, 114.1782, '大埔公路－大圍段'],
+  ['大埔公路－沙田嶺段', '大埔公路沙田嶺段', 'Tai Po Road - Sha Tin Heights', 22.3602, 114.1672, '大埔公路－沙田嶺段'],
+  ['大埔公路－琵琶山段', '大埔公路琵琶山段', 'Tai Po Road - Piper\'s Hill', 22.3455, 114.1558, '大埔公路－琵琶山段'],
+  ['大埔公路－馬料水段', '大埔公路馬料水段', 'Tai Po Road - Ma Liu Shui', 22.4152, 114.2058, '大埔公路－馬料水段'],
+  ['大埔公路－大埔滘段', '大埔公路大埔滘段', 'Tai Po Road - Tai Po Kau', 22.4335, 114.1852, '大埔公路－大埔滘段'],
+  ['大埔公路－元洲仔段', '大埔公路元洲仔段', 'Tai Po Road - Yuen Chau Tsai', 22.4472, 114.1745, '大埔公路－元洲仔段'],
+  // Major Bus Interchanges & Toll Plazas
+  ['屯門公路轉車站', '屯門公路巴士轉乘站', 'Tuen Mun Road Bus-Bus Interchange', 22.3622, 114.0155, '屯門公路轉車站'],
+  ['大欖隧道轉車站', '大欖隧道收費廣場', 'Tai Lam Tunnel Toll Plaza', 22.4212, 114.0638, '大欖隧道轉車站'],
+  ['青嶼幹線轉車站', '青嶼幹線收費廣場', 'Lantau Link Toll Plaza', 22.3484, 114.0796, '青嶼幹線轉車站'],
+  ['城門隧道轉車站', '城門隧道收費廣場', 'Shing Mun Tunnels Bus Interchange', 22.3812, 114.1382, '城門隧道轉車站'],
+  ['大老山隧道收費廣場', '大老山隧道轉車站', "Tate's Cairn Tunnel Toll Plaza", 22.3774, 114.2122, '大老山隧道收費廣場'],
+  ['獅子山隧道收費廣場', 'Lion Rock Tunnel Toll Plaza', 22.3645, 114.1758, '獅子山隧道收費廣場'],
+  ['將軍澳隧道轉車站', '將軍澳隧道收費廣場', 'Tseung Kwan O Tunnel Bus Interchange', 22.3162, 114.2528, '將軍澳隧道轉車站'],
+  // Major residential estates & hubs frequently cited in TD traffic news
+  ['海怡半島', 'South Horizons', 22.2426, 114.1482, '海怡半島'],
+  ['藍灣半島', 'Island Resort', 22.2662, 114.2504, '藍灣半島'],
+  ['日出康城', 'LOHAS Park', 22.2952, 114.2708, '日出康城'],
+  ['沙田第一城', 'City One Shatin', 22.3865, 114.2038, '沙田第一城'],
+  ['嘉湖山莊', 'Kingswood Villas', 22.4585, 114.0038, '嘉湖山莊'],
+  ['太古城', 'Taikoo Shing', 22.2864, 114.2165, '太古城'],
+  ['黃埔花園', 'Whampoa Garden', 22.3046, 114.1896, '黃埔花園'],
+  ['美孚新邨', 'Mei Foo Sun Chuen', 22.3372, 114.1394, '美孚新邨'],
+  ['杏花邨', 'Heng Fa Chuen', 22.2768, 114.2398, '杏花邨'],
+  ['青山公路', 'Castle Peak Road', 22.3672, 114.0616, '青山公路'],
   ['西貢公路', 'Sai Kung Highway', 22.3574, 114.2602, '西貢公路'],
   ['清水灣道', 'Clear Water Bay Road', 22.3337, 114.236, '清水灣道'],
   ['薄扶林道', 'Pok Fu Lam Road', 22.2704, 114.1338, '薄扶林道'],
@@ -105,39 +155,62 @@ const MTR_STATION_ANCHORS = (MTR_STATION_LIST || []).map((s) => ({
   lng: s.lng,
 }));
 
-// Specific HK neighborhood fallback anchors (sub-areas BEFORE broad 18-district centers)
+// Specific HK neighborhood fallback anchors (fine-grained sub-areas BEFORE broad 18-district centers)
 const GEO_ANCHORS = [
   [['北角', '炮台山', 'North Point', 'Fortress Hill'], 22.2909, 114.2007],
   [['鰂魚涌', '太古', 'Quarry Bay', 'Tai Koo'], 22.2864, 114.2127],
-  [['筲箕灣', '西灣河', '杏花邨', '柴灣', 'Shau Kei Wan', 'Chai Wan'], 22.274, 114.231],
-  [['銅鑼灣', '天后', '跑馬地', 'Causeway Bay', 'Tin Hau', 'Happy Valley'], 22.2785, 114.185],
+  [['西灣河', '筲箕灣', 'Sai Wan Ho', 'Shau Kei Wan'], 22.2792, 114.2265],
+  [['柴灣', '小西灣', '杏花邨', 'Chai Wan', 'Siu Sai Wan'], 22.2648, 114.2372],
+  [['銅鑼灣', '天后', '跑馬地', '大坑', 'Causeway Bay', 'Tin Hau', 'Happy Valley'], 22.2785, 114.185],
   [['灣仔', 'Wan Chai'], 22.2776, 114.1745],
   [['中環', '金鐘', '半山', 'Central', 'Admiralty', 'Mid-Levels'], 22.281, 114.159],
   [['上環', '西營盤', '堅尼地城', 'Sheung Wan', 'Sai Ying Pun', 'Kennedy Town'], 22.2845, 114.141],
-  [['香港仔', '鴨脷洲', '黃竹坑', 'Aberdeen', 'Wong Chuk Hang'], 22.248, 114.161],
-  [['赤柱', '淺水灣', 'Stanley', 'Repulse Bay'], 22.226, 114.208],
+  [['香港仔', '鴨脷洲', '田灣', '華富', 'Aberdeen', 'Ap Lei Chau'], 22.2478, 114.1552],
+  [['黃竹坑', '壽臣山', 'Wong Chuk Hang'], 22.2485, 114.1682],
+  [['淺水灣', '深水灣', 'Repulse Bay'], 22.2368, 114.1972],
+  [['赤柱', '石澳', 'Stanley', 'Shek O'], 22.2188, 114.2128],
   [['尖沙咀', '佐敦', 'Tsim Sha Tsui', 'Jordan'], 22.3005, 114.172],
   [['油麻地', '旺角', '太子', '大角咀', 'Yau Ma Tei', 'Mong Kok', 'Tai Kok Tsui'], 22.317, 114.169],
-  [['深水埗', '長沙灣', '荔枝角', '美孚', '石硤尾', 'Sham Shui Po', 'Cheung Sha Wan', 'Mei Foo'], 22.335, 114.152],
-  [['紅磡', '土瓜灣', '何文田', '九龍塘', '啟德', 'Hung Hom', 'To Kwa Wan', 'Kai Tak'], 22.319, 114.188],
+  [['深水埗', '石硤尾', 'Sham Shui Po', 'Shek Kip Mei'], 22.3308, 114.1622],
+  [['長沙灣', '荔枝角', '美孚', 'Cheung Sha Wan', 'Lai Chi Kok', 'Mei Foo'], 22.3368, 114.1482],
+  [['紅磡', '土瓜灣', 'Hung Hom', 'To Kwa Wan'], 22.3118, 114.1882],
+  [['何文田', '九龍塘', 'Ho Man Tin', 'Kowloon Tong'], 22.3278, 114.1788],
+  [['啟德', '九龍城', 'Kai Tak', 'Kowloon City'], 22.3282, 114.1945],
   [['黃大仙', '新蒲崗', '慈雲山', '鑽石山', '樂富', '彩虹', 'Wong Tai Sin', 'Diamond Hill'], 22.3405, 114.198],
-  [['觀塘', '牛頭角', '九龍灣', '藍田', '油塘', 'Kwun Tong', 'Kowloon Bay', 'Lam Tin'], 22.3135, 114.2225],
-  [['荃灣', '深井', 'Tsuen Wan', 'Sham Tseng'], 22.3715, 114.114],
-  [['葵涌', '青衣', '葵芳', 'Kwai Chung', 'Tsing Yi', 'Kwai Fong'], 22.357, 114.119],
-  [['屯門', '藍地', '掃管笏', 'Tuen Mun'], 22.392, 113.974],
-  [['元朗', '天水圍', '錦田', '洪水橋', 'Yuen Long', 'Tin Shui Wai'], 22.445, 114.027],
-  [['上水', '粉嶺', 'Sheung Shui', 'Fanling'], 22.498, 114.135],
-  [['大埔', '太和', 'Tai Po'], 22.45, 114.165],
-  [['沙田', '大圍', '火炭', '馬鞍山', 'Sha Tin', 'Tai Wai', 'Ma On Shan'], 22.385, 114.195],
-  [['將軍澳', '坑口', '調景嶺', '西貢', 'Tseung Kwan O', 'Sai Kung'], 22.321, 114.262],
-  [['東涌', '愉景灣', '長洲', '南丫島', '梅窩', 'Tung Chung', 'Islands'], 22.288, 113.943],
+  [['九龍灣', '牛頭角', 'Kowloon Bay', 'Ngau Tau Kok'], 22.3208, 114.2135],
+  [['觀塘', '秀茂坪', 'Kwun Tong', 'Sau Mau Ping'], 22.3135, 114.2255],
+  [['藍田', '油塘', '鯉魚門', 'Lam Tin', 'Yau Tong'], 22.3018, 114.2362],
+  [['深井', 'Sham Tseng'], 22.3668, 114.0616],
+  [['汀九', '油柑頭', 'Ting Kau'], 22.3688, 114.0785],
+  [['青龍頭', 'Tsing Lung Tau'], 22.3619, 114.0468],
+  [['馬灣', 'Ma Wan'], 22.3502, 114.0615],
+  [['荃灣', '梨木樹', 'Tsuen Wan'], 22.3715, 114.114],
+  [['青衣', 'Tsing Yi'], 22.3532, 114.1045],
+  [['葵涌', '葵芳', '葵興', '石籬', 'Kwai Chung', 'Kwai Fong'], 22.3608, 114.1292],
+  [['掃管笏', '黃金海岸', '小欖', '大欖', 'So Kwun Wat', 'Tai Lam'], 22.3705, 113.9985],
+  [['屯門', '藍地', '兆康', '三聖', 'Tuen Mun', 'Lam Tei'], 22.392, 113.974],
+  [['天水圍', '流浮山', 'Tin Shui Wai'], 22.4592, 114.0025],
+  [['洪水橋', '屏山', 'Hung Shui Kiu'], 22.4345, 113.9955],
+  [['元朗', '錦田', '八鄉', '新田', 'Yuen Long', 'Kam Tin'], 22.445, 114.027],
+  [['上水', '古洞', 'Sheung Shui'], 22.5012, 114.1278],
+  [['粉嶺', '沙頭角', '打鼓嶺', 'Fanling'], 22.4922, 114.1422],
+  [['大埔', '太和', '大美督', 'Tai Po'], 22.45, 114.165],
+  [['馬鞍山', '烏溪沙', 'Ma On Shan'], 22.4242, 114.2315],
+  [['沙田', '大圍', '火炭', '小瀝源', 'Sha Tin', 'Tai Wai', 'Fo Tan'], 22.3822, 114.1885],
+  [['將軍澳', '坑口', '調景嶺', '寶琳', '康城', 'Tseung Kwan O', 'Hang Hau', 'Tiu Keng Leng'], 22.3152, 114.2625],
+  [['西貢', '白沙灣', 'Sai Kung'], 22.3818, 114.2735],
+  [['東涌', 'Tung Chung'], 22.2892, 113.9412],
+  [['愉景灣', 'Discovery Bay'], 22.2952, 114.0155],
+  [['長洲', 'Cheung Chau'], 22.2088, 114.0292],
+  [['南丫島', 'Lamma'], 22.2262, 114.1112],
+  [['梅窩', '大澳', '大嶼山', 'Mui Wo', 'Lantau'], 22.2648, 113.9992],
   [['中西區', 'Central & Western'], 22.282, 114.151],
   [['東區', 'Eastern'], 22.284, 114.218],
   [['南區', 'Southern'], 22.248, 114.162],
   [['油尖旺', 'Yau Tsim Mong'], 22.313, 114.1695],
   [['九龍城', 'Kowloon City'], 22.323, 114.188],
   [['北區', 'North District'], 22.495, 114.138],
-  [['離島', 'Lantau'], 22.275, 113.95],
+  [['離島', 'Islands'], 22.275, 113.95],
 ];
 
 // Find the earliest-occurring (tie-break: longest) matching landmark or anchor inside first sentence
@@ -215,10 +288,10 @@ export function extractTrafficLocationQueries(zhText = '', enText = '') {
     .replace(/^.*?(?:part of the lanes|all lanes|the (?:fast|middle|slow) lane|some lanes|carriageway|section)\s+of\s+/i, '')
     .replace(/^the\s+junction\s+of\s+/i, '');
 
-  // Junction pair: e.g. "沙咀道近曹公街" / "佐敦道和上海街交界" / "馬會道近北區運動場"
+  // Junction pair: supports dashed road sections ("青山公路－深井段近碧堤半島") & broad estate/landmark suffixes
   const cjkRoadChar = '(?:(?![的因為而於由封閉受影響意外爆裂壞配合連接早前現已解近與和及])[\\u4e00-\\u9fff])';
-  const roadRe = `(${cjkRoadChar}{2,10}(?:道|街|路|里|坊|巷|徑|走廊|公路|繞道|幹線|橋|隧道|交匯處|迴旋處|廣場))`;
-  const loc2Re = `(${cjkRoadChar}{2,12}(?:運動場|交匯處|迴旋處|隧道|大橋|廣場|花園|公園|醫院|街市|學校|商場|中心|大廈|碼頭|道|街|路|里|坊|巷|徑|場|站|邨|苑|橋))`;
+  const roadRe = `(${cjkRoadChar}{2,10}(?:道|街|路|里|坊|巷|徑|走廊|公路|繞道|幹線|橋|隧道|交匯處|迴旋處|廣場)(?:[－\\-—–]${cjkRoadChar}{2,6}段)?)`;
+  const loc2Re = `(${cjkRoadChar}{2,12}(?:轉車站|巴士總站|收費廣場|運動場|交匯處|迴旋處|隧道|大橋|半島|山莊|廣場|花園|公園|醫院|街市|學校|商場|中心|大廈|碼頭|泳灘|天橋|道|街|路|里|坊|巷|徑|場|站|邨|苑|園|城|灣|村|橋))`;
   const juncMatch = zhBody.match(new RegExp(`${roadRe}(?:近|與|和|及)${loc2Re}`));
 
   let road1 = juncMatch ? juncMatch[1] : '';
@@ -227,6 +300,10 @@ export function extractTrafficLocationQueries(zhText = '', enText = '') {
   if (!road1) {
     const single = zhBody.match(new RegExp(roadRe));
     if (single) road1 = single[1];
+  }
+  if (!landmark2) {
+    const nearOnly = zhBody.match(new RegExp(`近${loc2Re}`));
+    if (nearOnly) landmark2 = nearOnly[1];
   }
 
   if (road1 && /(?:路|道|公路|幹線).*(?:上行|下行)?引道$/.test(road1)) {
@@ -239,15 +316,16 @@ export function extractTrafficLocationQueries(zhText = '', enText = '') {
 
   // English street/junction phrase fallback for Nominatim
   let enQuery = '';
-  const enJunc = enBody.match(/(?:^|\b(?:of|at|on|along|between)\s+)([A-Za-z0-9' -]+?(?:Road|Street|Avenue|Lane|Highway|Tunnel|Bridge|Bypass|Corridor|Interchange|Station)\b(?:\s+(?:near|and|at|between|junction of)\s+[A-Za-z0-9' -]+?(?:Road|Street|Avenue|Lane|Highway|Tunnel|Bridge|Ground|Station|Market)\b)?)/i);
+  const enJunc = enBody.match(/(?:^|\b(?:of|at|on|along|between)\s+)([A-Za-z0-9' -]+?(?:Road|Street|Avenue|Lane|Highway|Tunnel|Bridge|Bypass|Corridor|Interchange|Station)\b(?:\s+(?:near|and|at|between|junction of)\s+[A-Za-z0-9' -]+?(?:Road|Street|Avenue|Lane|Highway|Tunnel|Bridge|Ground|Station|Market|Garden|Estate|Bay|Plaza|Centre|Center)\b)?)/i);
   if (enJunc) enQuery = enJunc[1].replace(/\s+/g, ' ').trim();
 
   const queries = [];
   if (road1 && landmark2) {
     queries.push(`${road1}近${landmark2}`);
-    queries.push(`${road1}${landmark2}`);
+    queries.push(landmark2);
   }
   if (road1) queries.push(road1);
+  else if (landmark2) queries.push(landmark2);
 
   return { zhFirst: zhFirstRaw, zhClean, zhBody, enFirst: enClean, road1, landmark2, enQuery, queries };
 }
@@ -257,6 +335,7 @@ const INCIDENT_GEO_CACHE = new Map();
 function matchExactLandmarkToken(token = '') {
   if (!token) return null;
   const n = normZh(token);
+  let best = null;
   for (const row of EXACT_HK_LANDMARKS) {
     const lat = row[row.length - 3];
     const lng = row[row.length - 2];
@@ -264,10 +343,13 @@ function matchExactLandmarkToken(token = '') {
     for (let i = 0; i < row.length - 3; i++) {
       const k = normZh(row[i]);
       if (k === n || (k.length >= 4 && n.includes(k))) {
-        return { lat, lng, label };
+        if (!best || k.length > best.len) {
+          best = { lat, lng, label, len: k.length };
+        }
       }
     }
   }
+  if (best) return { lat: best.lat, lng: best.lng, label: best.label };
   for (const st of MTR_STATION_ANCHORS) {
     if (normZh(st.zh) === n || (token.endsWith('站') && normZh(st.bareZh) === n.replace(/站$/, ''))) {
       return { lat: st.lat, lng: st.lng, label: st.zh };
@@ -285,7 +367,7 @@ export async function resolveIncidentLocation(zhText = '', enText = '', seed = '
 
   let resolved = null;
 
-  // Tier 1a: Exact landmark/interchange/facility match on secondary point (e.g. 北區運動場, 荃青交匯處)
+  // Tier 1a: Exact landmark/interchange/estate match on secondary point (e.g. 碧堤半島, 北區運動場, 荃青交匯處)
   const exactL2 = matchExactLandmarkToken(parsed.landmark2);
   if (exactL2) {
     resolved = {
@@ -296,7 +378,7 @@ export async function resolveIncidentLocation(zhText = '', enText = '', seed = '
     };
   }
 
-  // Tier 1b: Exact highway/tunnel/bridge/MTR match in first sentence (when no street-to-street junction exists)
+  // Tier 1b: Exact highway/section/tunnel/bridge/MTR match in first sentence (ONLY when no secondary landmark2 exists)
   if (!resolved && !parsed.landmark2) {
     const exact1 = matchExactLandmarkToken(parsed.road1) || findEarliestAnchor(parsed.zhFirst);
     if (exact1 && exact1.isExactLandmark !== false) {
