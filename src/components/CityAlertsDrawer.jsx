@@ -1,24 +1,57 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Construction,
   Droplets,
+  ExternalLink,
   Gauge,
+  MapPin,
+  Newspaper,
   RefreshCw,
   X,
   Zap,
 } from 'lucide-react';
 
+const NEWS_CAT_META = {
+  breaking: { zh: '突發', en: 'Breaking', bg: '#fee2e2', color: '#dc2626' },
+  traffic: { zh: '交通', en: 'Traffic', bg: '#ffedd5', color: '#ea580c' },
+  weather: { zh: '天氣', en: 'Weather', bg: '#e0f2fe', color: '#0284c7' },
+  medical: { zh: '醫療', en: 'Health', bg: '#dcfce7', color: '#059669' },
+  civic: { zh: '民生', en: 'Local', bg: '#e0e7ff', color: '#4338ca' },
+};
+
+function formatNewsTime(pubDate) {
+  if (!pubDate) return '';
+  try {
+    const d = new Date(pubDate);
+    if (Number.isNaN(d.getTime())) return pubDate.slice(0, 16);
+    const hkt = new Date(d.getTime() + (d.getTimezoneOffset() + 480) * 60000);
+    return `${String(hkt.getMonth() + 1).padStart(2, '0')}/${String(hkt.getDate()).padStart(2, '0')} ${String(hkt.getHours()).padStart(2, '0')}:${String(hkt.getMinutes()).padStart(2, '0')}`;
+  } catch {
+    return '';
+  }
+}
+
 export default function CityAlertsDrawer({
   lang,
   trafficData,
   cityLive,
+  initialTab = 'news',
   onFocusPoi,
   onRefreshAll,
   onClose,
 }) {
   const isZh = lang === 'zh';
-  const [tab, setTab] = useState('incidents'); // 'incidents' | 'roadworks' | 'water' | 'power'
+  const [tab, setTab] = useState(initialTab || 'news'); // 'news' | 'incidents' | 'roadworks' | 'water' | 'power'
+  const [newsLocOnly, setNewsLocOnly] = useState(false);
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
+
+  const liveNews = cityLive?.liveNews || [];
+  const geoNewsCount = liveNews.filter((n) => n.hasLocation && Number.isFinite(n.lat)).length;
+  const shownNews = newsLocOnly ? liveNews.filter((n) => n.hasLocation && Number.isFinite(n.lat)) : liveNews;
 
   const incidents = trafficData?.incidents || [];
   const roadworks = trafficData?.roadworks || [];
@@ -27,13 +60,13 @@ export default function CityAlertsDrawer({
   const outages = cityLive?.powerOutages || [];
 
   return (
-    <aside className="inspector" aria-label="Traffic Accidents, Roadworks, Water & Power Outages">
+    <aside className="inspector" aria-label="Live HK News, Traffic Accidents, Roadworks, Water & Power Alerts">
       <div className="sheet-handle" />
       <div className="inspector-header">
         <div className="inspector-breadcrumb">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#dc2626', fontWeight: 700 }}>
-            <AlertTriangle size={13} />
-            {isZh ? '全港即時意外 · 道路工程 · 停水 · 停電監察' : 'Traffic, Roadworks, Water & Power Alerts'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#0f172a', fontWeight: 700 }}>
+            <Newspaper size={13} color="#4f46e5" />
+            {isZh ? '香港即時新聞 · 突發意外 · 工程停水電' : 'HK Live News · Traffic · Water & Power'}
           </span>
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="btn btn-sm" onClick={onRefreshAll} style={{ padding: '2px 6px' }} title="Refresh">
@@ -46,21 +79,22 @@ export default function CityAlertsDrawer({
         </div>
 
         <h2 className="inspector-title" style={{ fontSize: 16 }}>
-          {isZh ? '🚨 城市突發 · 意外維修停水電' : '🚨 Live City Alerts & Utilities'}
+          {isZh ? '即時新聞與城市突發' : 'Live HK News & City Alerts'}
         </h2>
 
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
           {[
-            { id: 'incidents', zh: `🚨 意外/消息 (${incidents.length})`, en: `🚨 Incidents (${incidents.length})` },
-            { id: 'roadworks', zh: `🚧 道路維修 (${roadworks.length})`, en: `🚧 Roadworks (${roadworks.length})` },
-            { id: 'water', zh: `🚰 停水 (${waters.length})`, en: `🚰 Water (${waters.length})` },
-            { id: 'power', zh: `⚡ 停電/隧道 (${outages.length})`, en: `⚡ Power/Tunnels` },
+            { id: 'news', zh: `即時新聞 (${liveNews.length})`, en: `News (${liveNews.length})` },
+            { id: 'incidents', zh: `意外 (${incidents.length})`, en: `Traffic (${incidents.length})` },
+            { id: 'roadworks', zh: `工程 (${roadworks.length})`, en: `Works (${roadworks.length})` },
+            { id: 'water', zh: `停水 (${waters.length})`, en: `Water (${waters.length})` },
+            { id: 'power', zh: `停電 (${outages.length})`, en: `Power (${outages.length})` },
           ].map((t) => (
             <button
               key={t.id}
               className={`pill-btn ${tab === t.id ? 'active' : ''}`}
               onClick={() => setTab(t.id)}
-              style={{ fontSize: 10.8, padding: '2px 7px' }}
+              style={{ fontSize: 10.8, padding: '2px 8px' }}
             >
               {isZh ? t.zh : t.en}
             </button>
@@ -69,6 +103,111 @@ export default function CityAlertsDrawer({
       </div>
 
       <div className="inspector-body">
+        {tab === 'news' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button
+                  type="button"
+                  className={`pill-btn ${!newsLocOnly ? 'active' : ''}`}
+                  onClick={() => setNewsLocOnly(false)}
+                  style={{ fontSize: 10.5, padding: '2px 8px' }}
+                >
+                  {isZh ? `全部 (${liveNews.length})` : `All (${liveNews.length})`}
+                </button>
+                <button
+                  type="button"
+                  className={`pill-btn ${newsLocOnly ? 'active' : ''}`}
+                  onClick={() => setNewsLocOnly(true)}
+                  style={{ fontSize: 10.5, padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                >
+                  <MapPin size={10} />
+                  {isZh ? `有地圖位置 (${geoNewsCount})` : `On Map (${geoNewsCount})`}
+                </button>
+              </div>
+              <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                {isZh ? '來源：RTHK 港台 · 政府新聞網' : 'RTHK · Gov News'}
+              </span>
+            </div>
+
+            {shownNews.length === 0 ? (
+              <div className="stat-card" style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
+                {isZh ? '正在載入最新香港即時新聞…' : 'Loading live Hong Kong news…'}
+              </div>
+            ) : (
+              shownNews.map((n) => {
+                const cm = NEWS_CAT_META[n.cat] || NEWS_CAT_META.civic;
+                const canLocate = Boolean(n.hasLocation && Number.isFinite(n.lat) && Number.isFinite(n.lng));
+                const tStr = formatNewsTime(n.pubDate);
+                return (
+                  <div
+                    key={n.id}
+                    className="child-row"
+                    onClick={() => {
+                      if (canLocate) {
+                        onFocusPoi(n.lat, n.lng, 'live_news', {
+                          ...n,
+                          zh: n.title,
+                          en: n.title,
+                          name_zh: n.title,
+                          name_en: n.title,
+                        });
+                      }
+                    }}
+                    style={{
+                      alignItems: 'flex-start',
+                      textAlign: 'left',
+                      cursor: canLocate ? 'pointer' : 'default',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', width: '100%' }}>
+                      <span style={{ background: cm.bg, color: cm.color, fontWeight: 800, fontSize: 10, padding: '1px 6px', borderRadius: 999 }}>
+                        {isZh ? cm.zh : cm.en}
+                      </span>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>{n.source}</span>
+                      {canLocate && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 10, fontWeight: 800, color: '#0b5cab', background: '#eff6ff', padding: '1px 6px', borderRadius: 999 }}>
+                          <MapPin size={9} />
+                          {n.locationZh}
+                        </span>
+                      )}
+                      {tStr && <span className="num" style={{ fontSize: 10, color: 'var(--text-muted)', marginLeft: 'auto' }}>{tStr}</span>}
+                    </div>
+                    <div style={{ fontSize: 12.2, fontWeight: 700, lineHeight: 1.4, color: 'var(--text-primary)' }}>
+                      {n.title}
+                    </div>
+                    {n.desc && n.desc !== n.title && (
+                      <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                        {n.desc.slice(0, 110)}{n.desc.length > 110 ? '…' : ''}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 2 }}>
+                      {canLocate && (
+                        <span style={{ fontSize: 10.5, fontWeight: 700, color: '#0b5cab' }}>
+                          {isZh ? '在地圖顯示位置 ›' : 'Show on map ›'}
+                        </span>
+                      )}
+                      {n.link && (
+                        <a
+                          href={n.link}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5, fontWeight: 700, color: '#4f46e5', textDecoration: 'none' }}
+                        >
+                          {isZh ? '原文' : 'Source'} <ExternalLink size={10} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
         {tab === 'incidents' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
             {incidents.length === 0 ? (

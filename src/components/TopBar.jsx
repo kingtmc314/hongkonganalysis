@@ -469,7 +469,7 @@ export default function TopBar({
 
         <button
           type="button"
-          className="kpi-chip"
+          className="kpi-chip kpi-desktop-only"
           onClick={() => runNavAction(() => onQuickAction?.('aqhi'))}
           title={isZh ? '點擊顯示環保署空氣質素站' : 'Toggle EPD AQHI Stations'}
         >
@@ -493,6 +493,19 @@ export default function TopBar({
         <button
           type="button"
           className="kpi-chip"
+          onClick={() => runNavAction(() => onOpenAlertsDrawer?.('news'))}
+          title={isZh ? '查看香港即時新聞及地圖發生位置 (RTHK / 政府新聞)' : 'View Live HK News & Map Locations'}
+          style={activeDrawer === 'alerts' ? { borderColor: '#4f46e5', background: '#eef2ff' } : undefined}
+        >
+          <span className="kpi-label">{isZh ? '即時新聞' : 'News'}</span>
+          <span className="kpi-value num" style={{ color: '#4f46e5' }}>
+            {cityLive?.liveNews?.length || 'LIVE'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-chip kpi-desktop-only"
           onClick={() => runNavAction(() => onQuickAction?.('hospitals'))}
           title={isZh ? '顯示公立及私家醫院急症室輪候' : 'Show Public & Private Hospitals'}
         >
@@ -505,12 +518,11 @@ export default function TopBar({
         {onOpenSopcDrawer && (
           <button
             type="button"
-            className="kpi-chip"
+            className="kpi-chip kpi-desktop-only"
             onClick={() => runNavAction(onOpenSopcDrawer)}
             title={isZh ? '查看全港醫院 8 大專科門診輪候時間及 7 大聯網對比' : 'View HA 8-Specialty Outpatient Waiting Times'}
             style={activeDrawer === 'sopc' ? { borderColor: '#0f766e', background: '#f0fdfa' } : undefined}
           >
-            <span style={{ fontSize: 12 }}>🩺</span>
             <span className="kpi-label">{isZh ? '專科輪候' : 'SOPC'}</span>
             <span className="kpi-value num" style={{ color: '#0f766e' }}>
               {isZh ? '8科' : '8'}
@@ -521,7 +533,7 @@ export default function TopBar({
         <button
           type="button"
           className="kpi-chip"
-          onClick={() => runNavAction(onOpenAlertsDrawer)}
+          onClick={() => runNavAction(() => onOpenAlertsDrawer?.('incidents'))}
           title={isZh ? '查看全港意外、道路維修、停水、停電通知' : 'View Live Traffic, Water & Power Alerts'}
         >
           <AlertTriangle size={12} color={alertCount > 0 ? '#dc2626' : '#0f766e'} />
@@ -533,12 +545,11 @@ export default function TopBar({
 
         <button
           type="button"
-          className="kpi-chip"
+          className="kpi-chip kpi-desktop-only"
           onClick={() => runNavAction(onOpenEventsDrawer)}
           title={isZh ? '查看全港大型活動：演唱會、跑步比賽、越野賽及體育盛事' : 'View HK Major Events: Concerts, Running, Trail & Sports'}
           style={activeDrawer === 'events' ? { borderColor: '#db2777', background: '#fdf2f8' } : undefined}
         >
-          <span style={{ fontSize: 12 }}>🎪</span>
           <span className="kpi-label">{isZh ? '盛事活動' : 'Events'}</span>
           <span className="kpi-value num" style={{ color: '#db2777' }}>
             {eventsData?.total ?? '—'}
@@ -549,17 +560,16 @@ export default function TopBar({
           type="button"
           className="kpi-chip"
           onClick={() => runNavAction(onOpenTunnelsDrawer)}
-          title={isZh ? '查看全港 27 條隧道及行車大橋實時狀況、車流與分時段收費' : 'View 27 HK Tunnels & Bridges Live Flow & Tolls'}
+          title={isZh ? '查看全港 66 段隧道、大橋及公路幹線實時路況與收費' : 'View 66 HK Tunnels, Bridges & Highways Live Flow'}
           style={activeDrawer === 'tunnels' ? { borderColor: '#0b5cab', background: '#eff6ff' } : undefined}
         >
-          <span style={{ fontSize: 12 }}>🌉</span>
-          <span className="kpi-label">{isZh ? '隧道/橋' : 'Tunnels'}</span>
-          <span className="kpi-value num" style={{ color: '#0b5cab' }}>27</span>
+          <span className="kpi-label">{isZh ? '路況/隧道' : 'Traffic'}</span>
+          <span className="kpi-value num" style={{ color: '#0b5cab' }}>66</span>
         </button>
 
         <button
           type="button"
-          className="kpi-chip"
+          className="kpi-chip kpi-desktop-only"
           onClick={() => runNavAction(() => (onOpenAirportDrawer ? onOpenAirportDrawer() : onQuickAction?.('airport')))}
           title={isZh ? '打開香港國際機場實時航班及巴士樞紐' : 'Open HKIA Live Flights'}
         >
@@ -572,7 +582,7 @@ export default function TopBar({
 
         <button
           type="button"
-          className="kpi-chip"
+          className="kpi-chip kpi-desktop-only"
           onClick={() => runNavAction(() => (onOpenBorderDrawer ? onOpenBorderDrawer() : onQuickAction?.('border')))}
           title={isZh ? '打開 12 口岸實時出入境人流' : 'Open 12 Border Ports Live Flow'}
         >
@@ -585,7 +595,7 @@ export default function TopBar({
 
         <button
           type="button"
-          className="kpi-chip"
+          className="kpi-chip kpi-desktop-only"
           onClick={() => runNavAction(() => onQuickAction?.('carparks'))}
           title={isZh ? '顯示全港實時停車場空位' : 'Show Live Carpark Vacancies'}
         >
@@ -597,7 +607,7 @@ export default function TopBar({
 
         <button
           type="button"
-          className="kpi-chip"
+          className="kpi-chip kpi-desktop-only"
           onClick={() => runNavAction(() => onQuickAction?.('energy'))}
           title={isZh ? '顯示全港油站、消委會牌價及 EV 充電站' : 'Show Petrol & EV Stations'}
         >

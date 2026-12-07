@@ -25,17 +25,28 @@ description: Development, data-pipeline, transit-geometry, geocoding, and deploy
 | Light Rail Geometry | `scripts/build_lrt_curved_routes.py` -> `public/data/hk-light-rail.json` | Builds 11 curved Light Rail routes + per-direction `dirTracks` (`1`/`2`) from OSM rails with exact platform overrides and terminus loops. Bump `?v=N` in `src/App.jsx` & `src/components/HKMapCanvas.jsx` whenever regenerated. |
 | Bus/GMB Road Geometry | `src/utils/roadRouteGeometry.js` | Tier 1: HK Gov CSDI TD FeatureServer (`portal.csdi.gov.hk`); Tier 2: bearing-guided OSRM fallback. Includes `patchStaleWuiTungStreetDetour` using exact LandsD official Road Centreline (`STREETCODE 13864` 怡東路 + `14550` 匯東街). |
 | Multimodal Planner | `src/utils/journeyPlanner.js` | MTR + Light Rail + Bus + GMB + Tram + Walk routing. Includes direct paid-area/subway `MTR_WALK_INTERCHANGES` (`CEN <-> HOK` 4.0m, `TST <-> ETS` 4.5m). |
-| Live Alerts & Geocoder | `src/services/cityLiveApi.js`, `scripts/fetch_city_feeds.py` | 4-tier HK geocoder (Exact Landmarks/Sections/Estates -> HK Gov ALS `www.als.gov.hk/lookup` -> Nominatim -> fine-grained sub-area anchors with `±25m` de-overlap). |
+| Live Alerts, News & Geocoder | `src/services/cityLiveApi.js`, `api/city-live.js`, `scripts/fetch_city_feeds.py` | 4-tier HK geocoder (Exact Landmarks/Sections/Estates -> HK Gov ALS `www.als.gov.hk/lookup` -> Nominatim -> fine-grained sub-area anchors with `±25m` de-overlap) + live HK News RSS (`RTHK` local + `news.gov.hk` top stories) with automatic HK location extraction (`liveNews`). |
+| Live Highway Traffic Polylines | `public/data/hk-highway-segments.json`, `src/data/tunnelsBridgesData.js`, `src/components/TunnelsBridgesDrawer.jsx` | 66 total monitored corridors (27 tunnels/bridges + 39 finely-divided highway sub-segments) rendered as Google-Maps-style colored HK LandsD Road Centreline polylines (1,056 survey-grade lines, NO circle halos) across 4 states: `incident` (`#dc2626`), `congested` (`#ea580c`), `moderate` (`#f59e0b`), `smooth` (`#16a34a`). |
+| Modern Vector Map Icons | `src/utils/mapPinIcons.js` | Minimalist geometric SVG map pins (`buildVectorPinHtml`, `renderSvgGlyph`) with optional pulse rings. Always use vector SVG pins instead of traditional OS emoji markers on the map. |
 | Math Utilities | `src/utils/metrics.js` | **GOTCHA**: `haversineKm([lat1, lon1], [lat2, lon2])` takes **two `[lat, lng]` arrays**, NOT 4 scalar arguments! |
 
 ## 3. Domain Rules & Invariants
 
-### A. Universal 2-Stage Map Info Card UX
+### A. Clean-Start Defaults & Mobile-First HUD (`<= 820px`)
+- **Zero Default Clutter**: On initial load (`src/App.jsx`), `activeMetric` MUST default to `'none'` (clean HK topo map without heavy choropleth fills) and ALL map overlays (`mtr`, `light_rail`, `weather`, `events`, `tunnels_bridges`, `live_news`, etc.) MUST default to `false`. Users enable layers on demand and can clear all active layers in 1 tap via `LeftControlPanel` (`清空圖層`).
+- **Mobile Deduplication (`@media (max-width: 820px)`)**:
+  - TopBar KPI ribbon hides secondary desktop chips via `.kpi-desktop-only`, keeping only 5 core live chips (`氣溫`, `即時新聞`, `突發`, `路況/隧道`, `警告`).
+  - Map floating toolbar hides redundant buttons via `.desktop-only-tool`, keeping only `定位`, `車程`, `全港`.
+  - Empty choropleth legend hides on mobile via `.legend-clean-hidden` when `activeMetric === 'none'`.
+  - Mobile bottom navigation provides 5 thumb-friendly tabs: `地圖` / `圖層` (with active layer count) / `新聞` (with live news count) / `路線` / `分析`.
+
+### B. Universal 2-Stage Map Info Card UX & Modern Vector Pins
 - Tapping **any** marker across all 50+ layers (including Heavy Rail MTR stations) MUST first show the Leaflet map popup above the pin — NEVER auto-open the full detail drawer on first tap.
 - `HKMapCanvas.jsx` hooks `map.on('popupopen')` + `MutationObserver` on `.leaflet-popup-content` to keep the **`詳情 ›` / `Details ›`** button pinned at the bottom even after async live-ETA `setPopupContent()` updates (Light Rail, Heavy Rail MTR, Bus, Carpark).
 - Clicking **`詳情 ›`** closes the popup and sets `poiExpanded = true` to open `PoiDetailDrawer` / `MtrLiveDrawer`.
+- **No Traditional Emoji Map Markers**: Use `buildVectorPinHtml` / `renderSvgGlyph` from `src/utils/mapPinIcons.js` for sleek, crisp geometric vector SVG markers (accidents, roadworks, water, power, live news, tunnels, bridges).
 
-### B. Light Rail Track Calibration (`scripts/build_lrt_curved_routes.py`)
+### C. Light Rail Track Calibration (`scripts/build_lrt_curved_routes.py`)
 - Always verify platform layouts against **香港鐵路大典 (`hkrail.fandom.com`)** and user-supplied official diagrams.
 - Graph uses `5.5m` node merge radius (`2.5m` inside Tin Shui Wai station box `114.0053..114.0068, 22.4489..22.4502` so P2 `way#71` and P3 `way#2` stay distinct), `8x` stitch penalty for rail switches, and 3-pass `smooth_curve`.
 - Use `PLATFORM_OVERRIDES`, `DIR_PLATFORM_OVERRIDES`, `HOP_WAYPOINTS`, `START_LOOPS`, and `END_LOOPS` so:
@@ -43,14 +54,16 @@ description: Development, data-pipeline, transit-geometry, geocoding, and deploy
   - Unused/special platforms stay empty (e.g., Tai Hing North P3 loop, Town Centre inner P2/P3, Tin Yat P3, Tuen Mun Pier P1/P6, Yuen Long P1, Sam Shing P2).
   - After running `python3 scripts/build_lrt_curved_routes.py`, verify **`0` jumps > 40m** across all 11 routes in both `routeTracks` and `dirTracks`, and bump `hk-light-rail.json?v=N` in both `src/App.jsx` and `src/components/HKMapCanvas.jsx`.
 
-### C. Heavy Rail MTR & Bus Alignments
+### D. Heavy Rail MTR, Highway Traffic & Bus Alignments
 - **Direct MTR Interchanges**: `CEN ↔ HOK` (paid-area walkway) and `TST ↔ ETS` (subway) are connected in `journeyPlanner.js` (`WALK_XFER`), drawn as white-cased dashed connector bars in `HKMapCanvas.jsx`, and shown in station popups.
-- **Official HK LandsD Road Centrelines**: When CSDI Bus FeatureServer or OSRM lags behind newly opened HK roads (e.g., Tung Chung East 匯東街), query LandsD Road Centreline (`https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637310758814_80061/FeatureServer/0/query`) for exact survey-grade WGS84 vertices rather than hand-estimating coordinates.
+- **Official HK LandsD Road Centrelines**: When CSDI Bus FeatureServer or OSRM lags behind newly opened HK roads (e.g., Tung Chung East 匯東街) or when aligning highway segments / Tsing Yi crossings, query LandsD Road Centreline (`https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637310758814_80061/FeatureServer/0/query`) for exact survey-grade WGS84 vertices rather than hand-estimating coordinates.
+- **Traffic Visualization**: Always clearly distinguish `incident` (accident) vs `congested` vs `moderate` vs `smooth`, and render affected highway sections as actual colored road polylines (Google Maps style), NEVER circular range rings.
 
-### D. Alert, Traffic & Utility Geocoding (`cityLiveApi.js` & `fetch_city_feeds.py`)
+### E. Live News, Alert, Traffic & Utility Geocoding (`cityLiveApi.js`, `api/city-live.js`, `fetch_city_feeds.py`)
 - Never let a generic multi-km highway (e.g., `青山公路`, `大埔公路`) override a `近XXX` landmark or a dashed road section (`－XXX段`).
 - Always support dashed road sections (`青山公路－深井段`) and broad estate/interchange suffixes (`半島|園|城|灣|山莊|村|轉車站|收費廣場|...`).
 - Keep de-overlap jitter tiny (`±25m`), never `±600–800m` (which throws coastal pins into the sea or mountains).
+- Live HK News (`liveNews`) is fetched from **RTHK Local TC RSS** (`https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml`) and **HKGov News Top Stories RSS** (`https://www.news.gov.hk/tc/common/html/topstories.rss.xml`) in both Vercel `/api/city-live` and GitHub Actions `fetch_city_feeds.py`, with automatic HK landmark/district geocoding (`locationZh`, `lat`, `lng`, `hasLocation`).
 - Do NOT overwrite `public/data/hk-city-live.json` locally if sandbox blocks `consumer.org.hk`; let the GitHub Actions deploy job refresh it live.
 
 ## 4. Mandatory Pre-Commit & Post-Deploy Checklist

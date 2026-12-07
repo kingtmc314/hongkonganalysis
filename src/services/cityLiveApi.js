@@ -846,9 +846,9 @@ function filterActivePower(list) {
 
 export async function fetchCityLiveSnapshot() {
   // Prefer Vercel dynamic serverless endpoint (/api/city-live), gracefully fall back to build-time static feed on GitHub Pages
-  let staticSnap = { waterSuspensions: [], powerOutages: [], fuelPrices: null, weatherCams: [] };
+  let staticSnap = { waterSuspensions: [], powerOutages: [], fuelPrices: null, weatherCams: [], liveNews: [] };
   try {
-    staticSnap = await fetch('./data/hk-city-live.json?v=2').then((r) => r.json());
+    staticSnap = await fetch('./data/hk-city-live.json?v=3').then((r) => r.json());
   } catch {
     // ignore missing static bundle
   }
@@ -860,7 +860,7 @@ export async function fetchCityLiveSnapshot() {
     clearTimeout(timer);
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const d = await res.json();
-      if (d && (d.waterSuspensions || d.fuelPrices)) {
+      if (d && (d.waterSuspensions || d.fuelPrices || d.liveNews)) {
         return {
           ...staticSnap,
           ...d,
@@ -868,6 +868,7 @@ export async function fetchCityLiveSnapshot() {
           powerOutages: filterActivePower(d.powerOutages?.length ? d.powerOutages : (staticSnap.powerOutages || [])),
           fuelPrices: d.fuelPrices || staticSnap.fuelPrices || null,
           weatherCams: staticSnap.weatherCams || [],
+          liveNews: d.liveNews?.length ? d.liveNews : (staticSnap.liveNews || []),
         };
       }
     }
@@ -879,6 +880,7 @@ export async function fetchCityLiveSnapshot() {
     ...staticSnap,
     waterSuspensions: filterActiveWater(staticSnap.waterSuspensions || []),
     powerOutages: filterActivePower(staticSnap.powerOutages || []),
+    liveNews: staticSnap.liveNews || [],
   };
 }
 

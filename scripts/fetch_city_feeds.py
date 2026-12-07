@@ -283,11 +283,133 @@ def fetch_verified_hko_cams():
     return verified
 
 
+NEWS_LANDMARK_ANCHORS = [
+    (["香港國際機場", "赤鱲角", "機場", "Airport", "Chek Lap Kok"], "香港國際機場", 22.3080, 113.9185),
+    (["立法會", "政府總部", "政總", "添馬", "金鐘"], "金鐘／政府總部", 22.2806, 114.1656),
+    (["高等法院", "終審法院", "律政中心"], "金鐘／中環法院", 22.2775, 114.1626),
+    (["西九龍裁判法院", "西九龍站", "高鐵西九"], "西九龍", 22.3036, 114.1648),
+    (["啟德體育園", "啟德主場館", "啟德郵輪碼頭", "啟德"], "啟德", 22.3235, 114.1972),
+    (["瑪麗醫院"], "薄扶林／瑪麗醫院", 22.2704, 114.1312),
+    (["伊利沙伯醫院"], "油麻地／伊利沙伯醫院", 22.3090, 114.1751),
+    (["威爾斯親王醫院"], "沙田／威爾斯醫院", 22.3799, 114.2014),
+    (["東區醫院", "東區尤德"], "柴灣／東區醫院", 22.2693, 114.2364),
+    (["屯門醫院"], "屯門／屯門醫院", 22.4071, 113.9762),
+    (["廣華醫院"], "油麻地／廣華醫院", 22.3150, 114.1722),
+    (["聯合醫院"], "觀塘／聯合醫院", 22.3228, 114.2279),
+    (["瑪嘉烈醫院"], "葵涌／瑪嘉烈醫院", 22.3401, 114.1347),
+    (["明愛醫院"], "深水埗／明愛醫院", 22.3406, 114.1523),
+    (["將軍澳醫院"], "將軍澳／將軍澳醫院", 22.3182, 114.2703),
+    (["北區醫院"], "上水／北區醫院", 22.4967, 114.1246),
+    (["大埔那打素", "那打素醫院"], "大埔／那打素醫院", 22.4586, 114.1748),
+    (["香港大學", "港大", "薄扶林"], "薄扶林／港大", 22.2830, 114.1371),
+    (["中文大學", "中大", "馬料水"], "沙田／中大", 22.4196, 114.2068),
+    (["科技大學", "科大", "清水灣"], "清水灣／科大", 22.3364, 114.2655),
+    (["理工大學", "理大"], "紅磡／理大", 22.3045, 114.1796),
+    (["城市大學", "城大", "浸會大學", "浸大"], "九龍塘", 22.3370, 114.1726),
+    (["羅湖口岸", "羅湖"], "羅湖口岸", 22.5282, 114.1133),
+    (["落馬洲", "皇崗", "福田口岸"], "落馬洲口岸", 22.5150, 114.0695),
+    (["深圳灣口岸", "深圳灣"], "深圳灣口岸", 22.5038, 113.9448),
+    (["港珠澳大橋"], "港珠澳大橋口岸", 22.3164, 113.9507),
+    (["香園圍", "蓮塘"], "香園圍口岸", 22.5542, 114.1524),
+    (["紅磡海底隧道", "紅隧"], "紅磡海底隧道", 22.3017, 114.1806),
+    (["西區海底隧道", "西隧"], "西區海底隧道", 22.2974, 114.1516),
+    (["東區海底隧道", "東隧"], "東區海底隧道", 22.2932, 114.2226),
+    (["獅子山隧道", "獅隧"], "獅子山隧道", 22.3563, 114.1753),
+    (["大欖隧道"], "大欖隧道", 22.4043, 114.0642),
+    (["吐露港公路"], "吐露港公路", 22.4260, 114.2015),
+    (["屯門公路"], "屯門公路", 22.3698, 114.0355),
+    (["迪士尼", "竹篙灣"], "大嶼山／迪士尼", 22.3130, 114.0413),
+    (["海洋公園"], "黃竹坑／海洋公園", 22.2467, 114.1757),
+    (["維多利亞公園", "維園"], "銅鑼灣／維園", 22.2824, 114.1890),
+    (["香港會議展覽中心", "會展"], "灣仔／會展", 22.2833, 114.1731),
+    (["香港科學園", "科學園"], "白石角／科學園", 22.4265, 114.2105),
+    (["數碼港"], "鋼綫灣／數碼港", 22.2610, 114.1302),
+    (["愉景新城", "荃灣廣場", "如心廣場"], "荃灣", 22.3715, 114.1140),
+    (["紅館", "香港體育館"], "紅磡／紅館", 22.3013, 114.1818),
+    (["香港大球場"], "掃桿埔／大球場", 22.2728, 114.1883),
+    (["石崗", "八鄉"], "八鄉／石崗", 22.4335, 114.0790),
+    (["南生圍"], "元朗／南生圍", 22.4632, 114.0398),
+    (["石壁", "昂坪", "寶蓮寺"], "大嶼山／昂坪", 22.2562, 113.9052),
+]
+
+
+def _classify_news(text):
+    if any(k in text for k in ["火警", "起火", "三級火", "墮樓", "遇溺", "斬人", "襲擊", "搶劫", "拘捕", "警員", "警方", "消防", "意外", "車禍", "爆水管", "山泥傾瀉", "水浸", "停電"]):
+        return "breaking"
+    if any(k in text for k in ["港鐵", "輕鐵", "巴士", "隧道", "公路", "航班", "機場", "口岸", "過關", "交通", "塞車", "封路", "渡輪", "電車"]):
+        return "traffic"
+    if any(k in text for k in ["天文台", "暴雨", "黑雨", "紅雨", "黃雨", "風球", "颱風", "雷暴", "酷熱", "寒冷", "氣溫", "天氣"]):
+        return "weather"
+    if any(k in text for k in ["醫院", "急症室", "醫管局", "衞生署", "流感", "疫情", "診所", "醫療", "藥械"]):
+        return "medical"
+    return "civic"
+
+
+def _geocode_news(title, desc):
+    combined = f"{title} {desc}"
+    low = combined.lower()
+    for keys, label, lat, lng in NEWS_LANDMARK_ANCHORS:
+        if any(k.lower() in low for k in keys):
+            h = sum(ord(c) * (i + 1) for i, c in enumerate(title)) % 100
+            return label, round(lat + ((h % 10) - 4.5) * 0.00005, 5), round(lng + (((h // 10) % 10) - 4.5) * 0.00006, 5), True
+    for keys, alat, alng in GEO_ANCHORS:
+        for k in keys:
+            if k.lower() in low:
+                h = sum(ord(c) * (i + 1) for i, c in enumerate(title)) % 100
+                return keys[0], round(alat + ((h % 10) - 4.5) * 0.00005, 5), round(alng + (((h // 10) % 10) - 4.5) * 0.00006, 5), True
+    return None, None, None, False
+
+
+def fetch_live_news():
+    feeds = [
+        ("https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml", "RTHK 港台"),
+        ("https://www.news.gov.hk/tc/common/html/topstories.rss.xml", "政府新聞網"),
+    ]
+    items = []
+    seen = set()
+    for url, source in feeds:
+        raw = curl_bytes(url, 12)
+        if not raw:
+            continue
+        try:
+            root = ET.fromstring(raw.decode("utf-8", errors="ignore"))
+            for node in list(root.iter("item"))[:20]:
+                title = (node.findtext("title") or "").strip()
+                if not title or title in seen:
+                    continue
+                seen.add(title)
+                desc_raw = (node.findtext("description") or "").strip()
+                # Strip basic HTML tags if any
+                import re
+                desc = re.sub(r"<[^>]+>", "", desc_raw).replace("&nbsp;", " ").strip()
+                link = (node.findtext("link") or "").strip()
+                pub = (node.findtext("pubDate") or "").strip()
+                loc_zh, lat, lng, has_loc = _geocode_news(title, desc)
+                cat = _classify_news(f"{title} {desc}")
+                items.append({
+                    "id": f"news-{len(items)+1}",
+                    "source": source,
+                    "cat": cat,
+                    "title": title,
+                    "desc": desc[:220],
+                    "link": link,
+                    "pubDate": pub,
+                    "locationZh": loc_zh,
+                    "hasLocation": has_loc,
+                    "lat": lat,
+                    "lng": lng,
+                })
+        except Exception:
+            pass
+    return items[:30]
+
+
 def main():
     wsd = fetch_wsd()
     fuel = fetch_fuel_prices()
     outages = fetch_power_outages()
     cams = fetch_verified_hko_cams()
+    live_news = fetch_live_news()
 
     payload = {
         "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -295,9 +417,11 @@ def main():
         "powerOutages": outages,
         "fuelPrices": fuel,
         "weatherCams": cams,
+        "liveNews": live_news,
     }
     OUT_FILE.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Saved hk-city-live.json: water={len(wsd)}, powerOutages={len(outages)}, fuelBrands={len((fuel or {}).get('byBrand', {}))}, cams={len(cams)}")
+    loc_cnt = sum(1 for n in live_news if n.get("hasLocation"))
+    print(f"Saved hk-city-live.json: water={len(wsd)}, powerOutages={len(outages)}, fuelBrands={len((fuel or {}).get('byBrand', {}))}, cams={len(cams)}, liveNews={len(live_news)} (geocoded={loc_cnt})")
 
 
 if __name__ == "__main__":

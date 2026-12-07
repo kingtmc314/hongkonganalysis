@@ -1,11 +1,42 @@
-export const APP_VERSION = 'v4.1.24';
+export const APP_VERSION = 'v4.2.0';
 export const APP_RELEASE_DATE = '2026-12-07';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.24',
+    version: 'v4.2.0',
     date: '2026-12-07',
     latest: true,
+    titleZh: '手機極簡清爽介面大革新 ＋ 香港即時新聞及發生位置地圖 ＋ 現代幾何向量標示圖示',
+    titleEn: 'Clean-Start Mobile UX Redesign + Live HK News with Geocoded Map Pins + Modern Vector SVG Icons',
+    highlightsZh: '全面解決手機版面花碌碌問題：(1) 啟動時預設純淨清晰香港地圖（零預設雜亂圖層及色塊，側欄支援「一鍵清空圖層」）；(2) 手機頂部資訊列精簡至 5 項核心實時狀態、浮動按鈕減至 3 鍵、底部導覽欄升級為「地圖／圖層／新聞／路線／分析」；(3) 新增香港即時新聞（RTHK 港台＋政府新聞網）並自動識別新聞發生地點釘選地圖；(4) 全面汰換傳統 Emoji 標示，升級現代高對比幾何向量 SVG 地圖圖示！',
+    highlightsEn: 'Major mobile & visual UX upgrade: (1) clean-start blank HK map (no default clutter overlays or choropleth fill + 1-tap Clear Layers); (2) streamlined 5-chip mobile KPI bar, 3-button map HUD, and thumb-friendly Map/Layers/News/Routes/Stats bottom nav; (3) real-time HK News (RTHK + HKGov RSS) with automatic HK location geocoding & map pins; (4) replaced traditional emoji pins with sleek modern geometric vector SVG map icons.',
+    items: [
+      {
+        type: 'feature',
+        zh: '乾淨啟動預設：首次進入不再預設開啟港鐵／輕鐵／天氣／盛事／公路及分區填色，按需要一鍵開關或「清空圖層」。',
+        en: 'Clean-start map defaults with zero clutter overlays on initial load and 1-tap Clear Layers.',
+      },
+      {
+        type: 'feature',
+        zh: '手機版面整合去重：手機頂部 KPI 精簡為核心 5 項、地圖浮動按鈕精簡為「定位／車程／全港」，底部新增「圖層」與「即時新聞」直達分頁。',
+        en: 'Streamlined mobile HUD removing duplicate buttons/chips and upgrading bottom nav with Layers & Live News tabs.',
+      },
+      {
+        type: 'feature',
+        zh: '新增香港即時新聞及發生位置：實時抓取 RTHK 港台及政府新聞網，自動提取香港地標／醫院／口岸／18區座標，點擊新聞直飛發生地點。',
+        en: 'Real-time HK News (RTHK + Gov News) with automatic HK location extraction and interactive map pins.',
+      },
+      {
+        type: 'feature',
+        zh: '現代幾何向量 SVG 地圖圖示：交通意外、工程、停水、停電、即時新聞、隧道及大橋全面改用現代簡約向量 SVG 圖示（取代傳統 Emoji）。',
+        en: 'Modern minimalist geometric vector SVG map pin icons replacing traditional OS emoji markers.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.24',
+    date: '2026-12-07',
+    latest: false,
     titleZh: '類 Google Maps 實時變色公路幹線路段（移除圓圈範圍）＋清晰區分「🚨 意外」與「🔴 擠塞」',
     titleEn: 'Google Maps Style Live Colored Road Segments (No Circle Halos) + Distinct 🚨 Accident vs 🔴 Congestion',
     highlightsZh: '全面升級地圖路況顯示：(1) 清楚區分「🚨 交通意外」（深紅 `#dc2626`）、「🔴 車多擠塞」（深橙 `#ea580c`）、「🟡 車多緩慢／🚧 道路工程」（琥珀 `#f59e0b`）與「🟢 暢順」（翠綠 `#16a34a`）；(2) 移除圓圈光環，直接載入地政總署 1,056 條官方路面折線（`hk-highway-segments.json`），以類 Google Maps 實際路段變色顯示受影響公路範圍！',

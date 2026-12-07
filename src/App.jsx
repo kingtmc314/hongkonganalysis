@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, GitCompareArrows, Map as MapIcon, Search, Sparkles } from 'lucide-react';
+import { BarChart3, GitCompareArrows, Layers, Map as MapIcon, Newspaper, Search, Sparkles } from 'lucide-react';
 import AirportDrawer from './components/AirportDrawer';
 import AnalyticsView from './components/AnalyticsView';
 import BorderDrawer from './components/BorderDrawer';
@@ -39,15 +39,15 @@ export default function App() {
   const [activeView, setActiveView] = useState('map'); // 'map' | 'compare' | 'finder' | 'analytics'
   const [geoLevel, setGeoLevel] = useState('district'); // 'region' | 'district' | 'subdistrict'
   const [regionFilter, setRegionFilter] = useState('all'); // 'all' | 'hki' | 'kln' | 'nt'
-  const [activeMetric, setActiveMetric] = useState('medianIncome');
+  const [activeMetric, setActiveMetric] = useState('none');
   const [basemap, setBasemap] = useState('hk_topo');
   const [measureMode, setMeasureMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [overlays, setOverlays] = useState({
-    mtr: true,
-    weather: true,
-    light_rail: true,
+    mtr: false,
+    weather: false,
+    light_rail: false,
     bus_stops: false,
     gmb_stops: false,
     live_vehicles: false,
@@ -72,6 +72,7 @@ export default function App() {
     aqhi: false,
     water_suspensions: false,
     power_outages: false,
+    live_news: false,
     weather_cams: false,
     green_stations: false,
     recycling: false,
@@ -98,8 +99,8 @@ export default function App() {
     welfare: false,
     gov_orgs: false,
     sports_facilities: false,
-    events: true,
-    tunnels_bridges: true,
+    events: false,
+    tunnels_bridges: false,
     refuse_stations: false,
     protected_areas: false,
     hk_peaks: false,
@@ -182,6 +183,7 @@ export default function App() {
   const [showJourneyDrawer, setShowJourneyDrawer] = useState(false);
   const [showWeatherDrawer, setShowWeatherDrawer] = useState(false);
   const [showAlertsDrawer, setShowAlertsDrawer] = useState(false);
+  const [alertsTab, setAlertsTab] = useState('news');
   const [showEventsDrawer, setShowEventsDrawer] = useState(false);
   const [showTunnelsDrawer, setShowTunnelsDrawer] = useState(false);
   const [showSopcDrawer, setShowSopcDrawer] = useState(false);
@@ -732,21 +734,27 @@ export default function App() {
     setActiveView('map');
   }, [showWeatherDrawer, closeAllDrawers]);
 
-  const handleOpenAlertsDrawer = useCallback(() => {
-    const next = !showAlertsDrawer;
+  const handleOpenAlertsDrawer = useCallback((requestedTab = 'news') => {
+    const targetTab = typeof requestedTab === 'string' ? requestedTab : 'news';
+    const next = !(showAlertsDrawer && alertsTab === targetTab);
     closeAllDrawers();
     if (next) {
+      setAlertsTab(targetTab);
       setShowAlertsDrawer(true);
-      setOverlays((prev) => ({
-        ...prev,
-        traffic_incidents: true,
-        roadworks: true,
-        water_suspensions: true,
-        power_outages: true,
-      }));
+      if (targetTab === 'news') {
+        setOverlays((prev) => ({ ...prev, live_news: true }));
+      } else {
+        setOverlays((prev) => ({
+          ...prev,
+          traffic_incidents: true,
+          roadworks: true,
+          water_suspensions: true,
+          power_outages: true,
+        }));
+      }
     }
     setActiveView('map');
-  }, [showAlertsDrawer, closeAllDrawers]);
+  }, [showAlertsDrawer, alertsTab, closeAllDrawers]);
 
   const handleOpenEventsDrawer = useCallback(() => {
     const next = !showEventsDrawer;
@@ -1645,6 +1653,7 @@ export default function App() {
               lang={lang}
               trafficData={trafficData}
               cityLive={cityLive}
+              initialTab={alertsTab}
               onFocusPoi={handleFocusPoi}
               onRefreshAll={loadCityIntelligence}
               onClose={() => setShowAlertsDrawer(false)}
@@ -1831,16 +1840,50 @@ export default function App() {
       {/* Mobile Bottom Tab Bar (Thumb-Friendly App Navigation) */}
       <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
         <button
-          className={`mobile-nav-btn ${activeView === 'map' && !showRouteSearchDrawer ? 'active' : ''}`}
-          onClick={() => setActiveView('map')}
+          className={`mobile-nav-btn ${activeView === 'map' && !sidebarOpen && !showAlertsDrawer && !showRouteSearchDrawer ? 'active' : ''}`}
+          onClick={() => {
+            setActiveView('map');
+            setSidebarOpen(false);
+            closeAllDrawers();
+          }}
         >
           <MapIcon size={18} />
           <span>{lang === 'zh' ? '地圖' : 'Map'}</span>
         </button>
         <button
+          className={`mobile-nav-btn ${activeView === 'map' && sidebarOpen ? 'active' : ''}`}
+          onClick={() => {
+            setActiveView('map');
+            setSidebarOpen((v) => !v);
+          }}
+        >
+          <Layers size={18} />
+          <span>{lang === 'zh' ? '圖層' : 'Layers'}</span>
+          {Object.values(overlays).filter(Boolean).length > 0 && (
+            <span className="mobile-nav-badge">{Object.values(overlays).filter(Boolean).length}</span>
+          )}
+        </button>
+        <button
+          className={`mobile-nav-btn ${activeView === 'map' && showAlertsDrawer ? 'active' : ''}`}
+          onClick={() => {
+            setActiveView('map');
+            setSidebarOpen(false);
+            handleOpenAlertsDrawer('news');
+          }}
+        >
+          <Newspaper size={18} />
+          <span>{lang === 'zh' ? '新聞' : 'News'}</span>
+          {(cityLive?.liveNews?.length || 0) > 0 && (
+            <span className="mobile-nav-badge" style={{ background: '#4f46e5' }}>
+              {cityLive.liveNews.length}
+            </span>
+          )}
+        </button>
+        <button
           className={`mobile-nav-btn ${activeView === 'map' && showRouteSearchDrawer ? 'active' : ''}`}
           onClick={() => {
             setActiveView('map');
+            setSidebarOpen(false);
             handleOpenRouteSearch();
           }}
         >
@@ -1848,28 +1891,14 @@ export default function App() {
           <span>{lang === 'zh' ? '路線' : 'Routes'}</span>
         </button>
         <button
-          className={`mobile-nav-btn ${activeView === 'compare' ? 'active' : ''}`}
-          onClick={() => setActiveView('compare')}
-        >
-          <GitCompareArrows size={18} />
-          <span>{lang === 'zh' ? '對比' : 'Compare'}</span>
-          {compareIds.length > 0 && (
-            <span className="mobile-nav-badge">{compareIds.length}</span>
-          )}
-        </button>
-        <button
-          className={`mobile-nav-btn ${activeView === 'finder' ? 'active' : ''}`}
-          onClick={() => setActiveView('finder')}
-        >
-          <Sparkles size={18} />
-          <span>{lang === 'zh' ? '選區' : 'Finder'}</span>
-        </button>
-        <button
-          className={`mobile-nav-btn ${activeView === 'analytics' ? 'active' : ''}`}
-          onClick={() => setActiveView('analytics')}
+          className={`mobile-nav-btn ${activeView === 'analytics' || activeView === 'compare' || activeView === 'finder' ? 'active' : ''}`}
+          onClick={() => {
+            setSidebarOpen(false);
+            setActiveView(activeView === 'analytics' ? 'compare' : activeView === 'compare' ? 'finder' : 'analytics');
+          }}
         >
           <BarChart3 size={18} />
-          <span>{lang === 'zh' ? '數據' : 'Stats'}</span>
+          <span>{lang === 'zh' ? '分析' : 'Stats'}</span>
         </button>
       </nav>
 

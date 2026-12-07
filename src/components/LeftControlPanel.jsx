@@ -71,7 +71,7 @@ const HUB_TABS = [
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '郊野/運動', en: 'Nature/Sport', keys: ['protected_areas', 'hk_peaks', 'bbq_sites', 'sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'sopc_clinics', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
-  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '民生', en: 'Civic', keys: ['weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
+  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '新聞/民生', en: 'News/Civic', keys: ['live_news', 'weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
 
 const HUB_LAYERS = {
@@ -89,13 +89,13 @@ const HUB_LAYERS = {
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
-    { key: 'tunnels_bridges', zh: '隧道、大橋及公路幹線 (66 · 實時車流/收費)', en: 'Tunnels, Bridges & Highways (66 · Live Flow/Toll)', dot: '#0f766e', live: true },
+    { key: 'tunnels_bridges', zh: '隧道、大橋及公路實時路況 (66段 · 類 Google Maps 變色)', en: 'Tunnels, Bridges & Live Highway Flow (66 Segs)', dot: '#0f766e', live: true },
     { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (5,572)', en: 'KMB · CTB · NLB · MTR Bus Live (5,572)', dot: '#dc2626', live: true },
     { key: 'gmb_stops', zh: '綠色專線小巴 實時站 (4,776)', en: 'Green Minibus Stops Live (4,776)', dot: '#059669', live: true },
     { key: 'live_vehicles', zh: '實時推算車輛位置 (跟隨交通圖層)', en: 'Live Vehicles (Follows Transit Layers)', dot: '#4f46e5', live: true },
     { key: 'traffic_incidents', zh: '交通意外及特別交通消息', en: 'Traffic Accidents & Special News', dot: '#ef4444', live: true },
     { key: 'roadworks', zh: '運輸署道路工程 / 封路維修', en: 'TD Roadworks & Lane Closures', dot: '#f59e0b', live: true },
-    { key: 'trunk_routes', zh: '1–10號公路幹線 + 實時擠塞路況', en: 'Routes 1–10 + Live Traffic Speed', dot: '#16a34a', live: true },
+    { key: 'trunk_routes', zh: '1–10號幹線路網底圖（按編號篩選）', en: 'Routes 1–10 Reference Network', dot: '#16a34a', live: true },
     { key: 'traffic_cctv', zh: '運輸署實時交通快拍 CCTV (1,013)', en: 'TD Live Traffic CCTV (1,013)', dot: '#0284c7', live: true },
     { key: 'border_ports', zh: '全港出入境口岸 實時輪候與人流 (12)', en: 'Border Control Points Live Flow (12)', dot: '#0f766e', live: true },
     { key: 'airport', zh: '香港國際機場 (實時航班 + 65巴士線)', en: 'HK Intl Airport (Live Flights + 65 Buses)', dot: '#0369a1', live: true },
@@ -128,6 +128,7 @@ const HUB_LAYERS = {
     { key: 'pharmacies', zh: '社區及 24 小時藥房 (98)', en: 'Community & 24h Pharmacies (98)', dot: '#059669' },
   ],
   civic: [
+    { key: 'live_news', zh: '香港即時新聞及發生位置 (RTHK / 政府新聞)', en: 'HK Live News & Locations (RTHK / Gov)', dot: '#4f46e5', live: true },
     { key: 'weather', zh: '天文台實時氣溫站 (25)', en: 'HKO Live Weather (25)', dot: '#0b5cab', live: true },
     { key: 'weather_cams', zh: '天文台實時天氣鏡頭 (13)', en: 'HKO Live Weather Webcams (13)', dot: '#0891b2', live: true },
     { key: 'aqhi', zh: '環保署實時空氣 AQHI (18)', en: 'EPD Live AQHI (18)', dot: '#10b981', live: true },
@@ -546,40 +547,7 @@ export default function LeftControlPanel({
   const activeLayerCount = Object.values(overlays).filter(Boolean).length;
 
   const handleResetOverlays = () => {
-    setOverlays({
-      mtr: true,
-      weather: true,
-      light_rail: false,
-      bus_stops: false,
-      traffic_cctv: false,
-      ev_chargers: false,
-      tram: false,
-      ferry: false,
-      carparks: false,
-      running_routes: false,
-      toilets: false,
-      supply_stations: false,
-      water_free: false,
-      water_paid: false,
-      sports_grounds: false,
-      fitness_247: false,
-      sports_lockers: false,
-      aqhi: false,
-      green_stations: false,
-      recycling: false,
-      nature: false,
-      hospitals: false,
-      clinics: false,
-      aed: false,
-      pharmacies: false,
-      libraries: false,
-      markets: false,
-      sports: false,
-      post_offices: false,
-      schools: false,
-      banks: false,
-      subdistricts: false,
-    });
+    setOverlays((prev) => Object.fromEntries(Object.keys(prev).map((k) => [k, false])));
   };
 
   const levelLabels = {
@@ -781,15 +749,15 @@ export default function LeftControlPanel({
                 : `Category Hubs (${activeLayerCount} on)`}
             </span>
           </div>
-          {activeLayerCount > 2 && (
+          {activeLayerCount > 0 && (
             <button
               className="btn btn-sm"
-              style={{ padding: '2px 6px', fontSize: 10.5 }}
+              style={{ padding: '2px 7px', fontSize: 10.5 }}
               onClick={handleResetOverlays}
-              title={isZh ? '重設為預設圖層' : 'Reset overlays'}
+              title={isZh ? '一鍵清空所有地圖圖層' : 'Clear all map overlays'}
             >
               <RotateCcw size={11} />
-              <span>{isZh ? '重設' : 'Reset'}</span>
+              <span>{isZh ? '清空圖層' : 'Clear'}</span>
             </button>
           )}
         </div>

@@ -8,6 +8,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { buildVectorPinHtml, renderSvgGlyph } from '../utils/mapPinIcons';
 import {
   BUILDING_CATS,
   BUILDING_OC_META,
@@ -281,6 +282,7 @@ export default function HKMapCanvas({
   const roadworksLayerRef = useRef(null);
   const waterLayerRef = useRef(null);
   const powerLayerRef = useRef(null);
+  const liveNewsLayerRef = useRef(null);
   const camsLayerRef = useRef(null);
   const routeOverlayLayerRef = useRef(null);
   const lastFitRouteKeyRef = useRef('');
@@ -3139,32 +3141,32 @@ export default function HKMapCanvas({
         : it.kind === 'closure'
         ? '#ea580c'
         : '#4f46e5';
-      const iconChar = isCleared ? '✅' : it.kind === 'accident' ? '🚨' : it.kind === 'water_burst' ? '💦' : it.kind === 'closure' ? '⛔' : '📢';
-
-      if (it.kind === 'accident' || it.kind === 'water_burst') {
-        L.circle([it.lat, it.lng], {
-          radius: 220,
-          color: bg,
-          weight: 1.2,
-          dashArray: '4 4',
-          fillColor: bg,
-          fillOpacity: 0.14,
-          interactive: false,
-          pane: 'mtrTrackPane',
-        }).addTo(group);
-      }
+      const svgType = isCleared
+        ? 'cleared'
+        : it.kind === 'accident'
+        ? 'accident'
+        : it.kind === 'water_burst'
+        ? 'water'
+        : it.kind === 'closure'
+        ? 'roadworks'
+        : 'notice';
 
       const icon = L.divIcon({
         className: '',
-        html: `<div class="hk-incident-dot" style="background:${bg};color:${bg}">${iconChar}</div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
+        html: buildVectorPinHtml({
+          type: svgType,
+          bg,
+          size: 26,
+          pulse: it.kind === 'accident' || it.kind === 'water_burst',
+        }),
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
       });
       const m = L.marker([it.lat, it.lng], { icon, pane: 'mtrStationPane', zIndexOffset: isCleared ? 420 : 650 });
       const locLine = it.matchedLocation
-        ? `<div style="font-size:10.5px;font-weight:700;color:#0f172a;margin-top:2px">📍 ${it.matchedLocation}</div>`
+        ? `<div style="font-size:10.5px;font-weight:700;color:#0f172a;margin-top:2px">${it.matchedLocation}</div>`
         : '';
-      m.bindPopup(`<strong>${iconChar} ${isZh ? it.zh : it.en}</strong>${locLine}<div style="font-size:11px;margin-top:3px;max-width:260px">${it.desc || ''}</div>`);
+      m.bindPopup(`<strong>${isZh ? it.zh : it.en}</strong>${locLine}<div style="font-size:11px;margin-top:3px;max-width:260px">${it.desc || ''}</div>`);
       m.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         onSelectPoiRef.current?.({ ...it, overlayKey: 'traffic_incidents' });
@@ -3175,7 +3177,7 @@ export default function HKMapCanvas({
     incidentsLayerRef.current = group;
   }, [overlays.traffic_incidents, trafficData, isZh]);
 
-  // Render TD Official Roadworks & Closures (Warning Triangle Signs)
+  // Render TD Official Roadworks & Closures (Modern Vector Barrier Pins)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -3189,11 +3191,14 @@ export default function HKMapCanvas({
     const group = L.layerGroup();
     list.forEach((rw) => {
       if (!Number.isFinite(rw.lat) || !Number.isFinite(rw.lng)) return;
-      const m = L.marker([rw.lat, rw.lng], {
-        icon: makeThemedBadgeIcon({ cls: 'hk-pin-tri', text: '!', size: [20, 18], anchor: [10, 14] }),
-        pane: 'poiBadgePane',
+      const icon = L.divIcon({
+        className: '',
+        html: buildVectorPinHtml({ type: 'roadworks', bg: '#d97706', size: 22 }),
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
       });
-      m.bindPopup(`<strong>🚧 ${isZh ? rw.zh : rw.en}</strong><br/><span style="font-size:11px;color:#92400e">${isZh ? rw.locDetailZh : rw.locDetailEn}</span><br/><span style="font-size:10px;color:#64748b">${rw.start || ''} → ${rw.end || ''}</span>`);
+      const m = L.marker([rw.lat, rw.lng], { icon, pane: 'poiBadgePane' });
+      m.bindPopup(`<strong>${isZh ? rw.zh : rw.en}</strong><br/><span style="font-size:11px;color:#92400e">${isZh ? rw.locDetailZh : rw.locDetailEn}</span><br/><span style="font-size:10px;color:#64748b">${rw.start || ''} → ${rw.end || ''}</span>`);
       m.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         onSelectPoiRef.current?.({ ...rw, overlayKey: 'roadworks' });
@@ -3204,7 +3209,7 @@ export default function HKMapCanvas({
     roadworksLayerRef.current = group;
   }, [overlays.roadworks, trafficData, isZh]);
 
-  // Render WSD Active Water Suspensions (Teardrop Droplets + Affected Radius Halos)
+  // Render WSD Active Water Suspensions (Modern Vector Droplet Pins)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -3220,20 +3225,14 @@ export default function HKMapCanvas({
       if (!Number.isFinite(w.lat) || !Number.isFinite(w.lng)) return;
       const isEmergency = w.natureEn === 'Emergency';
       const col = isEmergency ? '#dc2626' : '#0284c7';
-      L.circle([w.lat, w.lng], {
-        radius: 260,
-        color: col,
-        weight: 1,
-        fillColor: col,
-        fillOpacity: isEmergency ? 0.14 : 0.1,
-        interactive: false,
-        pane: 'mtrTrackPane',
-      }).addTo(group);
-      const m = L.marker([w.lat, w.lng], {
-        icon: makeThemedBadgeIcon({ cls: 'hk-pin-drop', bg: col, text: '💧', innerSpan: true, size: [22, 22] }),
-        pane: 'poiBadgePane',
+      const icon = L.divIcon({
+        className: '',
+        html: buildVectorPinHtml({ type: 'water', bg: col, size: 24, pulse: isEmergency }),
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
       });
-      m.bindPopup(`<strong>🚰 ${isZh ? `${w.districtZh} · ${w.waterTypeZh}` : `${w.districtEn} · ${w.waterTypeEn}`}</strong><br/><span style="font-size:11px">${isZh ? w.addrZh : w.addrEn}</span><br/><span style="font-size:10.5px;color:#0284c7">${w.startTime || ''} → ${w.resumeTime || ''}</span>`);
+      const m = L.marker([w.lat, w.lng], { icon, pane: 'poiBadgePane' });
+      m.bindPopup(`<strong>${isZh ? `${w.districtZh} · ${w.waterTypeZh}` : `${w.districtEn} · ${w.waterTypeEn}`}</strong><br/><span style="font-size:11px">${isZh ? w.addrZh : w.addrEn}</span><br/><span style="font-size:10.5px;color:#0284c7">${w.startTime || ''} → ${w.resumeTime || ''}</span>`);
       m.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         onSelectPoiRef.current?.({ ...w, zh: `${w.districtZh} ${w.waterTypeZh}停水`, en: `${w.districtEn} Water Suspension`, overlayKey: 'water_suspensions' });
@@ -3244,7 +3243,7 @@ export default function HKMapCanvas({
     waterLayerRef.current = group;
   }, [overlays.water_suspensions, cityLive, isZh]);
 
-  // Render Power Outage Alerts (with affected zone halos)
+  // Render Power Outage Alerts (Modern Vector Bolt Pins)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -3258,24 +3257,14 @@ export default function HKMapCanvas({
     const group = L.layerGroup();
     list.forEach((p) => {
       if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
-      L.circle([p.lat, p.lng], {
-        radius: 360,
-        color: '#eab308',
-        weight: 1.2,
-        dashArray: '4 4',
-        fillColor: '#facc15',
-        fillOpacity: 0.16,
-        interactive: false,
-        pane: 'mtrTrackPane',
-      }).addTo(group);
       const icon = L.divIcon({
         className: '',
-        html: `<div class="hk-incident-dot" style="background:#eab308;color:#eab308">⚡</div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
+        html: buildVectorPinHtml({ type: 'power', bg: '#d97706', size: 26, pulse: true }),
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
       });
       const m = L.marker([p.lat, p.lng], { icon, pane: 'mtrStationPane', zIndexOffset: 650 });
-      m.bindPopup(`<strong>⚡ ${isZh ? p.zh : p.en}</strong><div style="font-size:11px;margin-top:3px">${p.desc || ''}</div>`);
+      m.bindPopup(`<strong>${isZh ? p.zh : p.en}</strong><div style="font-size:11px;margin-top:3px">${p.desc || ''}</div>`);
       m.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         onSelectPoiRef.current?.({ ...p, overlayKey: 'power_outages' });
@@ -3285,6 +3274,66 @@ export default function HKMapCanvas({
     group.addTo(map);
     powerLayerRef.current = group;
   }, [overlays.power_outages, cityLive, isZh]);
+
+  // Render Live HK News (RTHK / HKGov RSS) with Geocoded Occurrence Locations (Modern Vector Pins)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (liveNewsLayerRef.current) {
+      map.removeLayer(liveNewsLayerRef.current);
+      liveNewsLayerRef.current = null;
+    }
+    const list = (cityLive?.liveNews || []).filter((n) => n.hasLocation && Number.isFinite(n.lat) && Number.isFinite(n.lng));
+    if (!overlays.live_news || !list.length) return;
+
+    const catCol = {
+      breaking: '#dc2626',
+      traffic: '#ea580c',
+      weather: '#0284c7',
+      medical: '#059669',
+      civic: '#4f46e5',
+    };
+    const group = L.layerGroup();
+    list.forEach((n) => {
+      const bg = catCol[n.cat] || '#4f46e5';
+      const svgType = n.cat === 'breaking' ? 'breaking' : 'news';
+      const icon = L.divIcon({
+        className: '',
+        html: buildVectorPinHtml({
+          type: svgType,
+          bg,
+          size: 26,
+          pulse: n.cat === 'breaking',
+          label: n.locationZh ? n.locationZh.slice(0, 6) : '',
+        }),
+        iconSize: [0, 0],
+        iconAnchor: [13, 13],
+      });
+      const m = L.marker([n.lat, n.lng], {
+        icon,
+        pane: 'poiBadgePane',
+        zIndexOffset: n.cat === 'breaking' ? 680 : 520,
+      });
+      const extLink = n.link
+        ? `<div style="margin-top:6px"><a href="${n.link}" target="_blank" rel="noreferrer" style="color:#4f46e5;font-weight:700;font-size:11px;text-decoration:none">${isZh ? '閱讀原文 ↗' : 'Read Source ↗'}</a></div>`
+        : '';
+      m.bindPopup(
+        `<div style="max-width:260px">` +
+          `<div style="font-size:10px;font-weight:800;color:${bg};margin-bottom:2px">${n.source}${n.locationZh ? ` · ${n.locationZh}` : ''}</div>` +
+          `<div style="font-size:12.5px;font-weight:800;line-height:1.4;color:#0f172a">${n.title}</div>` +
+          (n.desc && n.desc !== n.title ? `<div style="font-size:11px;color:#475569;margin-top:4px;line-height:1.45">${n.desc.slice(0, 140)}${n.desc.length > 140 ? '…' : ''}</div>` : '') +
+          extLink +
+          `</div>`
+      );
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...n, zh: n.title, en: n.title, overlayKey: 'live_news' });
+      });
+      m.addTo(group);
+    });
+    group.addTo(map);
+    liveNewsLayerRef.current = group;
+  }, [overlays.live_news, cityLive, isZh]);
 
   // Render HKO Live Weather Webcams (13 verified camera views)
   useEffect(() => {
@@ -4128,18 +4177,25 @@ export default function HKMapCanvas({
         roadLayer.addTo(group);
       }
 
-      // Draw compact anchor node for tunnels/bridges (and fallback if highway polylines haven't loaded yet)
+      // Modern minimalist vector SVG pin for tunnels/bridges (and fallback if highway polylines haven't loaded yet)
       let anchorMarker = null;
       if (it.cat !== 'highway_seg' || !segLines?.length) {
-        anchorMarker = createShapeMarker([it.lat, it.lng], {
-          renderer,
-          pane: 'poiPane',
-          shape: it.cat === 'bridge' ? 'diamond' : it.cat === 'highway_seg' ? 'circle' : 'hexagon',
-          radius: it.cat === 'cross_harbour' ? 8.5 : it.cat === 'highway_seg' ? 5.5 : 7,
-          fillColor: live.flowColor,
-          color: '#ffffff',
-          weight: it.cat === 'highway_seg' ? 1.6 : 2,
-          fillOpacity: 0.94,
+        const pinType = it.cat === 'bridge' ? 'bridge' : it.cat === 'highway_seg' ? 'highway' : 'tunnel';
+        const pinSize = it.cat === 'cross_harbour' ? 24 : it.cat === 'highway_seg' ? 18 : 22;
+        anchorMarker = L.marker([it.lat, it.lng], {
+          icon: L.divIcon({
+            className: '',
+            html: buildVectorPinHtml({
+              type: pinType,
+              bg: live.flowColor,
+              size: pinSize,
+              pulse: isInc,
+            }),
+            iconSize: [pinSize, pinSize],
+            iconAnchor: [pinSize / 2, pinSize / 2],
+          }),
+          pane: 'poiBadgePane',
+          zIndexOffset: isInc ? 360 : isCong ? 290 : 180,
         });
         anchorMarker.bindPopup(popupHtml);
         anchorMarker.on('click', (e) => {
@@ -4149,17 +4205,18 @@ export default function HKMapCanvas({
         anchorMarker.addTo(group);
       }
 
-      // Crisp floating pill badge ONLY for abnormal segments (🚨 Accident / 🔴 Congested / 🟡 Slow / 🚧 Roadworks) — NO circle range rings!
+      // Crisp floating vector pill badge ONLY for abnormal segments (Accident / Congested / Slow / Roadworks) — NO circle range rings!
       if (isInc || isCong || isMod) {
         const shortName = (isZh ? it.zh : it.en).replace(/（.*?）|\(.*?\)/g, '').trim();
+        const glyphType = isInc ? 'accident' : isCong ? 'congestion' : 'roadworks';
         const badgeIcon = L.divIcon({
           className: '',
           html:
-            `<div style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;` +
-            `padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;` +
+            `<div style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;` +
+            `padding:2px 7px 2px 5px;border-radius:999px;font-size:10px;font-weight:800;` +
             `background:${live.flowBg};color:${live.flowColor};border:1.5px solid ${live.flowColor};` +
-            `box-shadow:0 2px 6px rgba(15,23,42,0.22);transform:translate(-50%,-135%);pointer-events:auto;cursor:pointer">` +
-            `<span>${live.flowIcon || (isInc ? '🚨' : isCong ? '🔴' : '⚠️')}</span>` +
+            `box-shadow:0 2px 8px rgba(15,23,42,0.22);transform:translate(-50%,-145%);pointer-events:auto;cursor:pointer">` +
+            renderSvgGlyph(glyphType, 11) +
             `<span>${shortName} · ${isZh ? live.flowZh : live.flowEn}</span>` +
             `</div>`,
           iconSize: [0, 0],
@@ -4680,7 +4737,7 @@ export default function HKMapCanvas({
 
         <button
           id="btn-route-search"
-          className={`btn btn-sm hud-card ${showRouteSearchDrawer ? 'btn-active' : ''}`}
+          className={`btn btn-sm hud-card desktop-only-tool ${showRouteSearchDrawer ? 'btn-active' : ''}`}
           onClick={onOpenRouteSearch}
         >
           <Search size={14} color="#0b5cab" />
@@ -4698,7 +4755,7 @@ export default function HKMapCanvas({
 
         <button
           id="btn-live-vehicles"
-          className={`btn btn-sm hud-card ${overlays.live_vehicles ? 'btn-active' : ''}`}
+          className={`btn btn-sm hud-card desktop-only-tool ${overlays.live_vehicles ? 'btn-active' : ''}`}
           onClick={() => setOverlays((p) => ({ ...p, live_vehicles: !p.live_vehicles }))}
           title={isZh ? '推算實時車輛位置（僅顯示地圖上已開啟的交通圖層）' : 'Live estimated vehicles (follows active transit overlays)'}
         >
@@ -4721,7 +4778,7 @@ export default function HKMapCanvas({
 
         <button
           id="btn-quick-trunks"
-          className={`btn btn-sm hud-card ${overlays.trunk_routes ? 'btn-active' : ''}`}
+          className={`btn btn-sm hud-card desktop-only-tool ${overlays.trunk_routes ? 'btn-active' : ''}`}
           onClick={() => setOverlays((p) => ({ ...p, trunk_routes: !p.trunk_routes }))}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#facc15', color: '#0f172a', border: '1.5px solid #0f172a', borderRadius: 4, fontSize: 9.5, fontWeight: 900, padding: '0 4px', lineHeight: 1.2 }}>1-10</span>
@@ -4853,7 +4910,7 @@ export default function HKMapCanvas({
       )}
 
       {/* Bottom-Left Dynamic Choropleth Legend & Color Layer Switcher */}
-      <div className="hud-card map-legend">
+      <div className={`hud-card map-legend ${activeMetric === 'none' ? 'legend-clean-hidden' : ''}`}>
         <div className="legend-title" style={{ gap: 6 }}>
           <select
             aria-label={isZh ? '選擇顏色圖層' : 'Select Color Layer'}

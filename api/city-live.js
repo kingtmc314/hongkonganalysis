@@ -88,9 +88,86 @@ function geocodeText(text, seed = '') {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h + s.charCodeAt(i) * (i + 1)) % 100;
   return [
-    Number((lat + ((h % 10) - 4.5) * 0.0004).toFixed(5)),
-    Number((lng + ((Math.floor(h / 10) % 10) - 4.5) * 0.00045).toFixed(5)),
+    Number((lat + ((h % 10) - 4.5) * 0.00005).toFixed(5)),
+    Number((lng + ((Math.floor(h / 10) % 10) - 4.5) * 0.00006).toFixed(5)),
   ];
+}
+
+const NEWS_LANDMARKS = [
+  [['香港國際機場', '赤鱲角', '機場'], '香港國際機場', 22.308, 113.9185],
+  [['立法會', '政府總部', '政總', '添馬', '金鐘'], '金鐘／政府總部', 22.2806, 114.1656],
+  [['高等法院', '終審法院', '律政中心'], '金鐘／中環法院', 22.2775, 114.1626],
+  [['西九龍裁判法院', '西九龍站', '高鐵西九'], '西九龍', 22.3036, 114.1648],
+  [['啟德體育園', '啟德主場館', '啟德郵輪碼頭', '啟德'], '啟德', 22.3235, 114.1972],
+  [['瑪麗醫院'], '薄扶林／瑪麗醫院', 22.2704, 114.1312],
+  [['伊利沙伯醫院'], '油麻地／伊利沙伯醫院', 22.309, 114.1751],
+  [['威爾斯親王醫院'], '沙田／威爾斯醫院', 22.3799, 114.2014],
+  [['東區醫院', '東區尤德'], '柴灣／東區醫院', 22.2693, 114.2364],
+  [['屯門醫院'], '屯門／屯門醫院', 22.4071, 113.9762],
+  [['廣華醫院'], '油麻地／廣華醫院', 22.315, 114.1722],
+  [['聯合醫院'], '觀塘／聯合醫院', 22.3228, 114.2279],
+  [['瑪嘉烈醫院'], '葵涌／瑪嘉烈醫院', 22.3401, 114.1347],
+  [['香港大學', '港大', '薄扶林'], '薄扶林／港大', 22.283, 114.1371],
+  [['中文大學', '中大', '馬料水'], '沙田／中大', 22.4196, 114.2068],
+  [['科技大學', '科大', '清水灣'], '清水灣／科大', 22.3364, 114.2655],
+  [['理工大學', '理大'], '紅磡／理大', 22.3045, 114.1796],
+  [['羅湖口岸', '羅湖'], '羅湖口岸', 22.5282, 114.1133],
+  [['落馬洲', '皇崗', '福田口岸'], '落馬洲口岸', 22.515, 114.0695],
+  [['深圳灣口岸', '深圳灣'], '深圳灣口岸', 22.5038, 113.9448],
+  [['港珠澳大橋'], '港珠澳大橋口岸', 22.3164, 113.9507],
+  [['紅磡海底隧道', '紅隧'], '紅磡海底隧道', 22.3017, 114.1806],
+  [['西區海底隧道', '西隧'], '西區海底隧道', 22.2974, 114.1516],
+  [['東區海底隧道', '東隧'], '東區海底隧道', 22.2932, 114.2226],
+  [['獅子山隧道', '獅隧'], '獅子山隧道', 22.3563, 114.1753],
+  [['吐露港公路'], '吐露港公路', 22.426, 114.2015],
+  [['屯門公路'], '屯門公路', 22.3698, 114.0355],
+  [['迪士尼', '竹篙灣'], '大嶼山／迪士尼', 22.313, 114.0413],
+  [['海洋公園'], '黃竹坑／海洋公園', 22.2467, 114.1757],
+  [['維多利亞公園', '維園'], '銅鑼灣／維園', 22.2824, 114.189],
+  [['香港會議展覽中心', '會展'], '灣仔／會展', 22.2833, 114.1731],
+  [['香港科學園', '科學園'], '白石角／科學園', 22.4265, 114.2105],
+  [['紅館', '香港體育館'], '紅磡／紅館', 22.3013, 114.1818],
+];
+
+function classifyNews(txt) {
+  if (/火警|起火|三級火|墮樓|遇溺|斬人|襲擊|搶劫|拘捕|警員|警方|消防|意外|車禍|爆水管|山泥傾瀉|水浸|停電/.test(txt)) return 'breaking';
+  if (/港鐵|輕鐵|巴士|隧道|公路|航班|機場|口岸|過關|交通|塞車|封路|渡輪|電車/.test(txt)) return 'traffic';
+  if (/天文台|暴雨|黑雨|紅雨|黃雨|風球|颱風|雷暴|酷熱|寒冷|氣溫|天氣/.test(txt)) return 'weather';
+  if (/醫院|急症室|醫管局|衞生署|流感|疫情|診所|醫療|藥械/.test(txt)) return 'medical';
+  return 'civic';
+}
+
+function geocodeNews(title, desc) {
+  const low = `${title} ${desc}`.toLowerCase();
+  let h = 0;
+  for (let i = 0; i < title.length; i++) h = (h + title.charCodeAt(i) * (i + 1)) % 100;
+  const dlat = ((h % 10) - 4.5) * 0.00005;
+  const dlng = ((Math.floor(h / 10) % 10) - 4.5) * 0.00006;
+  for (const [keys, label, lat, lng] of NEWS_LANDMARKS) {
+    if (keys.some((k) => low.includes(k.toLowerCase()))) {
+      return { locationZh: label, lat: Number((lat + dlat).toFixed(5)), lng: Number((lng + dlng).toFixed(5)), hasLocation: true };
+    }
+  }
+  for (const [keys, alat, alng] of GEO_ANCHORS) {
+    if (keys.some((k) => low.includes(k.toLowerCase()))) {
+      return { locationZh: keys[0], lat: Number((alat + dlat).toFixed(5)), lng: Number((alng + dlng).toFixed(5)), hasLocation: true };
+    }
+  }
+  return { locationZh: null, lat: null, lng: null, hasLocation: false };
+}
+
+function extractXmlTag(block, tag) {
+  const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+  if (!m) return '';
+  return m[1]
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, ' ')
+    .trim();
 }
 
 export default async function handler(req, res) {
@@ -99,10 +176,12 @@ export default async function handler(req, res) {
 
   const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; HKInfoMapPro/1.0)' };
 
-  const [wsdRes, oilRes, tdRes] = await Promise.allSettled([
+  const [wsdRes, oilRes, tdRes, rthkRes, govNewsRes] = await Promise.allSettled([
     fetch('https://www.esd.wsd.gov.hk/wsms_open_data/WSMS_OPEN_DATA(all).csv', { headers }).then((r) => r.arrayBuffer()),
     fetch('https://www.consumer.org.hk/pricewatch/oilwatch/opendata/oilprice.json', { headers }).then((r) => r.json()),
     fetch('https://resource.data.one.gov.hk/td/tc/specialtrafficnews.xml', { headers }).then((r) => r.text()),
+    fetch('https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml', { headers }).then((r) => r.text()),
+    fetch('https://www.news.gov.hk/tc/common/html/topstories.rss.xml', { headers }).then((r) => r.text()),
   ]);
 
   // 1. Decode WSD Big5-HKSCS CSV (with small-ICU safe decoder fallback)
@@ -192,10 +271,41 @@ export default async function handler(req, res) {
     }
   }
 
+  // 4. Parse Live HK News (RTHK Local + HKGov News) with geocoded occurrence location
+  const liveNews = [];
+  const seenNews = new Set();
+  for (const [resObj, source] of [
+    [rthkRes, 'RTHK 港台'],
+    [govNewsRes, '政府新聞網'],
+  ]) {
+    if (resObj.status !== 'fulfilled' || typeof resObj.value !== 'string') continue;
+    const itemBlocks = resObj.value.match(/<item[\s\S]*?<\/item>/gi) || [];
+    for (const blk of itemBlocks.slice(0, 20)) {
+      const title = extractXmlTag(blk, 'title');
+      if (!title || seenNews.has(title)) continue;
+      seenNews.add(title);
+      const desc = extractXmlTag(blk, 'description');
+      const link = extractXmlTag(blk, 'link');
+      const pubDate = extractXmlTag(blk, 'pubDate');
+      const geo = geocodeNews(title, desc);
+      liveNews.push({
+        id: `news-${liveNews.length + 1}`,
+        source,
+        cat: classifyNews(`${title} ${desc}`),
+        title,
+        desc: desc.slice(0, 220),
+        link,
+        pubDate,
+        ...geo,
+      });
+    }
+  }
+
   res.status(200).json({
     updatedAt: new Date().toISOString(),
     waterSuspensions,
     fuelPrices,
     powerOutages,
+    liveNews: liveNews.slice(0, 30),
   });
 }
