@@ -29,7 +29,7 @@ export default function PoiMiniCard({
     const title = isZh ? `${st.name_zh}站` : `${st.name_en} Station`;
     const distKm =
       userLocation && st.lat != null && st.lng != null
-        ? haversineKm(userLocation.lat, userLocation.lng, st.lat, st.lng)
+        ? haversineKm([userLocation.lat, userLocation.lng], [st.lat, st.lng])
         : null;
     const distStr = formatDistLabel(distKm, isZh);
 
@@ -115,7 +115,7 @@ export default function PoiMiniCard({
 
   const distKm =
     userLocation && poi.lat != null && poi.lng != null
-      ? haversineKm(userLocation.lat, userLocation.lng, poi.lat, poi.lng)
+      ? haversineKm([userLocation.lat, userLocation.lng], [poi.lat, poi.lng])
       : null;
   const distStr = formatDistLabel(distKm, isZh);
 

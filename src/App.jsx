@@ -352,7 +352,7 @@ export default function App() {
       fetch('./data/hk-route-index.json?v=1').then((r) => r.json()),
       fetch('./data/hk-energy-stations.json?v=1').then((r) => r.json()),
       fetch('./data/hk-bus-stops.json?v=9').then((r) => r.json()),
-      fetch('./data/hk-light-rail.json?v=14').then((r) => r.json()),
+      fetch('./data/hk-light-rail.json?v=15').then((r) => r.json()),
       fetch('./data/hk-mtr-routes.geojson?v=7').then((r) => r.json()),
     ]).then(([gmbRes, idxRes, engRes, busRes, lrtRes, mtrRes]) => {
       if (gmbRes.status === 'fulfilled') setGmbStops(gmbRes.value);
@@ -1510,19 +1510,32 @@ export default function App() {
               !showAirportDrawer &&
               !showRunningDrawer &&
               !showNearbyDrawer)) && (
-            <PoiMiniCard
-              lang={lang}
-              poi={selectedPoi}
-              mtrStationCode={!selectedPoi ? selectedMtrStation : null}
-              liveData={liveData}
-              userLocation={userLocation}
-              onExpand={() => setPoiExpanded(true)}
+            <ErrorBoundary
+              resetKey={
+                selectedPoi
+                  ? `mini-${selectedPoi.overlayKey || ''}-${selectedPoi.id || selectedPoi.zh || selectedPoi.name_zh || ''}`
+                  : `mini-mtr-${selectedMtrStation || ''}`
+              }
               onClose={() => {
                 setSelectedPoi(null);
                 setSelectedMtrStation(null);
                 setPoiExpanded(false);
               }}
-            />
+            >
+              <PoiMiniCard
+                lang={lang}
+                poi={selectedPoi}
+                mtrStationCode={!selectedPoi ? selectedMtrStation : null}
+                liveData={liveData}
+                userLocation={userLocation}
+                onExpand={() => setPoiExpanded(true)}
+                onClose={() => {
+                  setSelectedPoi(null);
+                  setSelectedMtrStation(null);
+                  setPoiExpanded(false);
+                }}
+              />
+            </ErrorBoundary>
           )}
 
           {selectedPoi && poiExpanded && (

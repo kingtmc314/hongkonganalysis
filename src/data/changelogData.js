@@ -1,11 +1,42 @@
-export const APP_VERSION = 'v4.1.15';
+export const APP_VERSION = 'v4.1.16';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.15',
+    version: 'v4.1.16',
     date: '2026-12-06',
     latest: true,
+    titleZh: '緊急修復點按圖示空白當機＋輕鐵六站精細校準（天水圍三軌分離、大興(北)撇除 3 號迴圈、元朗 761P、天逸 1/2 號月台、市中心外側 1 號月台、屯門碼頭接軌）',
+    titleEn: 'Hotfix: Marker Click Blank Screen + 6 Light Rail Station Refinements (TSW 3-Track Split, Tai Hing North P3 Bypass, Yuen Long 761P, Tin Yat P1/P2, Town Centre Outer P1, Tuen Mun Pier)',
+    highlightsZh: '修正啟用 GPS 定位時點按任何地圖圖示導致細資訊卡 `haversineKm` 參數格式錯誤白屏的問題並加上 ErrorBoundary 保護；同時依官方月台圖精細校準天水圍（1/2/3 號三軌完全分離＋西南迴圈方向）、大興(北)（507/610 不經 3 號專用迴圈）、元朗（761P 西行平滑匯出）、天逸（751 歸位最東 1 號月台、761P 歸位中軌 2 號月台）、市中心（北行移至最西外側 1 號月台）及屯門碼頭（消除起點接軌凸點）。',
+    highlightsEn: 'Fixed white-screen crash on tapping any map marker when GPS is active (`haversineKm` tuple signature in `PoiMiniCard`) and wrapped it in `ErrorBoundary`; refined 6 Light Rail stations strictly to official diagrams (Tin Shui Wai 3-track split + SW loop, Tai Hing North P3 loop bypass, Yuen Long 761P exit, Tin Yat P1/P2 split, Town Centre true outer P1, Tuen Mun Ferry Pier seamless junctions).',
+    items: [
+      {
+        type: 'fix',
+        zh: '修復點按任何圖示出現白屏：修正 `PoiMiniCard` 呼叫 `haversineKm([lat1, lng1], [lat2, lng2])` 參數格式並加入 `ErrorBoundary` 防護。',
+        en: 'Fixed white-screen crash when tapping markers with GPS enabled by passing `[lat, lng]` tuples to `haversineKm` and wrapping `PoiMiniCard` in `ErrorBoundary`.',
+      },
+      {
+        type: 'fix',
+        zh: '天水圍站 3 條月台軌完全分離（1 號 705、2 號 751 往天逸、3 號 706＋751 往友愛）及西南迴圈（705/751 經西北側入站、706/751 經東南側出站）。',
+        en: 'Separated all 3 Tin Shui Wai platform tracks (P1 705, P2 751 NB, P3 706 + 751 SB) and aligned the SW junction loop directions.',
+      },
+      {
+        type: 'fix',
+        zh: '大興(北)站 507／610 改走 1／2 號主線月台，不再誤入 3 號專用月台迴圈；元朗站 761P 消除西北端凸出平滑匯出主線。',
+        en: 'Routed 507/610 strictly along Tai Hing (North) P1/P2 mainline bypassing the P3 special-use loop; smoothed 761P westbound exit at Yuen Long.',
+      },
+      {
+        type: 'fix',
+        zh: '天逸站 751 歸位最東 1 號月台、761P 歸位中軌 2 號月台（3 號備用空置）；市中心站北行歸位最西外側 1 號月台；屯門碼頭消除起點接軌小凸點。',
+        en: 'Aligned Tin Yat 751 to eastmost P1 and 761P to middle P2; moved Town Centre NB to true westmost outer P1; removed Tuen Mun Ferry Pier junction notches.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.15',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '香港鐵路大典月台核對：天水圍（1/2/3 號月台分軌）、市中心（外側 1/4 號月台）、田景（507 3 號月台＋田景小迴圈→2 號月台）',
     titleEn: 'HK Rail Wiki Verified Alignments: Tin Shui Wai (P1/P2/P3), Town Centre (Outer P1/P4) & Tin King (507 P3 + Closed Tin King Loop -> P2)',
     highlightsZh: '全面對照《香港鐵路大典》校準三大樞紐站：(1) 天水圍站 1 號月台（西北 E1：705 往天慈）、2 號月台（中軌 E2：751 往天逸）、3 號月台（東南 E3：706 往天耀＋751 往友愛）；(2) 市中心站全部常規路線使用外側 1 號（北行）及 4 號（南行）月台，2／3 號備用空置；(3) 田景站 507 完整繞行 3 號總站月台及「田景小迴圈」折返 2 號月台第二次上客。',
