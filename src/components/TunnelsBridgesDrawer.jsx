@@ -59,7 +59,7 @@ export default function TunnelsBridgesDrawer({
       <div className="inspector-header" style={sheetPeek ? { padding: '8px 12px 10px' } : undefined}>
         <div className="inspector-breadcrumb">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#0b5cab', fontWeight: 800 }}>
-            🌉 {isZh ? `全港隧道及行車大橋實時狀況 (${enriched.length})` : `HK Tunnels & Bridges Live (${enriched.length})`}
+            🌉 {isZh ? `全港隧道、大橋及公路幹線 (${enriched.length})` : `HK Tunnels, Bridges & Highways (${enriched.length})`}
           </span>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <button
@@ -86,12 +86,12 @@ export default function TunnelsBridgesDrawer({
         {!sheetPeek && (
           <>
             <h2 className="inspector-title" style={{ fontSize: 16 }}>
-              {isZh ? '🚇 實時車流 · 分時段收費 · 易通行 · 意外' : '🚇 Live Flow · Time-Varying Tolls · Incidents'}
+              {isZh ? '🚇 實時車流 · 分時段收費 · 易通行 · 幹線分段' : '🚇 Live Flow · Time-Varying Tolls · Highway Segs'}
             </h2>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
               {isZh
-                ? `即時按香港時間計算三隧及大欖隧道分時段收費 · 現有 ${congestedCount} 條擠塞／意外`
-                : `Live HKT time-varying tolls for 3 CHTs & Tai Lam · ${congestedCount} congested/incident`}
+                ? `即時按香港時間計算三隧及大欖隧道分時段收費 · 涵蓋 39 條細分公路幹線 · 現有 ${congestedCount} 段擠塞／意外`
+                : `Live HKT tolls + 39 highway sub-segments · ${congestedCount} congested/incident`}
             </div>
 
             {/* Search */}
@@ -101,7 +101,7 @@ export default function TunnelsBridgesDrawer({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={isZh ? '搜尋紅隧、西隧、大欖、屯赤、青馬、跨灣大橋…' : 'Search CHT, WHC, Tai Lam, TM-CLK, Tsing Ma…'}
+                placeholder={isZh ? '搜尋紅隧、大欖、屯門公路、吐露港、青山公路、龍翔道…' : 'Search CHT, Tai Lam, Tuen Mun Rd, Tolo, Castle Peak…'}
                 style={{
                   width: '100%',
                   padding: '6px 10px 6px 28px',

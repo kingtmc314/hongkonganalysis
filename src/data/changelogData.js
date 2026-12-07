@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.20';
+export const APP_VERSION = 'v4.1.21';
 export const APP_RELEASE_DATE = '2026-12-07';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.20',
+    version: 'v4.1.21',
     date: '2026-12-07',
     latest: true,
+    titleZh: '「實時車流 · 收費 · 易通行」新增全港 39 條細分公路幹線段（屯門公路／吐露港／粉嶺／元朗／新田／青山／大埔公路／龍翔道／東廊等）',
+    titleEn: 'Added 39 Finely-Divided HK Highway & Trunk-Road Sub-Segments to Live Traffic Flow & Tolls Dashboard',
+    highlightsZh: '於「全港隧道、大橋及公路幹線實時狀況」新增「🛣️ 公路幹線分段」分類，涵蓋全港 39 條細分公路段（總計 66 個交通節點）：屯門公路 3 段、吐露港 3 段、粉嶺／元朗／新田公路各 2 段、青山公路 4 段、大埔公路 3 段、龍翔道／呈祥道 3 段、觀塘繞道／觀塘道 3 段、東區走廊 3 段、干諾道／告士打道 2 段、西九龍／葵涌道／荃灣路 3 段、北大嶼山公路 2 段及大老山／將軍澳／西貢／薄扶林道 4 段，並採精準 1.0km 範圍配對即時意外與工程。',
+    highlightsEn: 'Added 39 finely-divided HK highway & trunk-road sub-segments (66 total crossings/segments) under a new "Highway Segs" category with tight 1.0 km incident/roadwork matching and distinct Canvas map markers.',
+    items: [
+      {
+        type: 'feature',
+        zh: '新增 39 條細分一般公路幹線段（連同原有 27 條隧道及大橋共 66 段），即時顯示車流暢順／擠塞狀態、時速限制、行車線數、周邊意外及道路工程。',
+        en: 'Added 39 finely-divided highway sub-segments across HK Island, Kowloon, and NT with live flow, speed limits, lanes, and nearby incidents/roadworks.',
+      },
+      {
+        type: 'fix',
+        zh: '收緊公路細分段意外配對半徑至 1.0km（工程 0.9km），確保如青山公路深井段意外只觸發該細分段亮燈，不誤報其他路段。',
+        en: 'Tightened incident/roadwork matching radius to 1.0 km / 0.9 km for highway sub-segments to prevent cross-segment false alarms.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.20',
+    date: '2026-12-07',
+    latest: false,
     titleZh: '匯東街改用香港地政總署 (LandsD) 官方道路中心線座標（精準貼合怡東路彎位及匯東街路面）',
     titleEn: 'Exact HK LandsD Official Road Centreline for Wui Tung Street & Yi Tung Road Junction',
     highlightsZh: '直接採用地政總署 CSDI 官方道路中心線（怡東路 STREETCODE 13864＋匯東街 STREETCODE 14550）共 17 個測繪點，令所有途經東涌東匯東街的巴士路線雙向完全貼合真實路面及路口彎位。',

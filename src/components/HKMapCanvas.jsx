@@ -4060,11 +4060,11 @@ export default function HKMapCanvas({
       const m = createShapeMarker([it.lat, it.lng], {
         renderer,
         pane: 'poiPane',
-        shape: it.cat === 'bridge' ? 'diamond' : 'hexagon',
-        radius: it.cat === 'cross_harbour' ? 8.5 : 7,
+        shape: it.cat === 'bridge' ? 'diamond' : it.cat === 'highway_seg' ? 'circle' : 'hexagon',
+        radius: it.cat === 'cross_harbour' ? 8.5 : it.cat === 'highway_seg' ? 5.5 : 7,
         fillColor: live.flowColor,
         color: '#ffffff',
-        weight: 2,
+        weight: it.cat === 'highway_seg' ? 1.6 : 2,
         fillOpacity: 0.94,
       });
 

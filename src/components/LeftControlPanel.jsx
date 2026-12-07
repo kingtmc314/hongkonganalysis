@@ -89,7 +89,7 @@ const HUB_LAYERS = {
   transport: [
     { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
-    { key: 'tunnels_bridges', zh: '全港隧道及行車大橋 (27 · 實時車流/收費)', en: 'All HK Tunnels & Bridges (27 · Live Toll/Flow)', dot: '#0f766e', live: true },
+    { key: 'tunnels_bridges', zh: '隧道、大橋及公路幹線 (66 · 實時車流/收費)', en: 'Tunnels, Bridges & Highways (66 · Live Flow/Toll)', dot: '#0f766e', live: true },
     { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (5,572)', en: 'KMB · CTB · NLB · MTR Bus Live (5,572)', dot: '#dc2626', live: true },
     { key: 'gmb_stops', zh: '綠色專線小巴 實時站 (4,776)', en: 'Green Minibus Stops Live (4,776)', dot: '#059669', live: true },
     { key: 'live_vehicles', zh: '實時推算車輛位置 (跟隨交通圖層)', en: 'Live Vehicles (Follows Transit Layers)', dot: '#4f46e5', live: true },
