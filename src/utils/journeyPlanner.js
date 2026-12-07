@@ -15,14 +15,19 @@ export const LRT_MTR_INTERCHANGES = [
   { lrtCode: 'YLL', mtrCode: 'YUL', zh: '元朗', en: 'Yuen Long' },
 ];
 
+export const MTR_WALK_INTERCHANGES = [
+  { a: 'CEN', b: 'HOK', mins: 4.0, paidArea: true, zh: '中環↔香港', en: 'Central ↔ Hong Kong' },
+  { a: 'TST', b: 'ETS', mins: 4.5, paidArea: false, zh: '尖沙咀↔尖東', en: 'TST ↔ East TST' },
+];
+
 function buildMtrGraph() {
   const adj = {};
-  const addEdge = (a, b, lineCode) => {
+  const addEdge = (a, b, lineCode, fixedMins = null) => {
     const sa = MTR_STATIONS[a];
     const sb = MTR_STATIONS[b];
     if (!sa || !sb) return;
     const distKm = haversineKm([sa.lat, sa.lng], [sb.lat, sb.lng]);
-    const rideMins = Math.max(1.8, (distKm / 42) * 60 + 0.7); // avg 42 km/h + dwell
+    const rideMins = fixedMins != null ? fixedMins : Math.max(1.8, (distKm / 42) * 60 + 0.7); // avg 42 km/h + dwell
     adj[a] = adj[a] || [];
     adj[b] = adj[b] || [];
     adj[a].push({ to: b, line: lineCode, mins: rideMins, distKm });
@@ -37,6 +42,10 @@ function buildMtrGraph() {
         addEdge(br[i], br[i + 1], line.code);
       }
     });
+  });
+  // Direct paid-area / subway pedestrian interchanges (CEN <-> HOK, TST <-> ETS)
+  MTR_WALK_INTERCHANGES.forEach((x) => {
+    addEdge(x.a, x.b, 'WALK_XFER', x.mins);
   });
   return adj;
 }
@@ -71,7 +80,9 @@ function findShortestMtrPath(startCode, endCode) {
       const codes = path.map((p) => p.code);
       const linesUsed = [];
       path.forEach((p) => {
-        if (p.line && linesUsed[linesUsed.length - 1] !== p.line) linesUsed.push(p.line);
+        if (p.line && p.line !== 'WALK_XFER' && linesUsed[linesUsed.length - 1] !== p.line) {
+          linesUsed.push(p.line);
+        }
       });
       return {
         codes,
@@ -84,7 +95,10 @@ function findShortestMtrPath(startCode, endCode) {
     }
 
     (MTR_GRAPH[cur.code] || []).forEach((edge) => {
-      const xferPenalty = cur.line && cur.line !== edge.line ? 4.0 : 0.0;
+      // Avoid consecutive WALK_XFER edges; WALK_XFER edge.mins already accounts for transfer walking time
+      if (cur.line === 'WALK_XFER' && edge.line === 'WALK_XFER') return;
+      const xferPenalty =
+        cur.line && cur.line !== 'WALK_XFER' && edge.line !== 'WALK_XFER' && cur.line !== edge.line ? 4.0 : 0.0;
       const nextCost = cur.cost + edge.mins + xferPenalty;
       const nKey = `${edge.to}|${edge.line}`;
       if (dist[nKey] == null || nextCost < dist[nKey]) {
@@ -274,6 +288,32 @@ export function extractMtrInterchangeStations(mtrHops) {
   for (let i = 1; i < mtrHops.length; i++) {
     const prev = mtrHops[i - 1];
     const cur = mtrHops[i];
+    if (cur.line === 'WALK_XFER') {
+      const next = mtrHops[i + 1];
+      const stA = MTR_STATIONS[prev.code];
+      const stB = MTR_STATIONS[cur.code];
+      const lFrom = prev.line ? MTR_LINE_BY_CODE[prev.line] : null;
+      const lTo = next?.line ? MTR_LINE_BY_CODE[next.line] : null;
+      if (stA && stB && lFrom && lTo) {
+        xfers.push({
+          code: stA.code,
+          lat: (stA.lat + stB.lat) / 2,
+          lng: (stA.lng + stB.lng) / 2,
+          zh: `${stA.name_zh}↔${stB.name_zh}`,
+          en: `${stA.name_en} ↔ ${stB.name_en}`,
+          fromLine: prev.line,
+          toLine: next.line,
+          fromColor: lFrom.color,
+          toColor: lTo.color,
+          fromNameZh: lFrom.name_zh,
+          toNameZh: lTo.name_zh,
+          fromNameEn: lFrom.name_en,
+          toNameEn: lTo.name_en,
+        });
+      }
+      continue;
+    }
+    if (prev.line === 'WALK_XFER') continue;
     if (prev.line && cur.line && prev.line !== cur.line) {
       const st = MTR_STATIONS[prev.code];
       const lFrom = MTR_LINE_BY_CODE[prev.line];
@@ -2032,10 +2072,23 @@ export function clipMtrHopsToTracks(mtrHops, mtrGeoJson) {
     const lineCode = curHop.line;
     if (!stA || !stB || !lineCode) continue;
 
+    if (lineCode === 'WALK_XFER') {
+      runs.push({
+        type: 'walk',
+        lineCode: 'WALK_XFER',
+        color: '#475569',
+        coords: [
+          [stA.lat, stA.lng],
+          [stB.lat, stB.lng],
+        ],
+      });
+      continue;
+    }
+
     const segPts = clipMtrTrackSegment(mtrGeoJson, lineCode, stA, stB);
     let currentRun = runs[runs.length - 1];
     if (!currentRun || currentRun.lineCode !== lineCode) {
-      currentRun = { lineCode, color: lineMap[lineCode]?.color || '#0075c2', coords: [] };
+      currentRun = { type: 'rail', lineCode, color: lineMap[lineCode]?.color || '#0075c2', coords: [] };
       runs.push(currentRun);
     }
     segPts.forEach((pt, idx) => {
@@ -2050,7 +2103,7 @@ export function clipMtrHopsToTracks(mtrHops, mtrGeoJson) {
   return runs
     .filter((r) => r.coords.length >= 2)
     .map((r) => ({
-      type: 'rail',
+      type: r.type || 'rail',
       lineCode: r.lineCode,
       color: r.color,
       coords: r.coords,

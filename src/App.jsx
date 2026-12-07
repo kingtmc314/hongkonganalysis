@@ -15,7 +15,6 @@ import LeftControlPanel from './components/LeftControlPanel';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import PoiDetailDrawer from './components/PoiDetailDrawer';
-import PoiMiniCard from './components/PoiMiniCard';
 import RouteSearchDrawer from './components/RouteSearchDrawer';
 import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
@@ -1488,55 +1487,10 @@ export default function App() {
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
             onSelectPoi={handleSelectPoi}
-            activeMiniCardKey={
-              selectedPoi
-                ? `${selectedPoi.overlayKey || ''}-${selectedPoi.id || selectedPoi.zh || selectedPoi.name_zh || ''}-${selectedPoi.lat || ''}`
-                : selectedMtrStation
-                  ? `mtr-${selectedMtrStation}`
-                  : ''
-            }
+            poiExpanded={poiExpanded}
+            onExpandPoi={() => setPoiExpanded(true)}
             flyTarget={flyTarget}
           />
-
-          {((selectedPoi && !poiExpanded) ||
-            (!selectedPoi &&
-              selectedMtrStation &&
-              !poiExpanded &&
-              !showRouteSearchDrawer &&
-              !showJourneyDrawer &&
-              !showWeatherDrawer &&
-              !showAlertsDrawer &&
-              !showBorderDrawer &&
-              !showAirportDrawer &&
-              !showRunningDrawer &&
-              !showNearbyDrawer)) && (
-            <ErrorBoundary
-              resetKey={
-                selectedPoi
-                  ? `mini-${selectedPoi.overlayKey || ''}-${selectedPoi.id || selectedPoi.zh || selectedPoi.name_zh || ''}`
-                  : `mini-mtr-${selectedMtrStation || ''}`
-              }
-              onClose={() => {
-                setSelectedPoi(null);
-                setSelectedMtrStation(null);
-                setPoiExpanded(false);
-              }}
-            >
-              <PoiMiniCard
-                lang={lang}
-                poi={selectedPoi}
-                mtrStationCode={!selectedPoi ? selectedMtrStation : null}
-                liveData={liveData}
-                userLocation={userLocation}
-                onExpand={() => setPoiExpanded(true)}
-                onClose={() => {
-                  setSelectedPoi(null);
-                  setSelectedMtrStation(null);
-                  setPoiExpanded(false);
-                }}
-              />
-            </ErrorBoundary>
-          )}
 
           {selectedPoi && poiExpanded && (
             <ErrorBoundary

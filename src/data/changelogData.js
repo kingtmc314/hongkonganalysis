@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.16';
+export const APP_VERSION = 'v4.1.17';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.16',
+    version: 'v4.1.17',
     date: '2026-12-06',
     latest: true,
+    titleZh: '中環↔香港站直達轉乘（地圖連接線＋路線規劃）＋全圖層地圖氣泡資訊卡「詳情 ›」按鈕',
+    titleEn: 'Central ↔ Hong Kong Direct Paid-Area Interchange + Universal Map Popup "Details ›" Button Across All Layers',
+    highlightsZh: '打通港鐵中環站↔香港站（站內直達轉乘，同時支援尖沙咀↔尖東隧道轉乘）於路線規劃及地圖實時連接線顯示；並將「細資訊卡 → 詳情」整合至全港 50+ 圖層（連同港鐵站）的地圖氣泡卡底部，點按標記先顯示即時精簡氣泡卡，再按「詳情 ›」才開啟詳細側欄。',
+    highlightsEn: 'Enabled direct paid-area interchange between Central (CEN) and Hong Kong (HOK) (plus TST ↔ East TST subway transfer) in journey planning and map connector bars; integrated a universal "Details ›" button directly into every Leaflet map popup across all 50+ layers (including MTR stations) so tapping any pin shows the compact map bubble first.',
+    items: [
+      {
+        type: 'feature',
+        zh: '中環站 (CEN) ↔ 香港站 (HOK) 站內直達轉乘（及尖沙咀↔尖東隧道轉乘）：路線規劃引擎自動支援港島／荃灣綫與東涌／機場快綫直達轉線，地圖同步繪製黑白虛線轉乘通道標示。',
+        en: 'Added direct CEN ↔ HOK paid-area transfer (and TST ↔ ETS subway transfer) to the MTR routing graph, interchange summaries, and map connector bars.',
+      },
+      {
+        type: 'feature',
+        zh: '全圖層地圖氣泡資訊卡「詳情 ›」按鈕：點按任何標記（含輕鐵實時到站、港鐵站、巴士、停車場、醫院等 50+ 圖層）先於標記上方顯示地圖氣泡資訊卡，按「詳情 ›」才開啟完整詳細資訊側欄。',
+        en: 'Added a universal "Details ›" footer button inside every Leaflet map popup across all 50+ layers (including MTR stations and async live-ETA popups), opening the full detail drawer only on tap.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.16',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '緊急修復點按圖示空白當機＋輕鐵六站精細校準（天水圍三軌分離、大興(北)撇除 3 號迴圈、元朗 761P、天逸 1/2 號月台、市中心外側 1 號月台、屯門碼頭接軌）',
     titleEn: 'Hotfix: Marker Click Blank Screen + 6 Light Rail Station Refinements (TSW 3-Track Split, Tai Hing North P3 Bypass, Yuen Long 761P, Tin Yat P1/P2, Town Centre Outer P1, Tuen Mun Pier)',
     highlightsZh: '修正啟用 GPS 定位時點按任何地圖圖示導致細資訊卡 `haversineKm` 參數格式錯誤白屏的問題並加上 ErrorBoundary 保護；同時依官方月台圖精細校準天水圍（1/2/3 號三軌完全分離＋西南迴圈方向）、大興(北)（507/610 不經 3 號專用迴圈）、元朗（761P 西行平滑匯出）、天逸（751 歸位最東 1 號月台、761P 歸位中軌 2 號月台）、市中心（北行移至最西外側 1 號月台）及屯門碼頭（消除起點接軌凸點）。',

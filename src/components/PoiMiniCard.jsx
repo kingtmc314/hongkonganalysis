@@ -68,6 +68,34 @@ export default function PoiMiniCard({
                 </span>
               );
             })}
+            {(mtrStationCode === 'CEN' || mtrStationCode === 'HOK') && (
+              <span
+                className="hk-poi-mini-pill"
+                style={{ background: '#0f172a', color: '#ffffff' }}
+              >
+                {mtrStationCode === 'CEN'
+                  ? isZh
+                    ? '↔ 香港站直達轉乘'
+                    : '↔ Hong Kong Stn'
+                  : isZh
+                    ? '↔ 中環站直達轉乘'
+                    : '↔ Central Stn'}
+              </span>
+            )}
+            {(mtrStationCode === 'TST' || mtrStationCode === 'ETS') && (
+              <span
+                className="hk-poi-mini-pill"
+                style={{ background: '#475569', color: '#ffffff' }}
+              >
+                {mtrStationCode === 'TST'
+                  ? isZh
+                    ? '↔ 尖東站隧道轉乘'
+                    : '↔ East TST Stn'
+                  : isZh
+                    ? '↔ 尖沙咀站隧道轉乘'
+                    : '↔ TST Stn'}
+              </span>
+            )}
           </div>
         </div>
         <div className="hk-poi-mini-actions">

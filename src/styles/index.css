@@ -2739,3 +2739,38 @@ select {
     padding: 9px 10px;
   }
 }
+
+/* Universal Leaflet popup "詳情 ›" footer button */
+.hk-popup-detail-footer {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hk-popup-detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.hk-popup-detail-btn:hover {
+  background: #1d4ed8;
+}
+
+.hk-popup-detail-btn:active {
+  transform: scale(0.97);
+}
+

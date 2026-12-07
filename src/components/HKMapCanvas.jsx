@@ -236,22 +236,27 @@ export default function HKMapCanvas({
   onSelectEntity,
   onSelectMtrStation,
   onSelectPoi,
-  activeMiniCardKey,
+  poiExpanded,
+  onExpandPoi,
   flyTarget,
 }) {
   const isZh = lang === 'zh';
+  const isZhRef = useRef(isZh);
+  isZhRef.current = isZh;
   const onSelectPoiRef = useRef(onSelectPoi);
   onSelectPoiRef.current = onSelectPoi;
+  const onExpandPoiRef = useRef(onExpandPoi);
+  onExpandPoiRef.current = onExpandPoi;
   const onPauseGpsFollowRef = useRef(onPauseGpsFollow);
   onPauseGpsFollowRef.current = onPauseGpsFollow;
   const mapElRef = useRef(null);
   const mapRef = useRef(null);
 
   useEffect(() => {
-    if (activeMiniCardKey && mapRef.current) {
+    if (poiExpanded && mapRef.current) {
       mapRef.current.closePopup();
     }
-  }, [activeMiniCardKey]);
+  }, [poiExpanded]);
   const tileRef = useRef(null);
   const labelTileRef = useRef(null);
   const geoLayerRef = useRef(null);
@@ -496,6 +501,50 @@ export default function HKMapCanvas({
     };
     map.on('dragstart', onDragStart);
 
+    // Universal 2-stage info card: append a crisp "詳情 ›" button at the bottom of every Leaflet popup
+    // (including async live-ETA popups like Light Rail, Bus & Carparks via MutationObserver).
+    let popupObs = null;
+    const ensurePopupDetailButton = (contentEl) => {
+      if (!contentEl || contentEl.querySelector('.hk-popup-detail-footer')) return;
+      const footer = document.createElement('div');
+      footer.className = 'hk-popup-detail-footer';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hk-popup-detail-btn';
+      btn.textContent = isZhRef.current ? '詳情 ›' : 'Details ›';
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        map.closePopup();
+        onExpandPoiRef.current?.();
+      });
+      footer.appendChild(btn);
+      contentEl.appendChild(footer);
+    };
+    const onPopupOpen = (ev) => {
+      if (popupObs) {
+        popupObs.disconnect();
+        popupObs = null;
+      }
+      const contentEl = ev.popup?.getElement?.()?.querySelector('.leaflet-popup-content');
+      if (!contentEl) return;
+      ensurePopupDetailButton(contentEl);
+      if (typeof MutationObserver !== 'undefined') {
+        popupObs = new MutationObserver(() => {
+          ensurePopupDetailButton(contentEl);
+        });
+        popupObs.observe(contentEl, { childList: true });
+      }
+    };
+    const onPopupClose = () => {
+      if (popupObs) {
+        popupObs.disconnect();
+        popupObs = null;
+      }
+    };
+    map.on('popupopen', onPopupOpen);
+    map.on('popupclose', onPopupClose);
+
     let resizeTimer = null;
     const handleResize = () => {
       if (resizeTimer) clearTimeout(resizeTimer);
@@ -518,6 +567,9 @@ export default function HKMapCanvas({
 
     return () => {
       map.off('dragstart', onDragStart);
+      map.off('popupopen', onPopupOpen);
+      map.off('popupclose', onPopupClose);
+      if (popupObs) popupObs.disconnect();
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
       if (resizeObs) resizeObs.disconnect();
@@ -920,6 +972,61 @@ export default function HKMapCanvas({
       ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 
     const LRT_INTERCHANGE_MTR_CODES = new Set(['TUM', 'SIH', 'TIS', 'YUL']);
+    const MTR_WALK_LINKS = [
+      {
+        a: 'CEN',
+        b: 'HOK',
+        zh: '中環站 ↔ 香港站（站內直達轉乘）',
+        en: 'Central ↔ Hong Kong (Paid-area direct transfer)',
+        noteA_zh: ' · 站內直達香港站',
+        noteA_en: ' · Direct to Hong Kong Stn',
+        noteB_zh: ' · 站內直達中環站',
+        noteB_en: ' · Direct to Central Stn',
+      },
+      {
+        a: 'TST',
+        b: 'ETS',
+        zh: '尖沙咀站 ↔ 尖東站（行人隧道轉乘）',
+        en: 'TST ↔ East TST (Subway transfer)',
+        noteA_zh: ' · 隧道轉乘尖東站',
+        noteA_en: ' · Subway to East TST',
+        noteB_zh: ' · 隧道轉乘尖沙咀站',
+        noteB_en: ' · Subway to TST',
+      },
+    ];
+    const mtrStationByCode = Object.fromEntries(MTR_STATION_LIST.map((s) => [s.code, s]));
+    MTR_WALK_LINKS.forEach((lk) => {
+      const stA = mtrStationByCode[lk.a];
+      const stB = mtrStationByCode[lk.b];
+      if (!stA || !stB) return;
+      const visA = stA.lines.some((l) => activeLineSet.has(l.code));
+      const visB = stB.lines.some((l) => activeLineSet.has(l.code));
+      if (!visA || !visB) return;
+      const coords = [
+        [stA.lat, stA.lng],
+        [stB.lat, stB.lng],
+      ];
+      L.polyline(coords, {
+        color: '#ffffff',
+        weight: 8,
+        opacity: 0.95,
+        lineCap: 'round',
+        interactive: false,
+        pane: 'mtrTrackPane',
+      }).addTo(group);
+      const bar = L.polyline(coords, {
+        color: '#0f172a',
+        weight: 3.5,
+        opacity: 0.9,
+        dashArray: '4 4',
+        lineCap: 'round',
+        pane: 'mtrTrackPane',
+      }).addTo(group);
+      if (!isTouchDevice) {
+        bar.bindTooltip(isZh ? lk.zh : lk.en, { sticky: true });
+      }
+    });
+
     const buildInterchangeCapsuleHtml = (colors, { large = false, selected = false } = {}) => {
       const uniq = Array.from(new Set(colors.filter(Boolean))).slice(0, 4);
       const cls = `hk-mtr-interchange-capsule${large ? ' lg' : ''}${selected ? ' selected' : ''}`;
@@ -966,15 +1073,47 @@ export default function HKMapCanvas({
         zIndexOffset: isSelected ? 500 : isInterchangeHub ? 120 : 0,
       });
 
+      const lrtNote = hasLrtHub ? (isZh ? ' · 輕鐵轉乘' : ' · LRT Transfer') : '';
+      const walkLink = MTR_WALK_LINKS.find((lk) => lk.a === st.code || lk.b === st.code);
+      const walkNote = walkLink
+        ? walkLink.a === st.code
+          ? isZh
+            ? walkLink.noteA_zh
+            : walkLink.noteA_en
+          : isZh
+            ? walkLink.noteB_zh
+            : walkLink.noteB_en
+        : '';
+
       if (!isTouchDevice) {
-        const lrtNote = hasLrtHub ? (isZh ? ' · 輕鐵轉乘' : ' · LRT Transfer') : '';
         marker.bindTooltip(
-          `${isZh ? st.name_zh : st.name_en} (${st.lines.map((l) => (isZh ? l.name_zh : l.code)).join(' · ')}${lrtNote}) — ${
+          `${isZh ? st.name_zh : st.name_en} (${st.lines.map((l) => (isZh ? l.name_zh : l.code)).join(' · ')}${lrtNote}${walkNote}) — ${
             isZh ? '點擊睇實時到站' : 'Click for live ETA'
           }`,
           { direction: 'top', offset: [0, -10] }
         );
       }
+
+      const lineBadgesHtml = st.lines
+        .map(
+          (l) =>
+            `<span style="display:inline-block;padding:2px 7px;border-radius:6px;background:${l.color};color:#fff;font-weight:700;font-size:11px;margin-right:4px;margin-top:4px">${isZh ? l.name_zh : l.code}</span>`
+        )
+        .join('');
+      const xferBadgeHtml = walkLink
+        ? `<div style="margin-top:6px;font-size:11.5px;font-weight:600;color:#0f172a;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:7px;padding:4px 8px">🔄 ${isZh ? walkLink.zh : walkLink.en}</div>`
+        : hasLrtHub
+          ? `<div style="margin-top:6px;font-size:11.5px;font-weight:600;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:7px;padding:4px 8px">🚊 ${isZh ? '輕鐵八達通免費轉乘站' : 'Free Light Rail Octopus Interchange'}</div>`
+          : '';
+      marker.bindPopup(
+        `<div style="min-width:190px">` +
+          `<div style="font-size:14px;font-weight:800;color:#0f172a">🚇 ${isZh ? `${st.name_zh}站` : `${st.name_en} Station`}</div>` +
+          `<div style="margin-top:2px">${lineBadgesHtml}</div>` +
+          xferBadgeHtml +
+          `<div style="margin-top:6px;font-size:11px;color:#64748b">${isZh ? '點擊「詳情」查看港鐵實時到站時間' : 'Tap Details for live MTR train arrivals'}</div>` +
+        `</div>`,
+        { maxWidth: 280 }
+      );
 
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
