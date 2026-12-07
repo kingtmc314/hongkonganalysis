@@ -1,11 +1,27 @@
-export const APP_VERSION = 'v4.1.22';
+export const APP_VERSION = 'v4.1.23';
 export const APP_RELEASE_DATE = '2026-12-07';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.22',
+    version: 'v4.1.23',
     date: '2026-12-07',
     latest: true,
+    titleZh: '全部 39 條細分公路幹線段全面對齊地政總署 (LandsD) 官方道路中心線座標',
+    titleEn: 'Snapped All 39 Highway Sub-Segments to Exact HK LandsD Official Road Centrelines',
+    highlightsZh: '直接從香港地政總署 CSDI 官方道路中心線資料庫，將全部 39 條細分公路幹線段（屯門公路、吐露港、粉嶺／元朗／新田公路、青山／大埔公路、龍翔道、東廊、西九龍、北大嶼山公路等）精準對齊至真實路面中心線（修正多處 200m–890m 偏移）。',
+    highlightsEn: 'Snapped all 39 finely-divided HK highway sub-segments to exact survey-grade HK LandsD official Road Centreline vertices, eliminating 200m–890m off-road marker offsets.',
+    items: [
+      {
+        type: 'fix',
+        zh: '全港 39/39 條公路幹線細分段對齊地政總署官方道路中心線，確保所有標記及意外警示光環 100% 落在真實公路路面上。',
+        en: 'Snapped 39/39 highway sub-segments to exact LandsD road centreline coordinates.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.22',
+    date: '2026-12-07',
+    latest: false,
     titleZh: '隧道及公路幹線新增「多選勾選幹線」＋地圖即時意外／擠塞浮動警示牌',
     titleEn: 'Multi-Select Trunk Route Checkboxes + Live Map Incident & Congestion Badges on Highway Segments',
     highlightsZh: '於「全港隧道、大橋及公路幹線」面板新增 12 個可多選勾選的幹線及主要公路標籤（1–10 號幹線、青山／大埔／西貢公路）；同時在地圖上自動為任何出現意外、擠塞或道路工程的路段加上紅／橙警示光環與可點按浮動標籤，暢順路段保持簡潔綠點不遮擋底圖。',
