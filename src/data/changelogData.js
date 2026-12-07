@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.1.23';
+export const APP_VERSION = 'v4.1.24';
 export const APP_RELEASE_DATE = '2026-12-07';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.23',
+    version: 'v4.1.24',
     date: '2026-12-07',
     latest: true,
+    titleZh: '類 Google Maps 實時變色公路幹線路段（移除圓圈範圍）＋清晰區分「🚨 意外」與「🔴 擠塞」',
+    titleEn: 'Google Maps Style Live Colored Road Segments (No Circle Halos) + Distinct 🚨 Accident vs 🔴 Congestion',
+    highlightsZh: '全面升級地圖路況顯示：(1) 清楚區分「🚨 交通意外」（深紅 `#dc2626`）、「🔴 車多擠塞」（深橙 `#ea580c`）、「🟡 車多緩慢／🚧 道路工程」（琥珀 `#f59e0b`）與「🟢 暢順」（翠綠 `#16a34a`）；(2) 移除圓圈光環，直接載入地政總署 1,056 條官方路面折線（`hk-highway-segments.json`），以類 Google Maps 實際路段變色顯示受影響公路範圍！',
+    highlightsEn: 'Upgraded live traffic map visualization: (1) separated 🚨 Accident (#dc2626), 🔴 Congested (#ea580c), 🟡 Slow / 🚧 Roadworks (#f59e0b), and 🟢 Smooth (#16a34a); (2) replaced circular halos with actual colored HK LandsD road segment polylines (1,056 survey-grade lines across 39 highway sub-segments) just like Google Maps Traffic.',
+    items: [
+      {
+        type: 'feature',
+        zh: '分開統計及標示「🚨 交通意外」與「🔴 車多擠塞」，面板頂部及地圖標籤一眼分辨事故與純車多擠塞。',
+        en: 'Separate counters, colors, and map badges for 🚨 Accidents vs 🔴 Congestion.',
+      },
+      {
+        type: 'feature',
+        zh: '類 Google Maps 實際受影響路段變色：移除圓圈範圍，39 條公路細分段按地政總署官方道路中心線直接著色顯示暢順／慢車／擠塞／意外路段，點擊路面任何位置均可查閱詳情。',
+        en: 'Google Maps style colored LandsD road polylines across all 39 highway sub-segments with click-anywhere popups (no circular range rings).',
+      },
+      {
+        type: 'fix',
+        zh: '修正青衣一帶 6 個過海大橋與隧道標示偏移（長青隧道、南灣隧道、青馬大橋、汀九橋、昂船洲大橋、青荃橋），全數精準對齊地政總署官方道路中心線。',
+        en: 'Aligned 6 Tsing Yi crossings (Cheung Ching Tunnel, Nam Wan Tunnel, Tsing Ma, Ting Kau, Stonecutters, Tsing Tsuen Bridges) to exact HK LandsD Road Centrelines.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.23',
+    date: '2026-12-07',
+    latest: false,
     titleZh: '全部 39 條細分公路幹線段全面對齊地政總署 (LandsD) 官方道路中心線座標',
     titleEn: 'Snapped All 39 Highway Sub-Segments to Exact HK LandsD Official Road Centrelines',
     highlightsZh: '直接從香港地政總署 CSDI 官方道路中心線資料庫，將全部 39 條細分公路幹線段（屯門公路、吐露港、粉嶺／元朗／新田公路、青山／大埔公路、龍翔道、東廊、西九龍、北大嶼山公路等）精準對齊至真實路面中心線（修正多處 200m–890m 偏移）。',

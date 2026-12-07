@@ -70,6 +70,10 @@ export default function TunnelsBridgesDrawer({
     });
   }, [enriched, catFilter, selectedRoutes, query]);
 
+  const incidentCount = useMemo(
+    () => enriched.filter((x) => x.live.flowKey === 'incident').length,
+    [enriched]
+  );
   const congestedCount = useMemo(
     () => enriched.filter((x) => x.live.flowKey === 'congested').length,
     [enriched]
@@ -116,8 +120,8 @@ export default function TunnelsBridgesDrawer({
             </h2>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
               {isZh
-                ? `即時按香港時間計算三隧及大欖隧道分時段收費 · 涵蓋 39 條細分公路幹線 · 現有 ${congestedCount} 段擠塞／意外`
-                : `Live HKT tolls + 39 highway sub-segments · ${congestedCount} congested/incident`}
+                ? `🚨 ${incidentCount} 段意外 · 🔴 ${congestedCount} 段擠塞 · 涵蓋 39 條細分公路幹線`
+                : `🚨 ${incidentCount} Accident · 🔴 ${congestedCount} Congested · 39 highway sub-segments`}
             </div>
 
             {/* Search */}

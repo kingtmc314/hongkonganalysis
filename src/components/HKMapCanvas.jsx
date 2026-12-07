@@ -311,6 +311,7 @@ export default function HKMapCanvas({
   const [geoJson, setGeoJson] = useState(null);
   const [mtrGeoJson, setMtrGeoJson] = useState(null);
   const [lightRailData, setLightRailData] = useState(null);
+  const [highwaySegPolys, setHighwaySegPolys] = useState(null);
   const [tramFerryData, setTramFerryData] = useState(null);
   const [civicPois, setCivicPois] = useState(null);
   const [bankPois, setBankPois] = useState(null);
@@ -369,6 +370,15 @@ export default function HKMapCanvas({
         .catch(() => {});
     }
   }, [overlays.light_rail, overlays.live_vehicles, lightRailData]);
+
+  useEffect(() => {
+    if (overlays.tunnels_bridges && !highwaySegPolys) {
+      fetch('./data/hk-highway-segments.json?v=1')
+        .then((r) => r.json())
+        .then((d) => setHighwaySegPolys(d))
+        .catch(() => {});
+    }
+  }, [overlays.tunnels_bridges, highwaySegPolys]);
 
   // Lazy-load Tram/Ferry, Civic POIs, HKMA Banks, Bus Stops, TD CCTV, Trunk Routes & Extra POIs
   useEffect(() => {
@@ -4056,17 +4066,9 @@ export default function HKMapCanvas({
       const toll = computeLiveToll(it, now);
       const live = evaluateTunnelBridgeLive(it, trafficData);
       const cMeta = TUNNEL_BRIDGE_CATS[it.cat] || TUNNEL_BRIDGE_CATS.free_tunnel;
-
-      const m = createShapeMarker([it.lat, it.lng], {
-        renderer,
-        pane: 'poiPane',
-        shape: it.cat === 'bridge' ? 'diamond' : it.cat === 'highway_seg' ? 'circle' : 'hexagon',
-        radius: it.cat === 'cross_harbour' ? 8.5 : it.cat === 'highway_seg' ? 5.5 : 7,
-        fillColor: live.flowColor,
-        color: '#ffffff',
-        weight: it.cat === 'highway_seg' ? 1.6 : 2,
-        fillOpacity: 0.94,
-      });
+      const isInc = live.flowKey === 'incident';
+      const isCong = live.flowKey === 'congested';
+      const isMod = live.flowKey === 'moderate';
 
       const jtHtml = live.bestJt
         ? `<div style="font-size:10.5px;color:#0f172a;font-weight:700;margin-top:2px">⏱ ${isZh ? live.bestJt.labelZh : live.bestJt.labelEn}: ${live.bestJt.mins}${isZh ? ' 分鐘' : ' min'}</div>`
@@ -4074,18 +4076,15 @@ export default function HKMapCanvas({
       const incHtml = live.incidents.length > 0
         ? `<div style="font-size:10.5px;color:#b91c1c;font-weight:700;margin-top:2px">🚨 ${isZh ? live.incidents[0].msgZh : live.incidents[0].msgEn || live.incidents[0].msgZh}</div>`
         : '';
-
-      m.bindPopup(
+      const popupHtml =
         `<strong>${cMeta.icon} ${isZh ? it.zh : it.en}</strong><br/>` +
-          `<span style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${live.flowBg};color:${live.flowColor};font-weight:800;font-size:10px">${isZh ? live.flowZh : live.flowEn}</span> ` +
-          `<span style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${toll.badgeBg};color:${toll.badgeColor};font-weight:800;font-size:10px">${isZh ? toll.labelZh : toll.labelEn}${toll.periodZh && toll.car > 0 ? ` (${isZh ? toll.periodZh : toll.periodEn})` : ''}</span><br/>` +
-          `<div style="font-size:10.5px;color:#475569;margin-top:2px">🛣️ ${isZh ? it.connectsZh : it.connectsEn} · ${it.routeNum}</div>` +
-          jtHtml +
-          incHtml
-      );
+        `<span style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${live.flowBg};color:${live.flowColor};font-weight:800;font-size:10px">${live.flowIcon || ''} ${isZh ? live.flowZh : live.flowEn}</span> ` +
+        `<span style="display:inline-block;margin:2px 0;padding:1px 6px;border-radius:999px;background:${toll.badgeBg};color:${toll.badgeColor};font-weight:800;font-size:10px">${isZh ? toll.labelZh : toll.labelEn}${toll.periodZh && toll.car > 0 ? ` (${isZh ? toll.periodZh : toll.periodEn})` : ''}</span><br/>` +
+        `<div style="font-size:10.5px;color:#475569;margin-top:2px">🛣️ ${isZh ? it.connectsZh : it.connectsEn} · ${it.routeNum}</div>` +
+        jtHtml +
+        incHtml;
 
-      m.on('click', (e) => {
-        L.DomEvent.stopPropagation(e);
+      const selectThisItem = () => {
         onSelectPoiRef.current?.({
           ...it,
           name_zh: it.zh,
@@ -4094,24 +4093,64 @@ export default function HKMapCanvas({
           address_en: `${it.connectsEn} (${it.routeNum})`,
           overlayKey: 'tunnels_bridges',
         });
-      });
-      m.addTo(group);
+      };
 
-      // Highlight congested / incident / slow segments directly on the map with a halo ring + crisp status badge
-      if (live.flowKey === 'congested' || live.flowKey === 'moderate') {
-        const isCong = live.flowKey === 'congested';
-        L.circleMarker([it.lat, it.lng], {
+      // Google Maps Traffic style: color the actual LandsD road polylines for highway sub-segments (no circular halos!)
+      const segLines = it.cat === 'highway_seg' ? highwaySegPolys?.[it.id] : null;
+      if (Array.isArray(segLines) && segLines.length > 0) {
+        const roadColor = isInc ? '#dc2626' : isCong ? '#ea580c' : isMod ? '#f59e0b' : '#16a34a';
+        const roadWeight = isInc ? 6.5 : isCong ? 6 : isMod ? 5.2 : 3.8;
+        const roadOpacity = isInc || isCong ? 0.95 : isMod ? 0.9 : 0.72;
+        if (isInc || isCong || isMod) {
+          L.polyline(segLines, {
+            color: '#ffffff',
+            weight: roadWeight + 2.8,
+            opacity: 0.92,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false,
+            pane: 'mtrTrackPane',
+          }).addTo(group);
+        }
+        const roadLayer = L.polyline(segLines, {
+          color: roadColor,
+          weight: roadWeight,
+          opacity: roadOpacity,
+          lineCap: 'round',
+          lineJoin: 'round',
+          pane: 'mtrTrackPane',
+        });
+        roadLayer.bindPopup(popupHtml);
+        roadLayer.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          selectThisItem();
+        });
+        roadLayer.addTo(group);
+      }
+
+      // Draw compact anchor node for tunnels/bridges (and fallback if highway polylines haven't loaded yet)
+      let anchorMarker = null;
+      if (it.cat !== 'highway_seg' || !segLines?.length) {
+        anchorMarker = createShapeMarker([it.lat, it.lng], {
           renderer,
           pane: 'poiPane',
-          radius: isCong ? 15 : 12,
-          color: live.flowColor,
-          weight: isCong ? 2.2 : 1.6,
-          dashArray: isCong ? '4 3' : '3 3',
+          shape: it.cat === 'bridge' ? 'diamond' : it.cat === 'highway_seg' ? 'circle' : 'hexagon',
+          radius: it.cat === 'cross_harbour' ? 8.5 : it.cat === 'highway_seg' ? 5.5 : 7,
           fillColor: live.flowColor,
-          fillOpacity: isCong ? 0.18 : 0.12,
-          interactive: false,
-        }).addTo(group);
+          color: '#ffffff',
+          weight: it.cat === 'highway_seg' ? 1.6 : 2,
+          fillOpacity: 0.94,
+        });
+        anchorMarker.bindPopup(popupHtml);
+        anchorMarker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          selectThisItem();
+        });
+        anchorMarker.addTo(group);
+      }
 
+      // Crisp floating pill badge ONLY for abnormal segments (🚨 Accident / 🔴 Congested / 🟡 Slow / 🚧 Roadworks) — NO circle range rings!
+      if (isInc || isCong || isMod) {
         const shortName = (isZh ? it.zh : it.en).replace(/（.*?）|\(.*?\)/g, '').trim();
         const badgeIcon = L.divIcon({
           className: '',
@@ -4119,8 +4158,8 @@ export default function HKMapCanvas({
             `<div style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;` +
             `padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;` +
             `background:${live.flowBg};color:${live.flowColor};border:1.5px solid ${live.flowColor};` +
-            `box-shadow:0 2px 6px rgba(15,23,42,0.22);transform:translate(-50%,-155%);pointer-events:auto;cursor:pointer">` +
-            `<span>${isCong ? '🚨' : '⚠️'}</span>` +
+            `box-shadow:0 2px 6px rgba(15,23,42,0.22);transform:translate(-50%,-135%);pointer-events:auto;cursor:pointer">` +
+            `<span>${live.flowIcon || (isInc ? '🚨' : isCong ? '🔴' : '⚠️')}</span>` +
             `<span>${shortName} · ${isZh ? live.flowZh : live.flowEn}</span>` +
             `</div>`,
           iconSize: [0, 0],
@@ -4129,19 +4168,12 @@ export default function HKMapCanvas({
         const badgeMarker = L.marker([it.lat, it.lng], {
           icon: badgeIcon,
           pane: 'poiBadgePane',
-          zIndexOffset: isCong ? 350 : 250,
+          zIndexOffset: isInc ? 400 : isCong ? 330 : 250,
         });
+        badgeMarker.bindPopup(popupHtml);
         badgeMarker.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
-          m.openPopup();
-          onSelectPoiRef.current?.({
-            ...it,
-            name_zh: it.zh,
-            name_en: it.en,
-            address_zh: `${it.connectsZh} (${it.routeNum})`,
-            address_en: `${it.connectsEn} (${it.routeNum})`,
-            overlayKey: 'tunnels_bridges',
-          });
+          selectThisItem();
         });
         badgeMarker.addTo(group);
       }
@@ -4153,7 +4185,7 @@ export default function HKMapCanvas({
         tunnelsBridgesLayerRef.current = null;
       }
     };
-  }, [overlays.tunnels_bridges, trafficData, isZh]);
+  }, [overlays.tunnels_bridges, trafficData, highwaySegPolys, isZh]);
 
   // Upgraded EPD GREEN@COMMUNITY (1,152 Stations/Stores/585 Street Booths/Smart Bins),
   // Pure Community Recycling Points (169), and Separate FEHD Refuse Collection Points (587)

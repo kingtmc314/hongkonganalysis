@@ -330,8 +330,8 @@ export const HK_TUNNELS_BRIDGES = [
     en: 'Cheung Ching Tunnel',
     cat: 'free_tunnel',
     routeNum: '3號幹線',
-    lat: 22.3456,
-    lng: 114.1008,
+    lat: 22.34583,
+    lng: 114.10518,
     connectsZh: '青衣南 ↔ 青葵公路',
     connectsEn: 'Tsing Yi South ↔ Tsing Kwai Hwy',
     lengthKm: 1.6,
@@ -352,8 +352,8 @@ export const HK_TUNNELS_BRIDGES = [
     en: 'Nam Wan Tunnel',
     cat: 'free_tunnel',
     routeNum: '8號幹線',
-    lat: 22.3375,
-    lng: 114.0958,
+    lat: 22.34189,
+    lng: 114.09605,
     connectsZh: '昂船洲大橋 ↔ 青馬大橋',
     connectsEn: 'Stonecutters Bridge ↔ Tsing Ma Bridge',
     lengthKm: 1.2,
@@ -420,8 +420,8 @@ export const HK_TUNNELS_BRIDGES = [
     en: 'Tsing Ma Bridge',
     cat: 'bridge',
     routeNum: '8號幹線',
-    lat: 22.3515,
-    lng: 114.0738,
+    lat: 22.35171,
+    lng: 114.07616,
     connectsZh: '青衣 ↔ 馬灣 (往大嶼山 / 機場)',
     connectsEn: 'Tsing Yi ↔ Ma Wan (to Lantau / HKIA)',
     lengthKm: 2.16,
@@ -464,8 +464,8 @@ export const HK_TUNNELS_BRIDGES = [
     en: 'Ting Kau Bridge',
     cat: 'bridge',
     routeNum: '3號幹線',
-    lat: 22.3642,
-    lng: 114.0792,
+    lat: 22.36319,
+    lng: 114.08023,
     connectsZh: '青衣西北 ↔ 汀九 (往屯門公路 / 大欖隧道)',
     connectsEn: 'Tsing Yi NW ↔ Ting Kau (Tuen Mun Rd / Tai Lam)',
     lengthKm: 1.18,
@@ -486,8 +486,8 @@ export const HK_TUNNELS_BRIDGES = [
     en: 'Stonecutters Bridge',
     cat: 'bridge',
     routeNum: '8號幹線',
-    lat: 22.3262,
-    lng: 114.1180,
+    lat: 22.32588,
+    lng: 114.11837,
     connectsZh: '青衣南 ↔ 昂船洲 / 西九龍',
     connectsEn: 'Tsing Yi South ↔ Stonecutters / West Kln',
     lengthKm: 1.6,
@@ -596,8 +596,8 @@ export const HK_TUNNELS_BRIDGES = [
     en: 'Tsing Tsuen Bridge',
     cat: 'bridge',
     routeNum: '青荃路',
-    lat: 22.3622,
-    lng: 114.1118,
+    lat: 22.36014,
+    lng: 114.11082,
     connectsZh: '青衣北 ↔ 荃灣',
     connectsEn: 'Tsing Yi North ↔ Tsuen Wan',
     lengthKm: 0.6,
@@ -1750,26 +1750,43 @@ export function evaluateTunnelBridgeLive(item, trafficData) {
     return false;
   });
 
-  // Determine overall congestion level from active incidents + TD Journey Time colorId (1=Red, 2=Amber, 3=Green)
+  // Determine overall status cleanly separating Accident (incident) vs Congestion (congested) vs Slow/Roadworks (moderate) vs Smooth
   const hasActiveIncident = incidents.some((i) => i.kind !== 'cleared');
   const worstColorId = jts.length ? Math.min(...jts.map((j) => j.colorId || 3)) : null;
 
   let flowKey = 'smooth';
   let flowZh = '暢順';
   let flowEn = 'Smooth';
+  let flowIcon = '🟢';
   let flowColor = '#15803d';
   let flowBg = '#dcfce7';
 
-  if (hasActiveIncident || worstColorId === 1) {
+  if (hasActiveIncident) {
+    flowKey = 'incident';
+    flowZh = '交通意外';
+    flowEn = 'Accident';
+    flowIcon = '🚨';
+    flowColor = '#dc2626';
+    flowBg = '#fef2f2';
+  } else if (worstColorId === 1) {
     flowKey = 'congested';
-    flowZh = hasActiveIncident ? '意外／擠塞' : '車多擠塞';
-    flowEn = hasActiveIncident ? 'Incident / Congested' : 'Congested';
-    flowColor = '#b91c1c';
-    flowBg = '#fee2e2';
-  } else if (worstColorId === 2 || roadworks.length > 0) {
+    flowZh = '車多擠塞';
+    flowEn = 'Congested';
+    flowIcon = '🔴';
+    flowColor = '#ea580c';
+    flowBg = '#fff7ed';
+  } else if (worstColorId === 2) {
     flowKey = 'moderate';
-    flowZh = worstColorId === 2 ? '車多緩慢' : '工程／慢車';
-    flowEn = worstColorId === 2 ? 'Slow / Moderate' : 'Roadworks / Slow';
+    flowZh = '車多緩慢';
+    flowEn = 'Slow Traffic';
+    flowIcon = '🟡';
+    flowColor = '#b45309';
+    flowBg = '#fef3c7';
+  } else if (roadworks.length > 0) {
+    flowKey = 'moderate';
+    flowZh = '道路工程';
+    flowEn = 'Roadworks';
+    flowIcon = '🚧';
     flowColor = '#b45309';
     flowBg = '#fef3c7';
   }
@@ -1779,6 +1796,7 @@ export function evaluateTunnelBridgeLive(item, trafficData) {
     flowKey,
     flowZh,
     flowEn,
+    flowIcon,
     flowColor,
     flowBg,
     journeyTimes: jts,
