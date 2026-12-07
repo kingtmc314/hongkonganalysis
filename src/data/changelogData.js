@@ -1,11 +1,27 @@
-export const APP_VERSION = 'v4.1.18';
+export const APP_VERSION = 'v4.1.19';
 export const APP_RELEASE_DATE = '2026-12-06';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.18',
+    version: 'v4.1.19',
     date: '2026-12-06',
     latest: true,
+    titleZh: '東涌東「匯東街」巴士走線修正（E11A/B、E21A/D/X、E32A、E36A、N31、37A 等直駁海濱新路，消除 2km 舊圖繞道）',
+    titleEn: 'Tung Chung East Wui Tung Street Bus Route Fix (Direct Seawall Alignment for E11A/B, E21A/D/X, E32A, E36A, N31, 37A)',
+    highlightsZh: '核實運輸署 2026 年東涌東改道後，發現政府 CSDI 及 OSRM 舊路網仍未接通「匯東街」海濱新路段，導致 E36A、E32A、E11A/B、E21A/D/X、N31、37A 等路線在裕雅苑與裕興苑／翔東邨之間被迫折返迎禧路繞行 2 公里。現已於路線幾何引擎自動偵測並修補雙向匯東街直通路段。',
+    highlightsEn: 'Verified 2026 Tung Chung East bus diversions along Wui Tung Street: detected that HK CSDI and OSRM road graphs still lack the newly opened Wui Tung Street seawall link between Yu Nga Court and Yu Hing Court, causing a 2 km southern detour via Ying Hei Rd. Added automatic bidirectional Wui Tung Street geometry patching in `roadRouteGeometry.js`.',
+    items: [
+      {
+        type: 'fix',
+        zh: '自動修補東涌東匯東街雙向走線（裕雅苑怡東路北端 ↔ 匯東街裕豐苑／裕興苑），消除 CSDI／OSRM 舊圖造成的 2 公里折返迎禧路假繞道。',
+        en: 'Automatically patches stale CSDI/OSRM 2 km southern detours between Yu Nga Court and Wui Tung Street with the real seawall carriageway in both directions.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.18',
+    date: '2026-12-06',
+    latest: false,
     titleZh: '全面校準特別交通消息／停水公告定位（青山公路各段＋大埔公路＋屋苑轉車站＋ALS 街道精準定位）＋港鐵氣泡卡即時列車時刻表',
     titleEn: 'Alert & Water-Notice Geocoder Accuracy Audit (Castle Peak / Tai Po Rd Sections, Estates, Toll Plazas & ALS Street Lookup) + MTR Popup Live Timetable',
     highlightsZh: '全面檢修所有實時消息定位：修正「青山公路－深井段近碧堤半島」等長公路路段誤落山頭的問題，補齊青山公路 17 段、大埔公路 7 段、主要轉車站及大型屋苑精準座標，拆分全港細分區域錨點，並升級水務署停水公告改用政府 ALS 街道精準定位（移除 ±800m 大幅偏移）；同時於港鐵站地圖氣泡卡直接顯示基本服務時間、班距及實時下一班列車到站時間。',

@@ -577,6 +577,59 @@ export async function snapRoadRouteOsrm(stops) {
   };
 }
 
+// Real-world Wui Tung Street (匯東街) seawall carriageway linking Yu Nga Court (怡東路北端) <-> Yu Hing Court / Cheung Tung (錦東街).
+// Patches stale CSDI/OSRM snapshots that still detour 2km south via Ying Hei Rd -> Ying Tung Rd -> Kam Tung St.
+const WUI_TUNG_ST_EB = [
+  [22.29650, 113.94846],
+  [22.29698, 113.94895],
+  [22.29755, 113.94955],
+  [22.29815, 113.95022],
+  [22.29870, 113.95088],
+  [22.29914, 113.95158],
+  [22.29934, 113.95191],
+];
+
+function isWuiTungWestEnd(pt) {
+  return pt[0] >= 22.2961 && pt[0] <= 22.2969 && pt[1] >= 113.9478 && pt[1] <= 113.9491;
+}
+
+function isWuiTungEastEnd(pt) {
+  return pt[0] >= 22.2988 && pt[0] <= 22.2999 && pt[1] >= 113.9511 && pt[1] <= 113.9527;
+}
+
+function patchStaleWuiTungStreetDetour(polyline) {
+  if (!Array.isArray(polyline) || polyline.length < 15) return polyline;
+  const out = [];
+  let i = 0;
+  while (i < polyline.length) {
+    const pt = polyline[i];
+    const startWest = isWuiTungWestEnd(pt);
+    const startEast = !startWest && isWuiTungEastEnd(pt);
+    if (startWest || startEast) {
+      let matchJ = -1;
+      let dippedSouth = false;
+      const maxLook = Math.min(polyline.length - 1, i + 140);
+      for (let j = i + 4; j <= maxLook; j++) {
+        if (polyline[j][0] < 22.2950) dippedSouth = true;
+        const reachedTarget = startWest ? isWuiTungEastEnd(polyline[j]) : isWuiTungWestEnd(polyline[j]);
+        if (reachedTarget) {
+          if (dippedSouth) matchJ = j;
+          break;
+        }
+      }
+      if (matchJ !== -1) {
+        const bridge = startWest ? WUI_TUNG_ST_EB : [...WUI_TUNG_ST_EB].reverse();
+        for (const bpt of bridge) out.push(bpt);
+        i = matchJ + 1;
+        continue;
+      }
+    }
+    out.push(pt);
+    i += 1;
+  }
+  return dedupConsecutive(out);
+}
+
 /**
  * Resolve real Hong Kong road geometry for any bus or minibus route direction.
  */
@@ -607,10 +660,11 @@ export async function resolveRoadRoutePolyline({
       const features = await (csdiPromise || fetchCsdiRouteFeatures(op, route, rid));
       const picked = pickBestCsdiGeometry(features, stops, op, { origZh, destZh });
       if (picked?.polyline?.length >= 2) {
-        const finalPolyline =
+        const rawPolyline =
           picked.chains?.length > 1
             ? await stitchChainsSeamless(picked.chains)
             : picked.polyline;
+        const finalPolyline = patchStaleWuiTungStreetDetour(rawPolyline);
         const resolved = {
           polyline: finalPolyline,
           polylines: null,
@@ -628,8 +682,12 @@ export async function resolveRoadRoutePolyline({
     try {
       const snapped = await snapRoadRouteOsrm(stops);
       if (snapped?.polyline?.length >= 2) {
-        resolvedRoadCache.set(cacheKey, snapped);
-        return snapped;
+        const patched = {
+          ...snapped,
+          polyline: patchStaleWuiTungStreetDetour(snapped.polyline),
+        };
+        resolvedRoadCache.set(cacheKey, patched);
+        return patched;
       }
     } catch {
       // fall through to stop coordinates
