@@ -7,6 +7,21 @@ import {
   evaluateTunnelBridgeLive,
 } from '../data/tunnelsBridgesData';
 
+const TRUNK_ROUTE_FILTERS = [
+  { key: '1號幹線', zh: '1號幹線', en: 'Route 1' },
+  { key: '2號幹線', zh: '2號幹線', en: 'Route 2' },
+  { key: '3號幹線', zh: '3號幹線', en: 'Route 3' },
+  { key: '4號幹線', zh: '4號幹線', en: 'Route 4' },
+  { key: '5號幹線', zh: '5號幹線', en: 'Route 5' },
+  { key: '7號幹線', zh: '7號幹線', en: 'Route 7' },
+  { key: '8號幹線', zh: '8號幹線', en: 'Route 8' },
+  { key: '9號幹線', zh: '9號幹線', en: 'Route 9' },
+  { key: '10號幹線', zh: '10號幹線', en: 'Route 10' },
+  { key: '青山公路', zh: '青山公路', en: 'Castle Peak Rd' },
+  { key: '大埔公路', zh: '大埔公路', en: 'Tai Po Rd' },
+  { key: '西貢公路', zh: '西貢公路', en: 'Sai Kung Hwy' },
+];
+
 export default function TunnelsBridgesDrawer({
   lang,
   trafficData,
@@ -15,8 +30,15 @@ export default function TunnelsBridgesDrawer({
 }) {
   const isZh = lang === 'zh';
   const [catFilter, setCatFilter] = useState('all');
+  const [selectedRoutes, setSelectedRoutes] = useState([]);
   const [query, setQuery] = useState('');
   const [sheetPeek, setSheetPeek] = useState(false);
+
+  const toggleRoute = (routeKey) => {
+    setSelectedRoutes((prev) =>
+      prev.includes(routeKey) ? prev.filter((r) => r !== routeKey) : [...prev, routeKey]
+    );
+  };
 
   const enriched = useMemo(() => {
     const now = new Date();
@@ -36,13 +58,17 @@ export default function TunnelsBridgesDrawer({
     const q = query.trim().toLowerCase();
     return enriched.filter((it) => {
       if (catFilter !== 'all' && it.cat !== catFilter) return false;
+      if (selectedRoutes.length > 0) {
+        const rn = String(it.routeNum || '');
+        if (!selectedRoutes.some((r) => rn.includes(r))) return false;
+      }
       if (q) {
         const hay = `${it.zh} ${it.en} ${it.connectsZh} ${it.connectsEn} ${it.routeNum}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [enriched, catFilter, query]);
+  }, [enriched, catFilter, selectedRoutes, query]);
 
   const congestedCount = useMemo(
     () => enriched.filter((x) => x.live.flowKey === 'congested').length,
@@ -143,6 +169,60 @@ export default function TunnelsBridgesDrawer({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Multi-select Trunk Route / Highway checkboxes */}
+            <div style={{ marginTop: 7, paddingTop: 6, borderTop: '1px dashed var(--border-light)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  🛣️ {isZh ? `勾選幹線／公路（可多選 · 顯示 ${filtered.length} 項）` : `Filter Trunk Routes (${filtered.length})`}
+                </span>
+                {selectedRoutes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRoutes([])}
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: '#dc2626',
+                      background: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      padding: '0 2px',
+                    }}
+                  >
+                    {isZh ? '清除勾選' : 'Clear'}
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {TRUNK_ROUTE_FILTERS.map((rf) => {
+                  const checked = selectedRoutes.includes(rf.key);
+                  return (
+                    <button
+                      key={rf.key}
+                      type="button"
+                      onClick={() => toggleRoute(rf.key)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '2px 6px',
+                        borderRadius: 6,
+                        cursor: 'pointer',
+                        border: `1px solid ${checked ? '#0f766e' : 'var(--border-med)'}`,
+                        background: checked ? '#0f766e' : 'var(--bg-surface)',
+                        color: checked ? '#ffffff' : 'var(--text-secondary)',
+                      }}
+                    >
+                      <span>{checked ? '☑' : '☐'}</span>
+                      <span>{isZh ? rf.zh : rf.en}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </>
         )}

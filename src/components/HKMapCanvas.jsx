@@ -4096,6 +4096,55 @@ export default function HKMapCanvas({
         });
       });
       m.addTo(group);
+
+      // Highlight congested / incident / slow segments directly on the map with a halo ring + crisp status badge
+      if (live.flowKey === 'congested' || live.flowKey === 'moderate') {
+        const isCong = live.flowKey === 'congested';
+        L.circleMarker([it.lat, it.lng], {
+          renderer,
+          pane: 'poiPane',
+          radius: isCong ? 15 : 12,
+          color: live.flowColor,
+          weight: isCong ? 2.2 : 1.6,
+          dashArray: isCong ? '4 3' : '3 3',
+          fillColor: live.flowColor,
+          fillOpacity: isCong ? 0.18 : 0.12,
+          interactive: false,
+        }).addTo(group);
+
+        const shortName = (isZh ? it.zh : it.en).replace(/（.*?）|\(.*?\)/g, '').trim();
+        const badgeIcon = L.divIcon({
+          className: '',
+          html:
+            `<div style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;` +
+            `padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;` +
+            `background:${live.flowBg};color:${live.flowColor};border:1.5px solid ${live.flowColor};` +
+            `box-shadow:0 2px 6px rgba(15,23,42,0.22);transform:translate(-50%,-155%);pointer-events:auto;cursor:pointer">` +
+            `<span>${isCong ? '🚨' : '⚠️'}</span>` +
+            `<span>${shortName} · ${isZh ? live.flowZh : live.flowEn}</span>` +
+            `</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
+        const badgeMarker = L.marker([it.lat, it.lng], {
+          icon: badgeIcon,
+          pane: 'poiBadgePane',
+          zIndexOffset: isCong ? 350 : 250,
+        });
+        badgeMarker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          m.openPopup();
+          onSelectPoiRef.current?.({
+            ...it,
+            name_zh: it.zh,
+            name_en: it.en,
+            address_zh: `${it.connectsZh} (${it.routeNum})`,
+            address_en: `${it.connectsEn} (${it.routeNum})`,
+            overlayKey: 'tunnels_bridges',
+          });
+        });
+        badgeMarker.addTo(group);
+      }
     });
 
     return () => {

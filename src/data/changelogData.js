@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.1.21';
+export const APP_VERSION = 'v4.1.22';
 export const APP_RELEASE_DATE = '2026-12-07';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.1.21',
+    version: 'v4.1.22',
     date: '2026-12-07',
     latest: true,
+    titleZh: '隧道及公路幹線新增「多選勾選幹線」＋地圖即時意外／擠塞浮動警示牌',
+    titleEn: 'Multi-Select Trunk Route Checkboxes + Live Map Incident & Congestion Badges on Highway Segments',
+    highlightsZh: '於「全港隧道、大橋及公路幹線」面板新增 12 個可多選勾選的幹線及主要公路標籤（1–10 號幹線、青山／大埔／西貢公路）；同時在地圖上自動為任何出現意外、擠塞或道路工程的路段加上紅／橙警示光環與可點按浮動標籤，暢順路段保持簡潔綠點不遮擋底圖。',
+    highlightsEn: 'Added 12 multi-select trunk route & highway filter checkboxes (Routes 1–10, Castle Peak / Tai Po / Sai Kung Roads) and automatic live map halo rings + clickable status badges whenever any tunnel, bridge, or highway sub-segment has an accident, congestion, or roadworks.',
+    items: [
+      {
+        type: 'feature',
+        zh: '支援多選勾選 1–10 號幹線及青山／大埔／西貢公路，即時篩選對應隧道、大橋及細分公路幹線段。',
+        en: 'Multi-select checkboxes for Routes 1–10 and major NT corridors inside the live traffic flow drawer.',
+      },
+      {
+        type: 'feature',
+        zh: '地圖即時路段異常高亮：任何隧道、大橋或公路細分段有意外、擠塞或工程時，地圖即時顯示紅／橙虛線光環及浮動警示牌（點擊即開該段詳情）。',
+        en: 'Automatic red/amber halo rings and floating status badges on the map for any segment with live incidents, congestion, or roadworks.',
+      },
+    ],
+  },
+  {
+    version: 'v4.1.21',
+    date: '2026-12-07',
+    latest: false,
     titleZh: '「實時車流 · 收費 · 易通行」新增全港 39 條細分公路幹線段（屯門公路／吐露港／粉嶺／元朗／新田／青山／大埔公路／龍翔道／東廊等）',
     titleEn: 'Added 39 Finely-Divided HK Highway & Trunk-Road Sub-Segments to Live Traffic Flow & Tolls Dashboard',
     highlightsZh: '於「全港隧道、大橋及公路幹線實時狀況」新增「🛣️ 公路幹線分段」分類，涵蓋全港 39 條細分公路段（總計 66 個交通節點）：屯門公路 3 段、吐露港 3 段、粉嶺／元朗／新田公路各 2 段、青山公路 4 段、大埔公路 3 段、龍翔道／呈祥道 3 段、觀塘繞道／觀塘道 3 段、東區走廊 3 段、干諾道／告士打道 2 段、西九龍／葵涌道／荃灣路 3 段、北大嶼山公路 2 段及大老山／將軍澳／西貢／薄扶林道 4 段，並採精準 1.0km 範圍配對即時意外與工程。',
