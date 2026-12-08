@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.2.0';
+export const APP_VERSION = 'v4.2.1';
 export const APP_RELEASE_DATE = '2026-12-07';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.2.0',
+    version: 'v4.2.1',
     date: '2026-12-07',
     latest: true,
+    titleZh: '新增全港地質、歷史年表、18大古蹟文物與十八區簡介全覽',
+    titleEn: 'Hong Kong Overview, Geology (12 Zones), Heritage Monuments (18) & History Timeline (10 Eras)',
+    highlightsZh: '全新「香港全覽（地質・古蹟・歷史・簡介）」專區及地圖圖層：(1) 涵蓋香港 4 億年地質演變（萬宜東壩六角岩柱、東平洲、赤洲紅層、黃竹角咀鬼手岩、馬屎洲、維港花崗岩盆地等 12 大地質區）；(2) 精選 18 大法定古蹟及歷史建築（大館、文武廟、藍屋、李鄭屋漢墓、九龍寨城、屏山文物徑、三棟屋、東涌炮台、大澳水鄉等）並可一鍵展開全港 174 項法定古蹟與 306 個景點；(3) 6,000 年歷史年表＋全部 18 區及三大區域專屬地質與歷史簡介！',
+    highlightsEn: 'Added comprehensive Hong Kong Atlas (Overview, Geology, Heritage & History) drawer, 40-site vector pin map layer (12 geological formations + 18 flagship heritage monuments + 10 historical milestones), and tailored geology & history cards inside every Region/District inspector.',
+    items: [
+      {
+        type: 'feature',
+        zh: '全港地質專區（12 大地質區）：從 4 億年前泥盆紀黃竹角咀至 5,500 萬年前東平洲及 1.4 億年前世界地質公園六角火山岩柱，點擊直飛地圖現場。',
+        en: '12 major HK geological formations spanning 400 Ma Devonian strata to 140 Ma UNESCO Geopark hexagonal volcanic columns.',
+      },
+      {
+        type: 'feature',
+        zh: '精選 18 大古蹟文物地標與 6,000 年歷史年表：涵蓋法定古蹟、圍村文物徑、歷史炮台與博物館，並可一鍵疊加 174 項法定古蹟與 306 個景點。',
+        en: '18 flagship monuments & heritage landmarks plus a 10-era 6,000-year historical timeline with 1-tap toggle for all 174 statutory monuments & 306 attractions.',
+      },
+      {
+        type: 'feature',
+        zh: '全港三大區域及 18 區專屬地質與歷史簡介：點擊任何分區即於詳情欄顯示該區簡介、地質成因與歷史沿革。',
+        en: 'Tailored Overview, Geology, and History cards integrated into InspectorDrawer for all 3 regions and 18 districts.',
+      },
+    ],
+  },
+  {
+    version: 'v4.2.0',
+    date: '2026-12-07',
+    latest: false,
     titleZh: '手機極簡清爽介面大革新 ＋ 香港即時新聞及發生位置地圖 ＋ 現代幾何向量標示圖示',
     titleEn: 'Clean-Start Mobile UX Redesign + Live HK News with Geocoded Map Pins + Modern Vector SVG Icons',
     highlightsZh: '全面解決手機版面花碌碌問題：(1) 啟動時預設純淨清晰香港地圖（零預設雜亂圖層及色塊，側欄支援「一鍵清空圖層」）；(2) 手機頂部資訊列精簡至 5 項核心實時狀態、浮動按鈕減至 3 鍵、底部導覽欄升級為「地圖／圖層／新聞／路線／分析」；(3) 新增香港即時新聞（RTHK 港台＋政府新聞網）並自動識別新聞發生地點釘選地圖；(4) 全面汰換傳統 Emoji 標示，升級現代高對比幾何向量 SVG 地圖圖示！',

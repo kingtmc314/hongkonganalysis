@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { DISTRICT_BY_ID, REGION_BY_ID } from '../data/hkData';
+import { AREA_GEO_HISTORY } from '../data/hkGeologyHistoryData';
 import { MTR_STATION_LIST } from '../data/mtrData';
 import { getAqhiBadgeStyle } from '../utils/metrics';
 
@@ -207,6 +208,39 @@ export default function InspectorDrawer({
             {isZh ? entity.description_zh : entity.description_en}
           </p>
         )}
+
+        {(() => {
+          const prof = AREA_GEO_HISTORY[entity.id] || (entity.districtId ? AREA_GEO_HISTORY[entity.districtId] : null);
+          if (!prof) return null;
+          return (
+            <div
+              className="stat-card"
+              style={{
+                background: 'linear-gradient(135deg, #fffbeb 0%, #f8fafc 100%)',
+                borderColor: '#fde68a',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 5,
+              }}
+            >
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: '#92400e' }}>
+                {isZh ? '地區簡介 · 地質與歷史' : 'Area Overview, Geology & History'}
+              </div>
+              <div style={{ fontSize: 11.2, color: '#334155', lineHeight: 1.48 }}>
+                <strong>{isZh ? '簡介：' : 'Overview: '}</strong>
+                {isZh ? prof.overviewZh : (prof.overviewEn || prof.overviewZh)}
+              </div>
+              <div style={{ fontSize: 11.2, color: '#92400e', lineHeight: 1.48 }}>
+                <strong>{isZh ? '地質：' : 'Geology: '}</strong>
+                {isZh ? prof.geologyZh : (prof.geologyEn || prof.geologyZh)}
+              </div>
+              <div style={{ fontSize: 11.2, color: '#3730a3', lineHeight: 1.48 }}>
+                <strong>{isZh ? '歷史：' : 'History: '}</strong>
+                {isZh ? prof.historyZh : (prof.historyEn || prof.historyZh)}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Real-Time Live Snapshot */}
         <div>

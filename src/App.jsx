@@ -8,6 +8,7 @@ import CityAlertsDrawer from './components/CityAlertsDrawer';
 import ComparisonView from './components/ComparisonView';
 import ErrorBoundary from './components/ErrorBoundary';
 import EventsDrawer from './components/EventsDrawer';
+import HKAtlasDrawer from './components/HKAtlasDrawer';
 import HKMapCanvas from './components/HKMapCanvas';
 import InspectorDrawer from './components/InspectorDrawer';
 import JourneyPlannerDrawer from './components/JourneyPlannerDrawer';
@@ -105,6 +106,7 @@ export default function App() {
     protected_areas: false,
     hk_peaks: false,
     hk_attractions: false,
+    hk_geology_history: false,
     bbq_sites: false,
   });
 
@@ -185,6 +187,7 @@ export default function App() {
   const [showAlertsDrawer, setShowAlertsDrawer] = useState(false);
   const [alertsTab, setAlertsTab] = useState('news');
   const [showEventsDrawer, setShowEventsDrawer] = useState(false);
+  const [showAtlasDrawer, setShowAtlasDrawer] = useState(false);
   const [showTunnelsDrawer, setShowTunnelsDrawer] = useState(false);
   const [showSopcDrawer, setShowSopcDrawer] = useState(false);
   const [sopcInitSpec, setSopcInitSpec] = useState('med');
@@ -557,6 +560,7 @@ export default function App() {
     setShowWeatherDrawer(false);
     setShowAlertsDrawer(false);
     setShowEventsDrawer(false);
+    setShowAtlasDrawer(false);
     setShowTunnelsDrawer(false);
     setShowSopcDrawer(false);
   }, []);
@@ -765,6 +769,15 @@ export default function App() {
     }
     setActiveView('map');
   }, [showEventsDrawer, closeAllDrawers]);
+
+  const handleOpenAtlasDrawer = useCallback(() => {
+    const next = !showAtlasDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowAtlasDrawer(true);
+    }
+    setActiveView('map');
+  }, [showAtlasDrawer, closeAllDrawers]);
 
   const handleFocusEvent = useCallback((ev) => {
     if (!ev) return;
@@ -1258,6 +1271,8 @@ export default function App() {
     ? 'alerts'
     : showEventsDrawer
     ? 'events'
+    : showAtlasDrawer
+    ? 'atlas'
     : showTunnelsDrawer
     ? 'tunnels'
     : showSopcDrawer
@@ -1302,6 +1317,7 @@ export default function App() {
         onOpenWeatherDrawer={handleOpenWeatherDrawer}
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
         onOpenEventsDrawer={handleOpenEventsDrawer}
+        onOpenAtlasDrawer={handleOpenAtlasDrawer}
         onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
         onOpenSopcDrawer={() => handleOpenSopcDrawer('med', 'all')}
         onOpenRouteSearch={handleOpenRouteSearch}
@@ -1370,6 +1386,7 @@ export default function App() {
             setBbqCatFilter={setBbqCatFilter}
             onOpenAlertsDrawer={handleOpenAlertsDrawer}
             onOpenEventsDrawer={handleOpenEventsDrawer}
+            onOpenAtlasDrawer={handleOpenAtlasDrawer}
             onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
             onOpenChangelog={handleOpenChangelog}
             eventsData={eventsData}
@@ -1572,6 +1589,33 @@ export default function App() {
               onFocusEvent={handleFocusEvent}
               onSelectMtrStation={handleSelectMtrStation}
               onClose={() => setShowEventsDrawer(false)}
+            />
+          )}
+
+          {!selectedPoi && !showEventsDrawer && showAtlasDrawer && (
+            <HKAtlasDrawer
+              lang={lang}
+              onFocusGeoHistory={(lat, lng, item) => {
+                handleFocusPoi(lat, lng, 'hk_geology_history', item);
+              }}
+              onSelectDistrict={(d) => {
+                setShowAtlasDrawer(false);
+                handleSelectEntity(d);
+              }}
+              onEnableGeoLayer={() => {
+                setOverlays((p) => ({ ...p, hk_geology_history: true }));
+                setFlyTarget({ center: [22.34, 114.16], zoom: 11, ts: Date.now() });
+              }}
+              onEnableExtraLayers={(keys) => {
+                setOverlays((p) => {
+                  const next = { ...p };
+                  (keys || []).forEach((k) => {
+                    next[k] = true;
+                  });
+                  return next;
+                });
+              }}
+              onClose={() => setShowAtlasDrawer(false)}
             />
           )}
 

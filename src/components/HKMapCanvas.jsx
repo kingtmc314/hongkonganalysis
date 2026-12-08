@@ -37,6 +37,11 @@ import {
   evaluateTunnelBridgeLive,
 } from '../data/tunnelsBridgesData';
 import {
+  HK_GEOLOGY_ZONES,
+  HK_HERITAGE_HIGHLIGHTS,
+  HK_HISTORY_TIMELINE,
+} from '../data/hkGeologyHistoryData';
+import {
   ATTRACTION_CATS,
   PROTECTED_AREA_CATS,
   getPeakElevationMeta,
@@ -283,6 +288,7 @@ export default function HKMapCanvas({
   const waterLayerRef = useRef(null);
   const powerLayerRef = useRef(null);
   const liveNewsLayerRef = useRef(null);
+  const geoHistoryLayerRef = useRef(null);
   const camsLayerRef = useRef(null);
   const routeOverlayLayerRef = useRef(null);
   const lastFitRouteKeyRef = useRef('');
@@ -3334,6 +3340,87 @@ export default function HKMapCanvas({
     group.addTo(map);
     liveNewsLayerRef.current = group;
   }, [overlays.live_news, cityLive, isZh]);
+
+  // Render Curated HK Geology (12), Heritage Monuments (18) & History Timeline (10) Modern Vector SVG Pins
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (geoHistoryLayerRef.current) {
+      map.removeLayer(geoHistoryLayerRef.current);
+      geoHistoryLayerRef.current = null;
+    }
+    if (!overlays.hk_geology_history) return;
+
+    const group = L.layerGroup();
+
+    const addSite = ({ lat, lng, svgType, bg, tag, title, sub, desc, raw }) => {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      const icon = L.divIcon({
+        className: '',
+        html: buildVectorPinHtml({ type: svgType, bg, size: 24 }),
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+      const m = L.marker([lat, lng], { icon, pane: 'poiBadgePane', zIndexOffset: 380 });
+      m.bindPopup(
+        `<div style="max-width:265px">` +
+          `<div style="font-size:10px;font-weight:800;color:${bg};margin-bottom:2px">${tag}${sub ? ` · ${sub}` : ''}</div>` +
+          `<div style="font-size:12.5px;font-weight:800;color:#0f172a;line-height:1.35">${title}</div>` +
+          `<div style="font-size:11px;color:#475569;margin-top:4px;line-height:1.48">${desc}</div>` +
+          `</div>`
+      );
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({ ...raw, zh: title, en: title, desc, overlayKey: 'hk_geology_history' });
+      });
+      m.addTo(group);
+    };
+
+    HK_GEOLOGY_ZONES.forEach((g) =>
+      addSite({
+        lat: g.lat,
+        lng: g.lng,
+        svgType: 'geology',
+        bg: g.color || '#b45309',
+        tag: isZh ? `地質 · ${g.eraZh}` : `Geology · ${g.eraEn}`,
+        sub: isZh ? g.rockZh : g.rockEn,
+        title: isZh ? g.zh : g.en,
+        desc: isZh ? g.descZh : g.descEn,
+        raw: { ...g, kind: 'geology' },
+      })
+    );
+
+    HK_HERITAGE_HIGHLIGHTS.forEach((h) =>
+      addSite({
+        lat: h.lat,
+        lng: h.lng,
+        svgType: 'history',
+        bg: '#be123c',
+        tag: isZh ? `古蹟文物 · ${h.gradeZh}` : `Heritage · ${h.gradeEn}`,
+        sub: isZh ? h.areaZh : h.areaEn,
+        title: isZh ? h.zh : h.en,
+        desc: isZh ? h.descZh : h.descEn,
+        raw: { ...h, kind: 'heritage' },
+      })
+    );
+
+    HK_HISTORY_TIMELINE.forEach((h) =>
+      addSite({
+        lat: h.lat,
+        lng: h.lng,
+        svgType: 'history',
+        bg: '#4338ca',
+        tag: isZh ? `歷史 · ${h.eraZh}` : `History · ${h.eraEn}`,
+        sub: isZh ? h.locZh : h.locEn,
+        title: isZh ? h.zh : h.en,
+        desc: isZh ? h.descZh : h.descEn,
+        raw: { ...h, kind: 'history' },
+      })
+    );
+
+    group.addTo(map);
+    geoHistoryLayerRef.current = group;
+  }, [overlays.hk_geology_history, isZh]);
 
   // Render HKO Live Weather Webcams (13 verified camera views)
   useEffect(() => {

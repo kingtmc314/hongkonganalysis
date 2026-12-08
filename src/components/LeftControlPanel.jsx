@@ -67,7 +67,7 @@ const TRUNK_ROUTE_META = [
 
 const HUB_TABS = [
   { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'tunnels_bridges', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
-  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/景點', en: 'Sights/Places', keys: ['hk_attractions', 'events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
+  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/古蹟', en: 'Places/Heritage', keys: ['hk_geology_history', 'hk_attractions', 'events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '郊野/運動', en: 'Nature/Sport', keys: ['protected_areas', 'hk_peaks', 'bbq_sites', 'sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'sopc_clinics', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
@@ -76,6 +76,7 @@ const HUB_TABS = [
 
 const HUB_LAYERS = {
   places: [
+    { key: 'hk_geology_history', zh: '香港地質・古蹟文物與歷史地標 (40 · 地質公園/法定古蹟/年表)', en: 'HK Geology, Heritage Monuments & History (40)', dot: '#b45309' },
     { key: 'hk_attractions', zh: '全港特色景點（306 · 主題樂園/地標/博物館/觀景台/地質）', en: 'All HK Featured Attractions (306 · 7 Categories)', dot: '#2563eb' },
     { key: 'events', zh: '全港大型活動（演唱會／跑賽／越野／體育）', en: 'HK Major Events (Concerts / Races / Sports)', dot: '#db2777', live: true },
     { key: 'gov_orgs', zh: '全港政府部門及公營機構 (999 · 7 類 · 電話/職能/時間)', en: 'HK Gov Depts & Public Bodies (999 · 7 Types)', dot: '#1e3a8a' },
@@ -182,6 +183,7 @@ export default function LeftControlPanel({
   onOpenWeatherDrawer,
   onOpenAlertsDrawer,
   onOpenEventsDrawer,
+  onOpenAtlasDrawer,
   onOpenTunnelsDrawer,
   onOpenSopcDrawer,
   onOpenChangelog,
@@ -1314,6 +1316,33 @@ export default function LeftControlPanel({
                   </button>
                 )}
               </div>
+            )}
+
+            {activeHub === 'places' && onOpenAtlasDrawer && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  width: '100%',
+                  justifyContent: 'center',
+                  marginBottom: 4,
+                  background: '#fffbeb',
+                  borderColor: '#f59e0b',
+                  color: '#92400e',
+                  fontWeight: 800,
+                }}
+                onClick={() => {
+                  onOpenAtlasDrawer();
+                  onCloseSidebar();
+                }}
+              >
+                <BookOpen size={13} />
+                <span>
+                  {isZh
+                    ? '香港簡介・地質・古蹟文物與歷史年表 (40)'
+                    : 'HK Overview, Geology, Heritage & History (40)'}
+                </span>
+              </button>
             )}
 
             {activeHub === 'places' && onOpenEventsDrawer && (

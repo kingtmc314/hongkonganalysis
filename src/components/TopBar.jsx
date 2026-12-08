@@ -61,6 +61,7 @@ export default function TopBar({
   onOpenRunningDrawer,
   onOpenAirportDrawer,
   onOpenBorderDrawer,
+  onOpenAtlasDrawer,
   onOpenChangelog,
   hasUnreadVersion,
 }) {
@@ -351,6 +352,15 @@ export default function TopBar({
                     <span className="nav-dropdown-badge on">{eventsData.total}</span>
                   )}
                 </button>
+                {onOpenAtlasDrawer && (
+                  <button
+                    type="button"
+                    className={`nav-dropdown-item ${activeDrawer === 'atlas' ? 'active' : ''}`}
+                    onClick={() => runNavAction(onOpenAtlasDrawer)}
+                  >
+                    <span>🏛️ {isZh ? '香港簡介・地質・古蹟與歷史 (40)' : 'HK Overview, Geology & Heritage (40)'}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

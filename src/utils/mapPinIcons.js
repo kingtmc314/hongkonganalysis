@@ -43,6 +43,12 @@ const SVG_GLYPHS = {
   // Notice / info
   notice:
     '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="10.5" x2="12" y2="16" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/>',
+  // Geology / layered mountain & hexagonal rock
+  geology:
+    '<polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 13l5-3.5 4 3 3-2.5 4 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  // History / classical heritage columns
+  history:
+    '<path d="M4 9L12 4l8 5H4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="6.5" y1="9" x2="6.5" y2="17.5" stroke="currentColor" stroke-width="2"/><line x1="12" y1="9" x2="12" y2="17.5" stroke="currentColor" stroke-width="2"/><line x1="17.5" y1="9" x2="17.5" y2="17.5" stroke="currentColor" stroke-width="2"/><line x1="3.5" y1="19.5" x2="20.5" y2="19.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
 
 export function renderSvgGlyph(type = 'notice', size = 14) {
