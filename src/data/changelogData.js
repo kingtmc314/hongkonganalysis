@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.2.2';
+export const APP_VERSION = 'v4.3.0';
 export const APP_RELEASE_DATE = '2026-12-08';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.2.2',
+    version: 'v4.3.0',
     date: '2026-12-08',
     latest: true,
+    titleZh: '全新「官方 1:100,000 香港地質地圖（CEDD）」＋「1841–2026 香港歷史今昔動畫地圖（含 1941 戰爭防線）」',
+    titleEn: 'Official CEDD 1:100,000 HK Geological Map + Animated 1841–2026 Historical Evolution Map (incl. 1941 Battle of HK)',
+    highlightsZh: '兩大重量級地理歷史圖層：(1) 直接載入土木工程拓展署（CEDD）官方 1:100,000 香港地質圖（891 個基岩及填海多邊形、51 種官方岩層編碼中英詳細岩性簡介、389 條斷層線、5 大古礦場），支援按 7 大岩類篩選及點擊任何岩層查閱年代與成因；(2) 全新「1841–2026 香港歷史今昔動畫地圖」，支援自動播放與時間軸拖曳，動態展示開埠填海擴張、1860 界限街、1898 新界、1941 香港保衛戰醉酒灣防線與日軍進攻路線、啟德至赤鱲角機場變遷、三跑與北部都會區！',
+    highlightsEn: 'Two major geospatial-history upgrades: (1) Official HK CEDD 1:100,000 Geological Map (891 bedrock/reclamation polygons across 51 rock units + 389 fault lines + 5 historic mines) with interactive rock-type filtering and click-anywhere geological popups; (2) Interactive 1841–2026 Animated Historical Map Timelapse showing cumulative coastal reclamations, treaty borders, 1941 Battle of Hong Kong defense/invasion fronts, railways, and modern megaprojects.',
+    items: [
+      {
+        type: 'feature',
+        zh: '官方 CEDD 1:100,000 香港地質地圖（891 岩層＋389 斷層＋5 古礦場）：涵蓋早白堊世六角火山岩柱、九龍花崗岩、4億年泥盆紀黃竹角咀、元朗石炭紀大理岩、赤洲白堊紀紅層、5,500萬年東平洲頁岩及現代填海地層，附設 7 大岩類快速篩選列。',
+        en: 'Official CEDD 1:100,000 Geological Map with 891 polygons, 51 decoded rock formations, 389 fault lines, 5 historic mines, and interactive 7-category rock filter.',
+      },
+      {
+        type: 'feature',
+        zh: '1841–2026 香港歷史今昔動畫地圖（9 大時代）：內置播放／暫停與時間軸滑桿，動態呈現百多年維港及新市鎮累積填海演變、1941 年 12 月香港保衛戰（醉酒灣防線、城門碉堡、鯉魚門登陸、黃泥涌峽、赤柱）與歷代基建跨越。',
+        en: '9-era 1841–2026 Animated Historical Map Player with Play/Pause, era scrubber, cumulative reclamation growth, 1941 Battle of Hong Kong war fronts, and infrastructure evolution.',
+      },
+    ],
+  },
+  {
+    version: 'v4.2.2',
+    date: '2026-12-08',
+    latest: false,
     titleZh: '新增「轉乘看板（21 大樞紐實時發車表）」＋ 修復手機彈窗「詳情 ›」無法點擊問題',
     titleEn: 'New 21-Hub HK Live Multi-Modal Transfer Board + Mobile Popup Details Tap Fix',
     highlightsZh: '兩大核心升級：(1) 全新「轉乘看板」整合全港 21 大轉乘樞紐（金鐘4線、中環/香港站、尖沙咀/尖東、西九/九龍/柯士甸、紅磡、美孚、南昌、元朗/天水圍/兆康/屯門屯馬＋輕鐵聯運等），以極簡色條、月台、方向、預計時間與即時倒數一目了然展示所有轉乘列車；(2) 徹底修復 iOS/Android 手機點擊地圖彈窗「詳情 ›」無反應及實時車輛標示無法展開詳情的問題！',

@@ -67,7 +67,7 @@ const TRUNK_ROUTE_META = [
 
 const HUB_TABS = [
   { id: 'transport', icon: TrainFront, color: '#0075c2', zh: '交通', en: 'Transit', keys: ['mtr', 'light_rail', 'tunnels_bridges', 'bus_stops', 'gmb_stops', 'live_vehicles', 'traffic_incidents', 'roadworks', 'trunk_routes', 'traffic_cctv', 'airport', 'border_ports', 'tram', 'ferry', 'carparks', 'ev_chargers', 'petrol_stations'] },
-  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/古蹟', en: 'Places/Heritage', keys: ['hk_geology_history', 'hk_attractions', 'events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
+  { id: 'places', icon: Building2, color: '#4f46e5', zh: '城建/古蹟', en: 'Places/Heritage', keys: ['hk_geology_map', 'hk_history_timelapse', 'hk_geology_history', 'hk_attractions', 'events', 'gov_orgs', 'buildings', 'commercial_buildings', 'malls', 'restaurants', 'religious', 'welfare'] },
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '郊野/運動', en: 'Nature/Sport', keys: ['protected_areas', 'hk_peaks', 'bbq_sites', 'sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'sopc_clinics', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
@@ -76,6 +76,8 @@ const HUB_TABS = [
 
 const HUB_LAYERS = {
   places: [
+    { key: 'hk_geology_map', zh: '香港官方地質地圖 (CEDD 1:100,000 · 891岩層/斷層/礦場)', en: 'Official CEDD 1:100k Geological Map (891 Units/Faults)', dot: '#f97316' },
+    { key: 'hk_history_timelapse', zh: '香港歷史今昔動畫地圖 (1841 開埠→1941 戰爭→2026 填海)', en: 'Animated HK History Map (1841–1941 War–2026)', dot: '#dc2626', live: true },
     { key: 'hk_geology_history', zh: '香港地質・古蹟文物與歷史地標 (40 · 地質公園/法定古蹟/年表)', en: 'HK Geology, Heritage Monuments & History (40)', dot: '#b45309' },
     { key: 'hk_attractions', zh: '全港特色景點（306 · 主題樂園/地標/博物館/觀景台/地質）', en: 'All HK Featured Attractions (306 · 7 Categories)', dot: '#2563eb' },
     { key: 'events', zh: '全港大型活動（演唱會／跑賽／越野／體育）', en: 'HK Major Events (Concerts / Races / Sports)', dot: '#db2777', live: true },

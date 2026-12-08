@@ -4,9 +4,14 @@ import 'leaflet/dist/leaflet.css';
 import {
   Compass,
   LocateFixed,
+  Pause,
+  Play,
   Radio,
   Search,
+  SkipBack,
+  SkipForward,
   Trash2,
+  X,
 } from 'lucide-react';
 import { buildVectorPinHtml, renderSvgGlyph } from '../utils/mapPinIcons';
 import {
@@ -41,6 +46,12 @@ import {
   HK_HERITAGE_HIGHLIGHTS,
   HK_HISTORY_TIMELINE,
 } from '../data/hkGeologyHistoryData';
+import {
+  GEOLOGY_GROUPS,
+  MINE_NAMES_ZH,
+  resolveGeologyUnit,
+} from '../data/hkGeologyMapMeta';
+import { HK_HISTORY_ERAS } from '../data/hkHistoryTimelapseData';
 import {
   ATTRACTION_CATS,
   PROTECTED_AREA_CATS,
@@ -289,6 +300,13 @@ export default function HKMapCanvas({
   const powerLayerRef = useRef(null);
   const liveNewsLayerRef = useRef(null);
   const geoHistoryLayerRef = useRef(null);
+  const geologyMapLayerRef = useRef(null);
+  const timelapseLayerRef = useRef(null);
+  const [geologyMapData, setGeologyMapData] = useState(null);
+  const [geoGroupFilter, setGeoGroupFilter] = useState('all');
+  const [geoShowFaults, setGeoShowFaults] = useState(true);
+  const [timelapseIdx, setTimelapseIdx] = useState(0);
+  const [timelapsePlaying, setTimelapsePlaying] = useState(false);
   const camsLayerRef = useRef(null);
   const routeOverlayLayerRef = useRef(null);
   const lastFitRouteKeyRef = useRef('');
@@ -3431,6 +3449,251 @@ export default function HKMapCanvas({
     geoHistoryLayerRef.current = group;
   }, [overlays.hk_geology_history, isZh]);
 
+  // Lazy-load Official CEDD 1:100,000 HK Geological Map JSON only when enabled
+  useEffect(() => {
+    if (overlays.hk_geology_map && !geologyMapData) {
+      fetch('./data/hk-geology-map.json?v=1')
+        .then((r) => r.json())
+        .then((d) => setGeologyMapData(d))
+        .catch((err) => console.error('Failed to load CEDD geology map:', err));
+    }
+  }, [overlays.hk_geology_map, geologyMapData]);
+
+  // Render Official CEDD 1:100,000 HK Geological Map (891 rock polygons, 389 fault lines, 5 major mines)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (geologyMapLayerRef.current) {
+      map.removeLayer(geologyMapLayerRef.current);
+      geologyMapLayerRef.current = null;
+    }
+    if (!overlays.hk_geology_map || !geologyMapData) return;
+
+    const group = L.layerGroup();
+
+    // 1. Bedrock & Superficial Polygons (891 official CEDD polygons)
+    const filteredFeatures = (geologyMapData.geology?.features || []).filter((f) => {
+      if (geoGroupFilter === 'all') return true;
+      const meta = resolveGeologyUnit(f.properties?.Geol_Type);
+      return meta.group === geoGroupFilter;
+    });
+
+    if (filteredFeatures.length > 0) {
+      const geoLayer = L.geoJSON(
+        { type: 'FeatureCollection', features: filteredFeatures },
+        {
+          pane: 'mtrTrackPane',
+          style: (feat) => {
+            const meta = resolveGeologyUnit(feat.properties?.Geol_Type);
+            return {
+              fillColor: meta.color,
+              color: meta.color,
+              weight: 0.7,
+              opacity: 0.65,
+              fillOpacity: 0.44,
+            };
+          },
+          onEachFeature: (feat, layer) => {
+            const meta = resolveGeologyUnit(feat.properties?.Geol_Type);
+            layer.bindPopup(
+              `<div style="max-width:270px">` +
+                `<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">` +
+                `<span style="background:${meta.color};color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:4px">${meta.code}</span>` +
+                `<span style="font-size:10px;font-weight:700;color:#475569">${isZh ? meta.eraZh : meta.eraEn}</span>` +
+                `</div>` +
+                `<div style="font-size:12.5px;font-weight:800;color:#0f172a;line-height:1.35">${isZh ? meta.nameZh : meta.nameEn}</div>` +
+                `<div style="font-size:10.8px;font-weight:700;color:#92400e;margin-top:3px">${isZh ? '岩性：' : 'Lithology: '}${isZh ? meta.rockZh : meta.rockEn}</div>` +
+                `<div style="font-size:11px;color:#475569;margin-top:4px;line-height:1.48">${meta.descZh}</div>` +
+                `<div style="font-size:9.5px;color:#94a3b8;margin-top:5px">${isZh ? '資料來源：土木工程拓展署 (CEDD) 1:100,000 官方地質圖' : 'Source: CEDD HKSAR 1:100,000 Geological Map'}</div>` +
+                `</div>`
+            );
+            layer.on('click', (e) => {
+              L.DomEvent.stopPropagation(e);
+              const c = e.latlng || layer.getBounds?.().getCenter?.();
+              onSelectPoiRef.current?.({
+                id: `cedd-${meta.code}`,
+                zh: `${meta.nameZh} (${meta.code})`,
+                en: `${meta.nameEn} (${meta.code})`,
+                lat: c?.lat || 22.32,
+                lng: c?.lng || 114.17,
+                desc: `${isZh ? meta.eraZh : meta.eraEn} · ${isZh ? meta.rockZh : meta.rockEn} — ${meta.descZh}`,
+                overlayKey: 'hk_geology_map',
+              });
+            });
+          },
+        }
+      );
+      geoLayer.addTo(group);
+    }
+
+    // 2. Official CEDD Faults & Thrust Faults (389 lines)
+    if (geoShowFaults && geologyMapData.faults?.features?.length) {
+      L.geoJSON(geologyMapData.faults, {
+        pane: 'mtrTrackPane',
+        style: (feat) => ({
+          color: feat.properties?.F_Type === 'T' ? '#7f1d1d' : '#991b1b',
+          weight: feat.properties?.F_Type === 'T' ? 2.2 : 1.5,
+          dashArray: feat.properties?.F_Type === 'T' ? '6 3' : '4 4',
+          opacity: 0.85,
+        }),
+        onEachFeature: (feat, layer) => {
+          const isThrust = feat.properties?.F_Type === 'T';
+          layer.bindPopup(
+            `<strong>${isThrust ? (isZh ? '逆斷層線 (Thrust Fault)' : 'Thrust Fault') : (isZh ? '地質斷層線 (Fault)' : 'Geological Fault')}</strong>` +
+              `<div style="font-size:11px;color:#475569;margin-top:3px">${isZh ? '香港土木工程拓展署 1:100,000 官方構造斷層線。香港斷層大多形成於中生代地殼構造運動，現已趨穩定。' : 'Official CEDD tectonic fault line (mostly Mesozoic, now largely inactive).'}</div>`
+          );
+        },
+      }).addTo(group);
+    }
+
+    // 3. Official CEDD 5 Major Historic Mines
+    (geologyMapData.mines?.features || []).forEach((mf) => {
+      const coords = mf.geometry?.coordinates;
+      const pt = Array.isArray(coords?.[0]) ? coords[0] : coords;
+      if (!pt || pt.length < 2) return;
+      const code = mf.properties?.M_Code || '';
+      const info = MINE_NAMES_ZH[code] || { zh: mf.properties?.MINERAL || '歷史礦場', en: mf.properties?.MINERAL || 'Historic Mine', noteZh: '' };
+      const icon = L.divIcon({
+        className: '',
+        html: buildVectorPinHtml({ type: 'geology', bg: '#0f172a', size: 24, label: isZh ? info.zh.slice(0, 5) : code }),
+        iconSize: [0, 0],
+        iconAnchor: [12, 12],
+      });
+      const m = L.marker([pt[1], pt[0]], { icon, pane: 'poiBadgePane', zIndexOffset: 410 });
+      m.bindPopup(
+        `<div style="max-width:250px">` +
+          `<div style="font-size:10px;font-weight:800;color:#b45309">${isZh ? 'CEDD 官方古礦場遺址' : 'CEDD Historic Mine'} · ${mf.properties?.MINERAL || ''}</div>` +
+          `<div style="font-size:12.5px;font-weight:800;color:#0f172a;margin-top:2px">${isZh ? info.zh : info.en}</div>` +
+          `<div style="font-size:11px;color:#475569;margin-top:4px;line-height:1.45">${info.noteZh}</div>` +
+          `</div>`
+      );
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          id: `mine-${code}`,
+          zh: info.zh,
+          en: info.en,
+          lat: pt[1],
+          lng: pt[0],
+          desc: info.noteZh,
+          overlayKey: 'hk_geology_map',
+        });
+      });
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    geologyMapLayerRef.current = group;
+  }, [overlays.hk_geology_map, geologyMapData, geoGroupFilter, geoShowFaults, isZh]);
+
+  // Auto-play timer for 1841–2026 Animated Historical Map Timelapse
+  useEffect(() => {
+    if (!overlays.hk_history_timelapse) {
+      setTimelapsePlaying(false);
+      return;
+    }
+    if (!timelapsePlaying) return;
+    const tid = setInterval(() => {
+      setTimelapseIdx((prev) => (prev + 1) % HK_HISTORY_ERAS.length);
+    }, 3400);
+    return () => clearInterval(tid);
+  }, [overlays.hk_history_timelapse, timelapsePlaying]);
+
+  // Render Animated 1841–2026 HK Historical Map Evolution (Cumulative Reclamations, 1941 War Fronts, Railways & Milestones)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (timelapseLayerRef.current) {
+      map.removeLayer(timelapseLayerRef.current);
+      timelapseLayerRef.current = null;
+    }
+    if (!overlays.hk_history_timelapse) return;
+
+    const era = HK_HISTORY_ERAS[timelapseIdx] || HK_HISTORY_ERAS[0];
+    const group = L.layerGroup();
+
+    // 1. Cumulative Reclamations (Past eras in cool cyan, current era's new reclamations highlighted in bright amber!)
+    for (let i = 0; i <= timelapseIdx; i++) {
+      const eItem = HK_HISTORY_ERAS[i];
+      const isCurrent = i === timelapseIdx;
+      (eItem.reclamations || []).forEach((rec) => {
+        const poly = L.polygon(rec.coords, {
+          pane: 'mtrTrackPane',
+          color: isCurrent ? '#ea580c' : '#0284c7',
+          weight: isCurrent ? 2.4 : 1.3,
+          dashArray: isCurrent ? '5 3' : undefined,
+          fillColor: isCurrent ? '#f59e0b' : '#38bdf8',
+          fillOpacity: isCurrent ? 0.48 : 0.25,
+        });
+        poly.bindPopup(
+          `<div style="max-width:240px">` +
+            `<div style="font-size:10px;font-weight:800;color:${isCurrent ? '#ea580c' : '#0284c7'}">${eItem.year} · ${isZh ? '歷史填海演變' : 'Historic Reclamation'}</div>` +
+            `<div style="font-size:12.5px;font-weight:800;color:#0f172a;margin-top:2px">${isZh ? rec.nameZh : rec.nameEn}</div>` +
+            `</div>`
+        );
+        poly.addTo(group);
+      });
+    }
+
+    // 2. Era Historical Lines (1860 Boundary St, 1910 KCR, 1941 Battle of HK Gin Drinkers Line & Invasion Arrows, MTR, HZMB)
+    (era.lines || []).forEach((ln) => {
+      const line = L.polyline(ln.coords, {
+        pane: 'mtrTrackPane',
+        color: ln.color || era.themeColor,
+        weight: ln.weight || 3.5,
+        dashArray: ln.dash || undefined,
+        opacity: 0.92,
+      });
+      line.bindPopup(`<strong>${era.year} · ${ln.nameZh}</strong>`);
+      line.addTo(group);
+    });
+
+    // 3. Era Milestone Vector SVG Markers
+    (era.markers || []).forEach((mk, mIdx) => {
+      const icon = L.divIcon({
+        className: '',
+        html: buildVectorPinHtml({
+          type: era.isWarEra ? 'accident' : 'history',
+          bg: mk.color || era.themeColor,
+          size: 26,
+          pulse: Boolean(era.isWarEra),
+          label: mk.zh.slice(0, 8),
+        }),
+        iconSize: [0, 0],
+        iconAnchor: [13, 13],
+      });
+      const m = L.marker([mk.lat, mk.lng], { icon, pane: 'poiBadgePane', zIndexOffset: 560 });
+      m.bindPopup(
+        `<div style="max-width:250px">` +
+          `<div style="font-size:10px;font-weight:800;color:${mk.color || era.themeColor}">${era.year} · ${isZh ? era.shortZh : era.shortEn}</div>` +
+          `<div style="font-size:12.5px;font-weight:800;color:#0f172a;margin-top:2px">${mk.zh}</div>` +
+          `<div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.45">${mk.noteZh}</div>` +
+          `</div>`
+      );
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          id: `tl-${era.idx}-${mIdx}`,
+          zh: `${era.year} ${mk.zh}`,
+          en: `${era.year} ${mk.zh}`,
+          lat: mk.lat,
+          lng: mk.lng,
+          desc: `${mk.noteZh}（${era.summaryZh}）`,
+          overlayKey: 'hk_history_timelapse',
+        });
+      });
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    timelapseLayerRef.current = group;
+
+    // Smooth animated fly-to for each historical era
+    if (era.center) {
+      map.flyTo(era.center, era.zoom || 12, { duration: 0.9 });
+    }
+  }, [overlays.hk_history_timelapse, timelapseIdx, isZh]);
+
   // Render HKO Live Weather Webcams (13 verified camera views)
   useEffect(() => {
     const map = mapRef.current;
@@ -5102,6 +5365,251 @@ export default function HKMapCanvas({
           )}
         </div>
       )}
+
+      {/* Floating Official CEDD 1:100,000 Geological Map Legend & Rock Filter */}
+      {overlays.hk_geology_map && (
+        <div
+          className="hud-card"
+          style={{
+            position: 'absolute',
+            left: 10,
+            bottom: overlays.hk_history_timelapse ? 168 : 26,
+            zIndex: 720,
+            maxWidth: 'min(360px, calc(100vw - 64px))',
+            padding: '8px 10px',
+            background: 'rgba(255,255,255,0.95)',
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 5 }}>
+            <span style={{ fontSize: 11, fontWeight: 800, color: '#0f172a' }}>
+              {isZh ? '香港官方地質圖（CEDD 1:100,000）' : 'Official HK Geological Map (CEDD)'}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <button
+                type="button"
+                className={`pill-btn ${geoShowFaults ? 'active' : ''}`}
+                onClick={() => setGeoShowFaults((v) => !v)}
+                style={{ fontSize: 9.8, padding: '1px 6px' }}
+              >
+                {isZh ? '斷層線' : 'Faults'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ padding: '1px 4px', minHeight: 20 }}
+                onClick={() => setOverlays((p) => ({ ...p, hk_geology_map: false }))}
+                aria-label="Close geology map"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setGeoGroupFilter('all')}
+              style={{
+                fontSize: 10,
+                fontWeight: 800,
+                padding: '2px 7px',
+                borderRadius: 999,
+                border: '1px solid #cbd5e1',
+                background: geoGroupFilter === 'all' ? '#0f172a' : '#f8fafc',
+                color: geoGroupFilter === 'all' ? '#ffffff' : '#334155',
+                cursor: 'pointer',
+              }}
+            >
+              {isZh ? '全部岩層 (891)' : 'All (891)'}
+            </button>
+            {GEOLOGY_GROUPS.map((g) => {
+              const act = geoGroupFilter === g.id;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGeoGroupFilter(act ? 'all' : g.id)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    border: `1.2px solid ${g.color}`,
+                    background: act ? g.color : `${g.color}16`,
+                    color: act ? '#ffffff' : '#0f172a',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span style={{ width: 7, height: 7, borderRadius: 999, background: act ? '#ffffff' : g.color }} />
+                  <span>{(isZh ? g.zh : g.en).split('（')[0]}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: 9.8, color: '#64748b', marginTop: 4 }}>
+            {isZh ? '點擊地圖上任何顏色岩層、紅色虛線斷層或古礦場查閱詳細地質簡介。' : 'Tap any rock polygon, dashed fault line, or historic mine for details.'}
+          </div>
+        </div>
+      )}
+
+      {/* Floating 1841–2026 Animated Historical Map Evolution Player */}
+      {overlays.hk_history_timelapse && (() => {
+        const era = HK_HISTORY_ERAS[timelapseIdx] || HK_HISTORY_ERAS[0];
+        return (
+          <div
+            className="hud-card"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              bottom: 14,
+              zIndex: 740,
+              width: 'min(480px, calc(100vw - 20px))',
+              padding: '9px 12px',
+              background: 'rgba(255,255,255,0.96)',
+              backdropFilter: 'blur(10px)',
+              borderColor: era.isWarEra ? '#dc2626' : '#cbd5e1',
+              boxShadow: '0 8px 26px rgba(15,23,42,0.2)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <span
+                  className="num"
+                  style={{
+                    background: era.themeColor,
+                    color: '#ffffff',
+                    fontWeight: 900,
+                    fontSize: 11.5,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {era.year}
+                </span>
+                <strong
+                  style={{
+                    fontSize: 12,
+                    color: '#0f172a',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {isZh ? era.titleZh : era.titleEn}
+                </strong>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ padding: '2px 5px', minHeight: 22, flexShrink: 0 }}
+                onClick={() => {
+                  setTimelapsePlaying(false);
+                  setOverlays((p) => ({ ...p, hk_history_timelapse: false }));
+                }}
+                aria-label="Close history timelapse"
+              >
+                <X size={13} />
+              </button>
+            </div>
+
+            <p style={{ fontSize: 11, color: '#334155', margin: '5px 0 7px', lineHeight: 1.45 }}>
+              {isZh ? era.summaryZh : era.summaryEn}
+            </p>
+
+            {/* Playback Controls + Timeline Scrubber */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                style={{
+                  padding: '4px 10px',
+                  fontSize: 11,
+                  gap: 4,
+                  background: timelapsePlaying ? '#dc2626' : '#0f172a',
+                  borderColor: timelapsePlaying ? '#dc2626' : '#0f172a',
+                  flexShrink: 0,
+                }}
+                onClick={() => setTimelapsePlaying((v) => !v)}
+              >
+                {timelapsePlaying ? <Pause size={12} /> : <Play size={12} />}
+                <span>{timelapsePlaying ? (isZh ? '暫停' : 'Pause') : (isZh ? '播放動畫' : 'Play')}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ padding: '4px 6px' }}
+                onClick={() => {
+                  setTimelapsePlaying(false);
+                  setTimelapseIdx((i) => (i - 1 + HK_HISTORY_ERAS.length) % HK_HISTORY_ERAS.length);
+                }}
+                aria-label="Previous era"
+              >
+                <SkipBack size={12} />
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={HK_HISTORY_ERAS.length - 1}
+                value={timelapseIdx}
+                onChange={(e) => {
+                  setTimelapsePlaying(false);
+                  setTimelapseIdx(Number(e.target.value));
+                }}
+                style={{ flex: 1, accentColor: era.themeColor, cursor: 'pointer' }}
+                aria-label="Historical era timeline"
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ padding: '4px 6px' }}
+                onClick={() => {
+                  setTimelapsePlaying(false);
+                  setTimelapseIdx((i) => (i + 1) % HK_HISTORY_ERAS.length);
+                }}
+                aria-label="Next era"
+              >
+                <SkipForward size={12} />
+              </button>
+            </div>
+
+            {/* Quick Era Year Chips */}
+            <div style={{ display: 'flex', gap: 4, overflowX: 'auto', scrollbarWidth: 'none', marginTop: 6, paddingBottom: 1 }}>
+              {HK_HISTORY_ERAS.map((eItem) => {
+                const active = eItem.idx === timelapseIdx;
+                return (
+                  <button
+                    key={eItem.year}
+                    type="button"
+                    onClick={() => {
+                      setTimelapsePlaying(false);
+                      setTimelapseIdx(eItem.idx);
+                    }}
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 800,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      border: `1px solid ${active ? eItem.themeColor : '#e2e8f0'}`,
+                      background: active ? eItem.themeColor : '#f8fafc',
+                      color: active ? '#ffffff' : eItem.isWarEra ? '#dc2626' : '#475569',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isZh ? eItem.shortZh : eItem.shortEn}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

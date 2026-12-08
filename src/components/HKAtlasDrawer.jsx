@@ -135,6 +135,30 @@ export default function HKAtlasDrawer({
               <button
                 type="button"
                 className="btn btn-primary"
+                style={{ width: '100%', justifyContent: 'center', gap: 6, background: '#ea580c', borderColor: '#ea580c' }}
+                onClick={() => {
+                  onEnableExtraLayers?.(['hk_geology_map']);
+                  onClose?.();
+                }}
+              >
+                <Mountain size={14} />
+                <span>{isZh ? '開啟官方 1:100,000 香港地質地圖（891 岩層＋斷層）' : 'Open Official CEDD 1:100k Geological Map'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ width: '100%', justifyContent: 'center', gap: 6, background: '#4f46e5', borderColor: '#4f46e5' }}
+                onClick={() => {
+                  onEnableExtraLayers?.(['hk_history_timelapse']);
+                  onClose?.();
+                }}
+              >
+                <Clock size={14} />
+                <span>{isZh ? '播放 1841–2026 歷史今昔地圖動畫（含 1941 戰爭）' : 'Play 1841–2026 Animated History Map'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
                 style={{ width: '100%', justifyContent: 'center', gap: 6 }}
                 onClick={() => onEnableGeoLayer?.()}
               >

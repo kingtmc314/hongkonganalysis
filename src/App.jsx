@@ -108,6 +108,8 @@ export default function App() {
     hk_peaks: false,
     hk_attractions: false,
     hk_geology_history: false,
+    hk_geology_map: false,
+    hk_history_timelapse: false,
     bbq_sites: false,
   });
 
