@@ -21,6 +21,7 @@ import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
 import SopcWaitingDrawer from './components/SopcWaitingDrawer';
 import TopBar from './components/TopBar';
+import TransferBoardDrawer from './components/TransferBoardDrawer';
 import TunnelsBridgesDrawer from './components/TunnelsBridgesDrawer';
 import WeatherForecastDrawer from './components/WeatherForecastDrawer';
 import { APP_VERSION } from './data/changelogData';
@@ -188,6 +189,7 @@ export default function App() {
   const [alertsTab, setAlertsTab] = useState('news');
   const [showEventsDrawer, setShowEventsDrawer] = useState(false);
   const [showAtlasDrawer, setShowAtlasDrawer] = useState(false);
+  const [showTransferDrawer, setShowTransferDrawer] = useState(false);
   const [showTunnelsDrawer, setShowTunnelsDrawer] = useState(false);
   const [showSopcDrawer, setShowSopcDrawer] = useState(false);
   const [sopcInitSpec, setSopcInitSpec] = useState('med');
@@ -561,6 +563,7 @@ export default function App() {
     setShowAlertsDrawer(false);
     setShowEventsDrawer(false);
     setShowAtlasDrawer(false);
+    setShowTransferDrawer(false);
     setShowTunnelsDrawer(false);
     setShowSopcDrawer(false);
   }, []);
@@ -778,6 +781,15 @@ export default function App() {
     }
     setActiveView('map');
   }, [showAtlasDrawer, closeAllDrawers]);
+
+  const handleOpenTransferDrawer = useCallback(() => {
+    const next = !showTransferDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowTransferDrawer(true);
+    }
+    setActiveView('map');
+  }, [showTransferDrawer, closeAllDrawers]);
 
   const handleFocusEvent = useCallback((ev) => {
     if (!ev) return;
@@ -1273,6 +1285,8 @@ export default function App() {
     ? 'events'
     : showAtlasDrawer
     ? 'atlas'
+    : showTransferDrawer
+    ? 'transfer'
     : showTunnelsDrawer
     ? 'tunnels'
     : showSopcDrawer
@@ -1318,6 +1332,7 @@ export default function App() {
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
         onOpenEventsDrawer={handleOpenEventsDrawer}
         onOpenAtlasDrawer={handleOpenAtlasDrawer}
+        onOpenTransferDrawer={handleOpenTransferDrawer}
         onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
         onOpenSopcDrawer={() => handleOpenSopcDrawer('med', 'all')}
         onOpenRouteSearch={handleOpenRouteSearch}
@@ -1513,7 +1528,10 @@ export default function App() {
             onSelectMtrStation={handleSelectMtrStation}
             onSelectPoi={handleSelectPoi}
             poiExpanded={poiExpanded}
-            onExpandPoi={() => setPoiExpanded(true)}
+            onExpandPoi={() => {
+              setSidebarOpen(false);
+              setPoiExpanded(true);
+            }}
             flyTarget={flyTarget}
           />
 
@@ -1616,6 +1634,21 @@ export default function App() {
                 });
               }}
               onClose={() => setShowAtlasDrawer(false)}
+            />
+          )}
+
+          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && showTransferDrawer && (
+            <TransferBoardDrawer
+              lang={lang}
+              onSelectMtrStation={(code) => {
+                setShowTransferDrawer(false);
+                handleSelectMtrStation(code);
+              }}
+              onFocusHub={(lat, lng) => {
+                setOverlays((p) => ({ ...p, mtr: true }));
+                setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
+              }}
+              onClose={() => setShowTransferDrawer(false)}
             />
           )}
 

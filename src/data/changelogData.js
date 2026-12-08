@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.2.1';
-export const APP_RELEASE_DATE = '2026-12-07';
+export const APP_VERSION = 'v4.2.2';
+export const APP_RELEASE_DATE = '2026-12-08';
 
 export const CHANGELOG_RELEASES = [
   {
+    version: 'v4.2.2',
+    date: '2026-12-08',
+    latest: true,
+    titleZh: '新增「轉乘看板（21 大樞紐實時發車表）」＋ 修復手機彈窗「詳情 ›」無法點擊問題',
+    titleEn: 'New 21-Hub HK Live Multi-Modal Transfer Board + Mobile Popup Details Tap Fix',
+    highlightsZh: '兩大核心升級：(1) 全新「轉乘看板」整合全港 21 大轉乘樞紐（金鐘4線、中環/香港站、尖沙咀/尖東、西九/九龍/柯士甸、紅磡、美孚、南昌、元朗/天水圍/兆康/屯門屯馬＋輕鐵聯運等），以極簡色條、月台、方向、預計時間與即時倒數一目了然展示所有轉乘列車；(2) 徹底修復 iOS/Android 手機點擊地圖彈窗「詳情 ›」無反應及實時車輛標示無法展開詳情的問題！',
+    highlightsEn: 'Two major upgrades: (1) New 21-Hub HK Live Transfer Departure Board unifying MTR + walking-interchange partner stations + Light Rail live departures chronologically with line colors, platform pills, walk times, and live countdowns; (2) Fixed mobile iOS/Android touch propagation on popup "Details ›" button and enabled Details expansion for live vehicle markers.',
+    items: [
+      {
+        type: 'feature',
+        zh: '全港 21 大轉乘樞紐實時看板：串聯港鐵官方 Next Train API 與輕鐵實時到站 API（支援元朗／天水圍／兆康／屯門輕鐵聯運及中環↔香港／尖沙咀↔尖東步行轉乘時間），每 30 秒自動刷新。',
+        en: '21-hub real-time transfer departure board uniting official MTR + Light Rail APIs with platform badges, walking times, and 30s auto-refresh.',
+      },
+      {
+        type: 'fix',
+        zh: '修復手機按不到地圖彈窗「詳情 ›」按鈕：於彈窗底部停用 Leaflet 事件攔截、綁定觸控 `touchend` + `click` 防重覆觸發，並補齊實時車輛標示的詳情資料。',
+        en: 'Fixed mobile tap handling on Leaflet popup Details button (disableClickPropagation + touchend/click) and wired live vehicle markers to PoiDetailDrawer.',
+      },
+    ],
+  },
+  {
     version: 'v4.2.1',
     date: '2026-12-07',
-    latest: true,
+    latest: false,
     titleZh: '新增全港地質、歷史年表、18大古蹟文物與十八區簡介全覽',
     titleEn: 'Hong Kong Overview, Geology (12 Zones), Heritage Monuments (18) & History Timeline (10 Eras)',
     highlightsZh: '全新「香港全覽（地質・古蹟・歷史・簡介）」專區及地圖圖層：(1) 涵蓋香港 4 億年地質演變（萬宜東壩六角岩柱、東平洲、赤洲紅層、黃竹角咀鬼手岩、馬屎洲、維港花崗岩盆地等 12 大地質區）；(2) 精選 18 大法定古蹟及歷史建築（大館、文武廟、藍屋、李鄭屋漢墓、九龍寨城、屏山文物徑、三棟屋、東涌炮台、大澳水鄉等）並可一鍵展開全港 174 項法定古蹟與 306 個景點；(3) 6,000 年歷史年表＋全部 18 區及三大區域專屬地質與歷史簡介！',

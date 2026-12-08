@@ -62,6 +62,7 @@ export default function TopBar({
   onOpenAirportDrawer,
   onOpenBorderDrawer,
   onOpenAtlasDrawer,
+  onOpenTransferDrawer,
   onOpenChangelog,
   hasUnreadVersion,
 }) {
@@ -499,6 +500,25 @@ export default function TopBar({
               : '—'}
           </span>
         </button>
+
+        {onOpenTransferDrawer && (
+          <button
+            type="button"
+            className="kpi-chip"
+            onClick={() => runNavAction(onOpenTransferDrawer)}
+            title={isZh ? '打開全港 21 大轉乘樞紐實時發車看板（港鐵＋輕鐵聯運）' : 'Open 21 HK Transfer Hubs Live Departure Board'}
+            style={
+              activeDrawer === 'transfer'
+                ? { borderColor: '#0b5cab', background: '#eff6ff', boxShadow: '0 0 0 1px #0b5cab' }
+                : undefined
+            }
+          >
+            <span className="kpi-label">{isZh ? '轉乘看板' : 'Transfer'}</span>
+            <span className="kpi-value num" style={{ color: '#0b5cab' }}>
+              {isZh ? '21樞紐' : '21 Hubs'}
+            </span>
+          </button>
+        )}
 
         <button
           type="button"

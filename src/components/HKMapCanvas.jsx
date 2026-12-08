@@ -530,12 +530,21 @@ export default function HKMapCanvas({
       btn.type = 'button';
       btn.className = 'hk-popup-detail-btn';
       btn.textContent = isZhRef.current ? '詳情 ›' : 'Details ›';
-      btn.addEventListener('click', (ev) => {
+      btn.style.touchAction = 'manipulation';
+      L.DomEvent.disableClickPropagation(footer);
+      L.DomEvent.disableScrollPropagation(footer);
+      let lastFire = 0;
+      const fireExpand = (ev) => {
+        const now = Date.now();
+        if (now - lastFire < 350) return;
+        lastFire = now;
         ev.preventDefault();
         ev.stopPropagation();
         map.closePopup();
         onExpandPoiRef.current?.();
-      });
+      };
+      btn.addEventListener('touchend', fireExpand, { passive: false });
+      btn.addEventListener('click', fireExpand);
       footer.appendChild(btn);
       contentEl.appendChild(footer);
     };
@@ -3744,6 +3753,20 @@ export default function HKMapCanvas({
         m.bindPopup(`<strong>${v.label || v.route}</strong>${v.dest ? `<div style="font-size:11px;color:#475569">→ ${v.dest}</div>` : ''}<div style="font-size:10px;color:#64748b">${isZh ? '根據官方實時到站推算位置' : 'Estimated position from live ETAs'}</div>`);
         m.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
+          onSelectPoiRef.current?.({
+            id: v.id,
+            zh: v.label || v.route || '實時車輛',
+            en: v.label || v.route || 'Live Vehicle',
+            lat: v.lat,
+            lng: v.lng,
+            route: v.route,
+            dest: v.dest,
+            mode: v.mode,
+            desc: v.dest
+              ? (isZh ? `往 ${v.dest} · 根據官方實時到站推算位置` : `To ${v.dest} · Estimated from live ETAs`)
+              : (isZh ? '根據官方實時到站推算位置' : 'Estimated position from live ETAs'),
+            overlayKey: 'live_vehicles',
+          });
         });
         m.addTo(group);
         markerMap.set(v.id, m);
