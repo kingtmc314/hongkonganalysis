@@ -3452,14 +3452,14 @@ export default function HKMapCanvas({
   // Lazy-load Official CEDD 1:100,000 HK Geological Map JSON only when enabled
   useEffect(() => {
     if (overlays.hk_geology_map && !geologyMapData) {
-      fetch('./data/hk-geology-map.json?v=1')
+      fetch('./data/hk-geology-map.json?v=2')
         .then((r) => r.json())
         .then((d) => setGeologyMapData(d))
         .catch((err) => console.error('Failed to load CEDD geology map:', err));
     }
   }, [overlays.hk_geology_map, geologyMapData]);
 
-  // Render Official CEDD 1:100,000 HK Geological Map (891 rock polygons, 389 fault lines, 5 major mines)
+  // Render Official CEDD 1:100,000 HK Geological Map (891 rock polygons + 6 post-2000 reclamations, 389 fault lines, 5 major mines)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -3471,7 +3471,7 @@ export default function HKMapCanvas({
 
     const group = L.layerGroup();
 
-    // 1. Bedrock & Superficial Polygons (891 official CEDD polygons)
+    // 1. Bedrock & Superficial Polygons (897 polygons including post-2000 reclamations)
     const filteredFeatures = (geologyMapData.geology?.features || []).filter((f) => {
       if (geoGroupFilter === 'all') return true;
       const meta = resolveGeologyUnit(f.properties?.Geol_Type);
@@ -3488,13 +3488,14 @@ export default function HKMapCanvas({
             return {
               fillColor: meta.color,
               color: meta.color,
-              weight: 0.7,
-              opacity: 0.65,
+              weight: 0.4,
+              opacity: 0.4,
               fillOpacity: 0.44,
             };
           },
           onEachFeature: (feat, layer) => {
             const meta = resolveGeologyUnit(feat.properties?.Geol_Type);
+            const areaNote = feat.properties?.Area_Zh ? `<div style="font-size:11px;font-weight:800;color:#0b5cab;margin-top:2px">${feat.properties.Area_Zh}</div>` : '';
             layer.bindPopup(
               `<div style="max-width:270px">` +
                 `<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">` +
@@ -3502,6 +3503,7 @@ export default function HKMapCanvas({
                 `<span style="font-size:10px;font-weight:700;color:#475569">${isZh ? meta.eraZh : meta.eraEn}</span>` +
                 `</div>` +
                 `<div style="font-size:12.5px;font-weight:800;color:#0f172a;line-height:1.35">${isZh ? meta.nameZh : meta.nameEn}</div>` +
+                areaNote +
                 `<div style="font-size:10.8px;font-weight:700;color:#92400e;margin-top:3px">${isZh ? '岩性：' : 'Lithology: '}${isZh ? meta.rockZh : meta.rockEn}</div>` +
                 `<div style="font-size:11px;color:#475569;margin-top:4px;line-height:1.48">${meta.descZh}</div>` +
                 `<div style="font-size:9.5px;color:#94a3b8;margin-top:5px">${isZh ? '資料來源：土木工程拓展署 (CEDD) 1:100,000 官方地質圖' : 'Source: CEDD HKSAR 1:100,000 Geological Map'}</div>` +

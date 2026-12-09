@@ -1,11 +1,27 @@
-export const APP_VERSION = 'v4.3.0';
+export const APP_VERSION = 'v4.3.1';
 export const APP_RELEASE_DATE = '2026-12-08';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.3.0',
+    version: 'v4.3.1',
     date: '2026-12-08',
     latest: true,
+    titleZh: '補全 2000 年後大型填海地質分區（竹篙灣迪士尼、三跑、港珠澳口岸島、東涌東、中環灣仔及屯赤人工島）',
+    titleEn: 'Supplemented Post-2000 Modern Reclamations on HK Geological Map (Penny’s Bay, 3-Runway, HZMB, Tung Chung East)',
+    highlightsZh: '由於 CEDD 1:100,000 官方地質圖於 2000 年測繪，現補齊全部 6 處 2000 年後大型填海土地（`R_POST2000` 現代人工填土），涵蓋竹篙灣香港迪士尼樂園、機場三跑道系統、港珠澳大橋人工島、東涌東、中環灣仔繞道海濱及屯赤連接路北面人工島，並柔化岩層邊界線條。',
+    highlightsEn: 'Filled the 6 major post-2000 Hong Kong reclamations missing from CEDD’s year-2000 1:100,000 geological survey (Penny’s Bay Disneyland, HKIA 3-Runway, HZMB Island, Tung Chung East, Central–Wan Chai Phase III, and TM-CLKL) under R_POST2000.',
+    items: [
+      {
+        type: 'fix',
+        zh: '補齊竹篙灣迪士尼、機場三跑、港珠澳口岸島、東涌東等 6 大 2000 年後填海地質分區（共 897 個多邊形），不再出現空白未分類陸地。',
+        en: 'Added 6 post-2000 reclamation polygons (897 total geological polygons) eliminating unclassified land gaps.',
+      },
+    ],
+  },
+  {
+    version: 'v4.3.0',
+    date: '2026-12-08',
+    latest: false,
     titleZh: '全新「官方 1:100,000 香港地質地圖（CEDD）」＋「1841–2026 香港歷史今昔動畫地圖（含 1941 戰爭防線）」',
     titleEn: 'Official CEDD 1:100,000 HK Geological Map + Animated 1841–2026 Historical Evolution Map (incl. 1941 Battle of HK)',
     highlightsZh: '兩大重量級地理歷史圖層：(1) 直接載入土木工程拓展署（CEDD）官方 1:100,000 香港地質圖（891 個基岩及填海多邊形、51 種官方岩層編碼中英詳細岩性簡介、389 條斷層線、5 大古礦場），支援按 7 大岩類篩選及點擊任何岩層查閱年代與成因；(2) 全新「1841–2026 香港歷史今昔動畫地圖」，支援自動播放與時間軸拖曳，動態展示開埠填海擴張、1860 界限街、1898 新界、1941 香港保衛戰醉酒灣防線與日軍進攻路線、啟德至赤鱲角機場變遷、三跑與北部都會區！',
