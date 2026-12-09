@@ -3452,7 +3452,7 @@ export default function HKMapCanvas({
   // Lazy-load Official CEDD 1:100,000 HK Geological Map JSON only when enabled
   useEffect(() => {
     if (overlays.hk_geology_map && !geologyMapData) {
-      fetch('./data/hk-geology-map.json?v=2')
+      fetch('./data/hk-geology-map.json?v=3')
         .then((r) => r.json())
         .then((d) => setGeologyMapData(d))
         .catch((err) => console.error('Failed to load CEDD geology map:', err));

@@ -1,11 +1,27 @@
-export const APP_VERSION = 'v4.3.1';
+export const APP_VERSION = 'v4.3.2';
 export const APP_RELEASE_DATE = '2026-12-08';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.3.1',
+    version: 'v4.3.2',
     date: '2026-12-08',
     latest: true,
+    titleZh: '以地政總署最新海岸線自動運算補齊全港 45 處未分類填海區（嚴絲合縫對齊現代岸線）',
+    titleEn: 'Exact 2025 LandsD Coastline Subtraction Auto-Fill for All 45 Modern Reclamations (936 Total Polygons)',
+    highlightsZh: '直接以地政總署最新官方水體／海岸線多邊形扣減 CEDD 2000 年 891 個地質岩層，自動計算並嚴絲合縫填滿全港 45 處空白填海土地（機場三跑 644 公頃、竹篙灣迪士尼 260 公頃、港珠澳口岸島 189 公頃、東涌東 141 公頃、青衣九號碼頭 121 公頃、將軍澳 137 區 102 公頃、落馬洲河套區 89 公頃、白石角科學園 66 公頃、日出康城 52 公頃、中環灣仔及南丫發電廠等），總計 936 個精準多邊形！',
+    highlightsEn: 'Computed exact geometric difference (2025 LandsD modern HK land coastline minus CEDD 2000 891 geological polygons) to seamlessly fill all 45 post-2000 reclamations with exact shoreline edges and calculated hectare areas (936 total polygons).',
+    items: [
+      {
+        type: 'feature',
+        zh: '全港 45 處未分類空白陸地按官方最新海岸線自動生成「現代填海造地」多邊形並標註實測面積（公頃），零遺漏、零縫隙。',
+        en: 'All 45 unclassified modern coastal reclamations automatically generated to exact 2025 LandsD shoreline geometry with computed hectare areas.',
+      },
+    ],
+  },
+  {
+    version: 'v4.3.1',
+    date: '2026-12-08',
+    latest: false,
     titleZh: '補全 2000 年後大型填海地質分區（竹篙灣迪士尼、三跑、港珠澳口岸島、東涌東、中環灣仔及屯赤人工島）',
     titleEn: 'Supplemented Post-2000 Modern Reclamations on HK Geological Map (Penny’s Bay, 3-Runway, HZMB, Tung Chung East)',
     highlightsZh: '由於 CEDD 1:100,000 官方地質圖於 2000 年測繪，現補齊全部 6 處 2000 年後大型填海土地（`R_POST2000` 現代人工填土），涵蓋竹篙灣香港迪士尼樂園、機場三跑道系統、港珠澳大橋人工島、東涌東、中環灣仔繞道海濱及屯赤連接路北面人工島，並柔化岩層邊界線條。',
