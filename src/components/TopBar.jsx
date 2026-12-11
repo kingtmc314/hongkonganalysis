@@ -65,6 +65,7 @@ export default function TopBar({
   onOpenTransferDrawer,
   onOpenLifeMarketDrawer,
   onOpenEnvSimDrawer,
+  onOpenPropertyInsightDrawer,
   onOpenChangelog,
   hasUnreadVersion,
 }) {
@@ -324,7 +325,17 @@ export default function TopBar({
                     className={`nav-dropdown-item ${activeDrawer === 'envsim' ? 'active' : ''}`}
                     onClick={() => runNavAction(onOpenEnvSimDrawer)}
                   >
-                    <span>🧭 {isZh ? '日照時間 · 風向模擬 · 香港風水' : 'Solar Daylight · Wind Flow · Feng Shui'}</span>
+                    <span>🧭 {isZh ? 'EMSD太陽能 · 實時風場/天氣圖 · 風水' : 'EMSD Solar · Live Wind/Radar · Feng Shui'}</span>
+                    <span className="nav-dropdown-badge on">NEW</span>
+                  </button>
+                )}
+                {onOpenPropertyInsightDrawer && (
+                  <button
+                    type="button"
+                    className={`nav-dropdown-item ${activeDrawer === 'property' ? 'active' : ''}`}
+                    onClick={() => runNavAction(() => onOpenPropertyInsightDrawer('sunlight'))}
+                  >
+                    <span>🏢 {isZh ? '睇樓逐層日照 · 落訂前查核 · 居屋價' : 'Unit Sunlight · Address Check · HOS'}</span>
                     <span className="nav-dropdown-badge on">NEW</span>
                   </button>
                 )}

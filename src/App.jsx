@@ -18,6 +18,7 @@ import LifeMarketDrawer from './components/LifeMarketDrawer';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import PoiDetailDrawer from './components/PoiDetailDrawer';
+import PropertyInsightDrawer from './components/PropertyInsightDrawer';
 import RouteSearchDrawer from './components/RouteSearchDrawer';
 import SmartFinderView from './components/SmartFinderView';
 import SmartRunningDrawer from './components/SmartRunningDrawer';
@@ -214,6 +215,8 @@ export default function App() {
   });
   const [solarDrawMode, setSolarDrawMode] = useState(false);
   const [solarPolygon, setSolarPolygon] = useState([]);
+  const [showPropertyInsightDrawer, setShowPropertyInsightDrawer] = useState(false);
+  const [propertyInsightTab, setPropertyInsightTab] = useState('sunlight');
   const [activeRouteOverlay, setActiveRouteOverlay] = useState(null);
   const [requestedRoute, setRequestedRoute] = useState(null);
   const [routeReturnContext, setRouteReturnContext] = useState(null);
@@ -588,6 +591,8 @@ export default function App() {
     setShowSopcDrawer(false);
     setShowLifeMarketDrawer(false);
     setShowEnvSimDrawer(false);
+    setShowPropertyInsightDrawer(false);
+    setSolarDrawMode(false);
   }, []);
 
   const handleSelectEntity = useCallback((entity) => {
@@ -831,6 +836,16 @@ export default function App() {
     }
     setActiveView('map');
   }, [showEnvSimDrawer, closeAllDrawers]);
+
+  const handleOpenPropertyInsightDrawer = useCallback((tab = 'sunlight') => {
+    const next = !(showPropertyInsightDrawer && propertyInsightTab === tab);
+    closeAllDrawers();
+    if (next) {
+      setPropertyInsightTab(tab);
+      setShowPropertyInsightDrawer(true);
+    }
+    setActiveView('map');
+  }, [showPropertyInsightDrawer, propertyInsightTab, closeAllDrawers]);
 
   const handleFocusEvent = useCallback((ev) => {
     if (!ev) return;
@@ -1338,6 +1353,8 @@ export default function App() {
     ? 'lifemarket'
     : showEnvSimDrawer
     ? 'envsim'
+    : showPropertyInsightDrawer
+    ? 'property'
     : showBorderDrawer
     ? 'border'
     : showAirportDrawer
@@ -1382,6 +1399,7 @@ export default function App() {
         onOpenTransferDrawer={handleOpenTransferDrawer}
         onOpenLifeMarketDrawer={handleOpenLifeMarketDrawer}
         onOpenEnvSimDrawer={handleOpenEnvSimDrawer}
+        onOpenPropertyInsightDrawer={handleOpenPropertyInsightDrawer}
         onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
         onOpenSopcDrawer={(spec = 'med', cluster = 'all') => handleOpenSopcDrawer(spec, cluster)}
         onOpenRouteSearch={handleOpenRouteSearch}
@@ -1454,6 +1472,7 @@ export default function App() {
             onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
             onOpenLifeMarketDrawer={handleOpenLifeMarketDrawer}
             onOpenEnvSimDrawer={handleOpenEnvSimDrawer}
+            onOpenPropertyInsightDrawer={handleOpenPropertyInsightDrawer}
             onOpenChangelog={handleOpenChangelog}
             eventsData={eventsData}
             eventCatFilter={eventCatFilter}
@@ -1769,6 +1788,28 @@ export default function App() {
                   setSolarDrawMode(false);
                   setShowEnvSimDrawer(false);
                 }}
+              />
+            </ErrorBoundary>
+          )}
+
+          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && !showLifeMarketDrawer && !showEnvSimDrawer && showPropertyInsightDrawer && (
+            <ErrorBoundary resetKey="property" onClose={() => setShowPropertyInsightDrawer(false)}>
+              <PropertyInsightDrawer
+                lang={lang}
+                initialTab={propertyInsightTab}
+                onFocusMap={(lat, lng, zoom = 16) => {
+                  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                    setFlyTarget({ center: [lat, lng], zoom, ts: Date.now() });
+                  }
+                }}
+                onSyncSolarMap={(lat, lng, dStr) => {
+                  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                    setEnvSimConfig((prev) => ({ ...prev, lat, lng, dateStr: dStr || prev.dateStr }));
+                    setOverlays((p) => ({ ...p, wind_sun_fengshui: true }));
+                    setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
+                  }
+                }}
+                onClose={() => setShowPropertyInsightDrawer(false)}
               />
             </ErrorBoundary>
           )}

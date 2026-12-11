@@ -193,6 +193,7 @@ export default function LeftControlPanel({
   onOpenSopcDrawer,
   onOpenLifeMarketDrawer,
   onOpenEnvSimDrawer,
+  onOpenPropertyInsightDrawer,
   onOpenChangelog,
   sopcData,
   protectedAreasGeo,
@@ -1376,6 +1377,32 @@ export default function LeftControlPanel({
                   {isZh
                     ? '香港簡介・地質・古蹟文物與歷史年表 (40)'
                     : 'HK Overview, Geology, Heritage & History (40)'}
+                </span>
+              </button>
+            )}
+            {activeHub === 'places' && onOpenPropertyInsightDrawer && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  width: '100%',
+                  justifyContent: 'center',
+                  marginBottom: 4,
+                  background: '#eff6ff',
+                  borderColor: '#3b82f6',
+                  color: '#1d4ed8',
+                  fontWeight: 800,
+                }}
+                onClick={() => {
+                  onOpenPropertyInsightDrawer('sunlight');
+                  onCloseSidebar();
+                }}
+              >
+                <span>🏢</span>
+                <span>
+                  {isZh
+                    ? '睇樓逐層日照 · 落訂前查核 · 居屋價'
+                    : 'Unit Sunlight · Address Check · HOS Prices'}
                 </span>
               </button>
             )}

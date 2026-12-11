@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.5.0';
+export const APP_VERSION = 'v4.6.0';
 export const APP_RELEASE_DATE = '2026-12-11';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.5.0',
+    version: 'v4.6.0',
     date: '2026-12-11',
     latest: true,
+    titleZh: '睇樓前逐層日照／西斜分析 · 落訂前地址背景查核與大廈對比 · 居屋／綠置居成交價（全免費無限查）',
+    titleEn: 'KongInsight-Style Unit Floor Sunlight & West-Sun Analyzer · Pre-Purchase Address Check · HOS/GSH Price Explorer',
+    highlightsZh: '全面整合 KongInsight 核心置業分析功能（完全免費、免登入、無次數限制）：① 單位逐層座向日照報告（輸入任何香港地址、樓層 1–60 樓、8 方位窗向及對面鄰廈遮擋，即時輸出今日直射日照時數、06:00–18:00 逐時段日照時間條、夏天 6–9 月西斜評級、冬至 vs 夏至對比及全年 12 個月直射日照圖表）；② 落訂前地址背景查核（最近港鐵站、校網、法團、樓齡、直連屋宇署百樓圖網／地政總署 3D 實景／城規會 OZP，支援 3 幢大廈並排對比）；③ 2019–2024 居屋／綠置居首次出售價、折扣率及呎價一鍵地圖定位查詢。',
+    highlightsEn: 'Integrated KongInsight-style property intelligence (100% free & unlimited): (1) Floor-by-floor unit window sunlight & summer west-sun report with 06:00–18:00 timeline, solstice comparison & 12-month chart; (2) Pre-purchase address due-diligence checklist (MTR distance, school net, OC, BD/LandsD 3D/OZP direct links & 3-building side-by-side compare); (3) 2019–2024 HOS/GSH first-sale price & psf explorer with map focus.',
+    items: [
+      {
+        type: 'feature',
+        zh: '單位逐層日照與西斜報告：串接地政總署 ALS 實時搜尋全港地址，選擇樓層、窗戶座向與鄰廈遮擋，自動計算今日直射陽光時段、夏季西斜強度、冬至／夏至及全年 12 個月日照變化，並可一鍵同步至地圖太陽射線。',
+        en: 'Unit floor-by-floor window sunlight & west-sun analyzer powered by LandsD ALS address lookup and NOAA solar geometry.',
+      },
+      {
+        type: 'feature',
+        zh: '落訂前地址查核及 3 幢大廈並排對比：自動檢視最近港鐵站距離、校網、法團、直達屋宇署命令／地政總署 3D 實景模型／城規會 OZP，並附設「公開數據查唔到事項」提醒（土地查冊、批准圖則、公契 DMC）。',
+        en: 'Pre-purchase due-diligence card with 3-building side-by-side comparison and direct official BD, LandsD 3D & TPB OZP links.',
+      },
+      {
+        type: 'feature',
+        zh: '居屋／綠置居成交價查詢：收錄啟盈苑、兆湖苑、啟悅苑、朗天苑、安秀苑、麗玥苑等 16 個熱門資助房屋首次出售價、折扣率、呎價及地圖定位。',
+        en: 'HOS & GSH first-sale price, discount & psf explorer across 16 major HA estates with 1-tap map focus.',
+      },
+    ],
+  },
+  {
+    version: 'v4.5.0',
+    date: '2026-12-11',
+    latest: false,
     titleZh: '完整 EMSD 香港太陽能圖 · 實時太陽光照射位置 · 天文台 30 站實時風力場及天氣雷達圖 · 2026 綠在區區實時同步 · 啟德體育園全港盛事',
     titleEn: 'Full EMSD HK Solar Map · Live Sunlight Beam · HKO 30-Station Wind Field & Radar · 2026 EPD GREEN@COMMUNITY Sync · Kai Tak Sports Park Events',
     highlightsZh: '四大重量級升級：① 完整內置機電工程署「香港太陽能圖 (solarmap.emsd.gov.hk)」全套功能（衛星正射底圖、地圖繪畫天台多邊形實測面積、0°–40°傾角與 8 方位朝向、12 個月發電圖、中電／港燈上網電價 HK$4/$3/$2.5 及回本期計算機）；② 地圖顯示香港實時太陽光照射扇區、太陽方位仰角及樓宇投影區；③ 新增「天文台 30 站實時風力場 (IDW 流場向量＋陣風)」與「實時天氣圖＋多普勒降雨雷達動畫」圖層；④ 同步環保署 2026 最新官方「綠在區區」名單（清除已結業／舊名便利點並以政府 ALS 重新定位新址），及於全港大型活動加入啟德體育園（主場館／體藝館）與全港跨年／馬拉松／工展會／Art Basel 等 459 項盛事！',
