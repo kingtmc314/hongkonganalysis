@@ -63,6 +63,8 @@ export default function TopBar({
   onOpenBorderDrawer,
   onOpenAtlasDrawer,
   onOpenTransferDrawer,
+  onOpenLifeMarketDrawer,
+  onOpenEnvSimDrawer,
   onOpenChangelog,
   hasUnreadVersion,
 }) {
@@ -253,7 +255,7 @@ export default function TopBar({
                   className={`nav-dropdown-item ${activeDrawer === 'tunnels' ? 'active' : ''}`}
                   onClick={() => runNavAction(onOpenTunnelsDrawer)}
                 >
-                  <span>🌉 {isZh ? '全港隧道及行車大橋 (27 · 收費/車流)' : 'Tunnels & Bridges (27 · Tolls/Flow)'}</span>
+                  <span>🌉 {isZh ? '隧道、大橋及公路幹線 (66段 · 收費/車流)' : 'Tunnels, Bridges & Highways (66 · Flow)'}</span>
                   <span className="nav-dropdown-badge on">LIVE</span>
                 </button>
                 <button
@@ -306,6 +308,36 @@ export default function TopBar({
                   <span>🌦️ {isZh ? '9 天天氣預報 / 潮汐 / 鏡頭' : '9-Day Forecast & Cams'}</span>
                   {warningCount > 0 && <span className="nav-dropdown-badge alert">⚠️ {warningCount}</span>}
                 </button>
+                {onOpenLifeMarketDrawer && (
+                  <button
+                    type="button"
+                    className={`nav-dropdown-item ${activeDrawer === 'lifemarket' ? 'active' : ''}`}
+                    onClick={() => runNavAction(() => onOpenLifeMarketDrawer('markets'))}
+                  >
+                    <span>📈 {isZh ? '港美中股市 · CPI物價 · 餐廳排隊 · 新舊曆' : 'HK/US/CN Stocks · CPI · Dining · Lunar'}</span>
+                    <span className="nav-dropdown-badge on">NEW</span>
+                  </button>
+                )}
+                {onOpenEnvSimDrawer && (
+                  <button
+                    type="button"
+                    className={`nav-dropdown-item ${activeDrawer === 'envsim' ? 'active' : ''}`}
+                    onClick={() => runNavAction(onOpenEnvSimDrawer)}
+                  >
+                    <span>🧭 {isZh ? '日照時間 · 風向模擬 · 香港風水' : 'Solar Daylight · Wind Flow · Feng Shui'}</span>
+                    <span className="nav-dropdown-badge on">NEW</span>
+                  </button>
+                )}
+                {onOpenSopcDrawer && (
+                  <button
+                    type="button"
+                    className={`nav-dropdown-item ${activeDrawer === 'sopc' ? 'active' : ''}`}
+                    onClick={() => runNavAction(() => onOpenSopcDrawer('private_price', 'all'))}
+                  >
+                    <span>💰 {isZh ? '私院 vs 公立手術價錢與排期 (13私院)' : 'Private vs Public Surgery Fees (13)'}</span>
+                    <span className="nav-dropdown-badge on">NEW</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`nav-dropdown-item ${overlays?.petrol_stations || overlays?.ev_chargers ? 'active' : ''}`}
@@ -585,6 +617,21 @@ export default function TopBar({
             {eventsData?.total ?? '—'}
           </span>
         </button>
+
+        {onOpenLifeMarketDrawer && (
+          <button
+            type="button"
+            className="kpi-chip kpi-desktop-only"
+            onClick={() => runNavAction(() => onOpenLifeMarketDrawer('markets'))}
+            title={isZh ? '打開港美中股市分析、CPI與18區物價、餐廳排隊及新舊曆' : 'Open HK/US/CN Stocks, CPI, Dining Queue & Lunar Calendar'}
+            style={activeDrawer === 'lifemarket' ? { borderColor: '#0f766e', background: '#f0fdfa' } : undefined}
+          >
+            <span className="kpi-label">{isZh ? '股市/物價' : 'Markets'}</span>
+            <span className="kpi-value num" style={{ color: '#0f766e' }}>
+              LIVE
+            </span>
+          </button>
+        )}
 
         <button
           type="button"

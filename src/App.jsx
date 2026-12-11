@@ -6,6 +6,7 @@ import BorderDrawer from './components/BorderDrawer';
 import ChangelogModal from './components/ChangelogModal';
 import CityAlertsDrawer from './components/CityAlertsDrawer';
 import ComparisonView from './components/ComparisonView';
+import EnvironmentFengShuiDrawer from './components/EnvironmentFengShuiDrawer';
 import ErrorBoundary from './components/ErrorBoundary';
 import EventsDrawer from './components/EventsDrawer';
 import HKAtlasDrawer from './components/HKAtlasDrawer';
@@ -13,6 +14,7 @@ import HKMapCanvas from './components/HKMapCanvas';
 import InspectorDrawer from './components/InspectorDrawer';
 import JourneyPlannerDrawer from './components/JourneyPlannerDrawer';
 import LeftControlPanel from './components/LeftControlPanel';
+import LifeMarketDrawer from './components/LifeMarketDrawer';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import PoiDetailDrawer from './components/PoiDetailDrawer';
@@ -110,6 +112,7 @@ export default function App() {
     hk_geology_history: false,
     hk_geology_map: false,
     hk_history_timelapse: false,
+    wind_sun_fengshui: false,
     bbq_sites: false,
   });
 
@@ -196,6 +199,17 @@ export default function App() {
   const [showSopcDrawer, setShowSopcDrawer] = useState(false);
   const [sopcInitSpec, setSopcInitSpec] = useState('med');
   const [sopcInitCluster, setSopcInitCluster] = useState('all');
+  const [showLifeMarketDrawer, setShowLifeMarketDrawer] = useState(false);
+  const [lifeMarketTab, setLifeMarketTab] = useState('markets');
+  const [showEnvSimDrawer, setShowEnvSimDrawer] = useState(false);
+  const [envSimConfig, setEnvSimConfig] = useState({
+    hour: 12,
+    windDeg: 45,
+    windKts: 16,
+    lat: 22.3193,
+    lng: 114.1694,
+    dateStr: new Date().toISOString().slice(0, 10),
+  });
   const [activeRouteOverlay, setActiveRouteOverlay] = useState(null);
   const [requestedRoute, setRequestedRoute] = useState(null);
   const [routeReturnContext, setRouteReturnContext] = useState(null);
@@ -568,6 +582,8 @@ export default function App() {
     setShowTransferDrawer(false);
     setShowTunnelsDrawer(false);
     setShowSopcDrawer(false);
+    setShowLifeMarketDrawer(false);
+    setShowEnvSimDrawer(false);
   }, []);
 
   const handleSelectEntity = useCallback((entity) => {
@@ -792,6 +808,25 @@ export default function App() {
     }
     setActiveView('map');
   }, [showTransferDrawer, closeAllDrawers]);
+
+  const handleOpenLifeMarketDrawer = useCallback((tab = 'markets') => {
+    const next = !(showLifeMarketDrawer && lifeMarketTab === tab);
+    closeAllDrawers();
+    if (next) {
+      setLifeMarketTab(tab);
+      setShowLifeMarketDrawer(true);
+    }
+    setActiveView('map');
+  }, [showLifeMarketDrawer, lifeMarketTab, closeAllDrawers]);
+
+  const handleOpenEnvSimDrawer = useCallback(() => {
+    const next = !showEnvSimDrawer;
+    closeAllDrawers();
+    if (next) {
+      setShowEnvSimDrawer(true);
+    }
+    setActiveView('map');
+  }, [showEnvSimDrawer, closeAllDrawers]);
 
   const handleFocusEvent = useCallback((ev) => {
     if (!ev) return;
@@ -1293,6 +1328,10 @@ export default function App() {
     ? 'tunnels'
     : showSopcDrawer
     ? 'sopc'
+    : showLifeMarketDrawer
+    ? 'lifemarket'
+    : showEnvSimDrawer
+    ? 'envsim'
     : showBorderDrawer
     ? 'border'
     : showAirportDrawer
@@ -1335,8 +1374,10 @@ export default function App() {
         onOpenEventsDrawer={handleOpenEventsDrawer}
         onOpenAtlasDrawer={handleOpenAtlasDrawer}
         onOpenTransferDrawer={handleOpenTransferDrawer}
+        onOpenLifeMarketDrawer={handleOpenLifeMarketDrawer}
+        onOpenEnvSimDrawer={handleOpenEnvSimDrawer}
         onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
-        onOpenSopcDrawer={() => handleOpenSopcDrawer('med', 'all')}
+        onOpenSopcDrawer={(spec = 'med', cluster = 'all') => handleOpenSopcDrawer(spec, cluster)}
         onOpenRouteSearch={handleOpenRouteSearch}
         onOpenJourneyPlanner={handleOpenJourneyPlanner}
         onOpenRunningDrawer={handleOpenRunningDrawer}
@@ -1405,6 +1446,8 @@ export default function App() {
             onOpenEventsDrawer={handleOpenEventsDrawer}
             onOpenAtlasDrawer={handleOpenAtlasDrawer}
             onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
+            onOpenLifeMarketDrawer={handleOpenLifeMarketDrawer}
+            onOpenEnvSimDrawer={handleOpenEnvSimDrawer}
             onOpenChangelog={handleOpenChangelog}
             eventsData={eventsData}
             eventCatFilter={eventCatFilter}
@@ -1535,6 +1578,7 @@ export default function App() {
               setPoiExpanded(true);
             }}
             flyTarget={flyTarget}
+            envSimConfig={envSimConfig}
           />
 
           {selectedPoi && poiExpanded && (
@@ -1651,6 +1695,38 @@ export default function App() {
                 setFlyTarget({ center: [lat, lng], zoom: 15, ts: Date.now() });
               }}
               onClose={() => setShowTransferDrawer(false)}
+            />
+          )}
+
+          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && showLifeMarketDrawer && (
+            <LifeMarketDrawer
+              lang={lang}
+              initialTab={lifeMarketTab}
+              onFocusDistrict={(distId) => {
+                const found = enrichedDistricts.find((d) => d.id === distId);
+                if (found) {
+                  setShowLifeMarketDrawer(false);
+                  handleSelectEntity(found);
+                }
+              }}
+              onShowRestaurants={(lat, lng) => {
+                setOverlays((p) => ({ ...p, restaurants: true }));
+                setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
+              }}
+              onClose={() => setShowLifeMarketDrawer(false)}
+            />
+          )}
+
+          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && !showLifeMarketDrawer && showEnvSimDrawer && (
+            <EnvironmentFengShuiDrawer
+              lang={lang}
+              simConfig={envSimConfig}
+              setSimConfig={setEnvSimConfig}
+              onEnableMapSim={() => {
+                setOverlays((p) => ({ ...p, wind_sun_fengshui: true }));
+                setFlyTarget({ center: [envSimConfig.lat || 22.3193, envSimConfig.lng || 114.1694], zoom: 12, ts: Date.now() });
+              }}
+              onClose={() => setShowEnvSimDrawer(false)}
             />
           )}
 

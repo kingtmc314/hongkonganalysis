@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, MapPin, Search, X } from 'lucide-react';
 import { HOSPITALS } from '../data/hkData';
+import {
+  HA_PUBLIC_FEES_2026,
+  PRIVATE_HOSPITAL_TIERS,
+  SURGERY_COMPARISONS,
+  estimatePrivateHospitalPrice,
+} from '../data/privateSurgeryPricing';
 
 export const HOSPITAL_TO_CLUSTER = {
   'Pamela Youde Nethersole Eastern Hospital': 'hkec',
@@ -39,13 +45,16 @@ export default function SopcWaitingDrawer({
   onClose,
 }) {
   const isZh = lang === 'zh';
-  const [viewMode, setViewMode] = useState(initialCluster && initialCluster !== 'all' ? 'cluster' : 'specialty');
+  const [viewMode, setViewMode] = useState(
+    initialSpec === 'private_price' ? 'private_price' : initialCluster && initialCluster !== 'all' ? 'cluster' : 'specialty'
+  );
   const [selectedSpec, setSelectedSpec] = useState(initialSpec || 'med');
   const [selectedCluster, setSelectedCluster] = useState(
     initialCluster && initialCluster !== 'all' ? initialCluster : 'kcc'
   );
   const [selectedAhDept, setSelectedAhDept] = useState('pt');
   const [selectedSurgery, setSelectedSurgery] = useState('cataract');
+  const [selectedPriceSurg, setSelectedPriceSurg] = useState('cataract');
   const [clinicQuery, setClinicQuery] = useState('');
   const [showGuide, setShowGuide] = useState(false);
   const [isPeek, setIsPeek] = useState(false);
@@ -204,13 +213,14 @@ export default function SopcWaitingDrawer({
             </div>
           ) : (
             <>
-              {/* 4-Tab Categorized Mode Switcher */}
+              {/* 5-Tab Categorized Mode Switcher */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 5 }}>
                 {[
                   { id: 'specialty', zh: '🩺 8 大專科門診', en: '🩺 8 Specialties', col: '#0f766e', bg: '#f0fdfa' },
                   { id: 'allied', zh: '🏃 物理治療/專職醫療 (12)', en: '🏃 Physio & Allied (12)', col: '#0284c7', bg: '#f0f9ff' },
-                  { id: 'surgery', zh: '🔪 預約手術輪候 (2)', en: '🔪 Elective Surgery (2)', col: '#7c3aed', bg: '#f5f3ff' },
+                  { id: 'surgery', zh: '🔪 公立預約手術輪候', en: '🔪 Public Surgery Wait', col: '#7c3aed', bg: '#f5f3ff' },
                   { id: 'cluster', zh: '🏥 7 大醫院聯網／診所', en: '🏥 7 Clusters & Clinics', col: '#0369a1', bg: '#eff6ff' },
+                  { id: 'private_price', zh: '💰 私院 vs 公立手術價錢 (13私院)', en: '💰 Private vs Public Surgery (13)', col: '#be123c', bg: '#fff1f2', span2: true },
                 ].map((tab) => {
                   const act = viewMode === tab.id;
                   return (
@@ -798,6 +808,216 @@ export default function SopcWaitingDrawer({
                   </div>
                 </>
               )}
+
+              {viewMode === 'private_price' && (() => {
+                const activeSurg =
+                  SURGERY_COMPARISONS.find((s) => s.id === selectedPriceSurg) || SURGERY_COMPARISONS[0];
+                const sortedHosp = [...PRIVATE_HOSPITAL_TIERS].sort((a, b) => a.mult - b.mult);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {/* Public HA 2026 Fee Banner */}
+                    <div
+                      style={{
+                        padding: '9px 11px',
+                        borderRadius: 9,
+                        background: 'linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%)',
+                        border: '1px solid #a7f3d0',
+                        fontSize: 11,
+                        lineHeight: 1.55,
+                        color: '#0f172a',
+                      }}
+                    >
+                      <div style={{ fontWeight: 800, color: '#065f46', marginBottom: 4 }}>
+                        🏥 {isZh ? '醫管局公立醫院 2026 收費標準（符合資格人士）' : 'HA Public Hospital 2026 Fee Schedule (Eligible)'}
+                      </div>
+                      <div>• {isZh ? HA_PUBLIC_FEES_2026.aeZh : HA_PUBLIC_FEES_2026.aeEn}</div>
+                      <div>• {isZh ? HA_PUBLIC_FEES_2026.sopcZh : HA_PUBLIC_FEES_2026.sopcEn}</div>
+                      <div>• {isZh ? HA_PUBLIC_FEES_2026.inpatientZh : HA_PUBLIC_FEES_2026.inpatientEn}</div>
+                      <div style={{ fontSize: 10.2, color: '#475569', marginTop: 4 }}>
+                        {isZh ? HA_PUBLIC_FEES_2026.noteZh : HA_PUBLIC_FEES_2026.noteEn}
+                      </div>
+                    </div>
+
+                    {/* 12 Common Surgeries Picker */}
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: '#334155', marginBottom: 5 }}>
+                        🔪 {isZh ? '選擇常見手術／檢查項目（共 12 項）' : 'Select Surgery / Procedure (12 Common Procedures)'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                        {SURGERY_COMPARISONS.map((s) => {
+                          const on = s.id === activeSurg.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setSelectedPriceSurg(s.id)}
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: 999,
+                                fontSize: 10.6,
+                                fontWeight: on ? 800 : 600,
+                                border: `1px solid ${on ? '#0f766e' : '#cbd5e1'}`,
+                                background: on ? '#0f766e' : '#ffffff',
+                                color: on ? '#ffffff' : '#334155',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {isZh ? `${s.catZh}·${s.zh.split('（')[0]}` : s.en}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Public vs Private Side-by-Side Summary Card */}
+                    <div
+                      style={{
+                        borderRadius: 10,
+                        border: '1px solid #cbd5e1',
+                        background: '#ffffff',
+                        padding: '10px 11px',
+                      }}
+                    >
+                      <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
+                        {isZh ? activeSurg.zh : activeSurg.en}
+                        <span
+                          style={{
+                            marginLeft: 6,
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '1px 6px',
+                            borderRadius: 999,
+                            background: '#f1f5f9',
+                            color: '#475569',
+                          }}
+                        >
+                          {activeSurg.stayZh}
+                        </span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <div style={{ padding: '7px 9px', borderRadius: 8, background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
+                          <div style={{ fontSize: 10.2, fontWeight: 800, color: '#047857' }}>
+                            🏛️ {isZh ? '公立醫院（醫管局）' : 'Public (HA)'}
+                          </div>
+                          <div style={{ fontSize: 11.2, fontWeight: 800, color: '#0f172a', marginTop: 3 }}>
+                            {activeSurg.publicFeeZh}
+                          </div>
+                          <div style={{ fontSize: 10.2, color: '#b45309', fontWeight: 700, marginTop: 3 }}>
+                            ⏱ {isZh ? `排期：${activeSurg.publicWaitZh}` : `Wait: ${activeSurg.publicWaitZh}`}
+                          </div>
+                        </div>
+                        <div style={{ padding: '7px 9px', borderRadius: 8, background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                          <div style={{ fontSize: 10.2, fontWeight: 800, color: '#1d4ed8' }}>
+                            🏨 {isZh ? '私家醫院（全港中位參考）' : 'Private (HK Median)'}
+                          </div>
+                          <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0f172a', marginTop: 3 }}>
+                            HK${activeSurg.basePrivateMed.toLocaleString()}
+                          </div>
+                          <div style={{ fontSize: 10.2, color: '#15803d', fontWeight: 700, marginTop: 3 }}>
+                            ⚡ {isZh ? `排期：${activeSurg.privateWaitZh}` : `Wait: ${activeSurg.privateWaitZh}`}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* All 13 Private Hospitals Breakdown */}
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: '#334155', marginBottom: 5 }}>
+                        🏥 {isZh ? '全港 13 間私家醫院估算收費及房價比較（由親民至高階排序）' : 'All 13 HK Private Hospitals — Est. Surgery & Ward Fees'}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {sortedHosp.map((h) => {
+                          const est = estimatePrivateHospitalPrice(activeSurg.basePrivateMed, h.mult);
+                          const matchedPoi = HOSPITALS.find(
+                            (p) =>
+                              (p.name_zh && (p.name_zh.includes(h.zh.slice(0, 3)) || h.zh.includes(p.name_zh.slice(0, 3)))) ||
+                              (p.name_en && p.name_en.toLowerCase().includes(h.en.toLowerCase().slice(0, 7)))
+                          );
+                          return (
+                            <div
+                              key={h.id}
+                              style={{
+                                padding: '8px 10px',
+                                borderRadius: 8,
+                                border: '1px solid var(--border-subtle)',
+                                background: '#ffffff',
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                                <div>
+                                  <div style={{ fontSize: 11.8, fontWeight: 800, color: '#0f172a' }}>
+                                    {isZh ? h.zh : h.en}{' '}
+                                    <span style={{ fontSize: 10, fontWeight: 600, color: '#64748b' }}>
+                                      ({h.areaZh})
+                                    </span>
+                                  </div>
+                                  <div style={{ fontSize: 10.2, color: '#475569', marginTop: 2 }}>
+                                    {h.pkgNoteZh}
+                                  </div>
+                                </div>
+                                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#0f766e' }}>
+                                    HK${est.low.toLocaleString()}–${est.high.toLocaleString()}
+                                  </div>
+                                  <div style={{ fontSize: 9.8, color: '#64748b' }}>
+                                    {isZh ? `中位 ~HK$${est.med.toLocaleString()}` : `Med ~HK$${est.med.toLocaleString()}`}
+                                  </div>
+                                </div>
+                              </div>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexWrap: 'wrap',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                  marginTop: 6,
+                                  paddingTop: 5,
+                                  borderTop: '1px dashed #e2e8f0',
+                                  fontSize: 10,
+                                  color: '#475569',
+                                }}
+                              >
+                                <span>
+                                  🛏 {isZh ? `標準 $${h.wardStd} · 半私家 $${h.wardSemi} · 私家 $${h.wardPriv}/日` : `Std $${h.wardStd} · Semi $${h.wardSemi} · Priv $${h.wardPriv}/d`}
+                                  {' · '}
+                                  🩺 {isZh ? `門診 $${h.opd}` : `OPD $${h.opd}`}
+                                </span>
+                                {matchedPoi && onFocusPoi && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onFocusPoi(matchedPoi)}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: 3,
+                                      padding: '2px 6px',
+                                      borderRadius: 6,
+                                      border: '1px solid #cbd5e1',
+                                      background: '#f8fafc',
+                                      color: '#0369a1',
+                                      fontSize: 10,
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    <MapPin size={10} /> {isZh ? '地圖定位' : 'Map'}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div style={{ fontSize: 10, color: '#64748b', marginTop: 6, lineHeight: 1.45 }}>
+                        ※ {isZh
+                          ? '以上私家醫院手術估算參考衞生署及香港私家醫院聯會公開歷史收費統計（標準房總賬單範圍，已包含醫院費、手術室、麻醉及醫生費估算），實際收費視乎病情複雜程度、主診醫生定價及自選耗材而定。'
+                          : 'Private hospital estimates are based on DH / PHA historical bill statistics (standard ward all-inclusive estimate); actual bills depend on doctor fees, room class, and consumables.'}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Booking & Triage Guide (Collapsible) */}
               <div style={{ border: '1px solid #cbd5e1', borderRadius: 9, background: '#f8fafc', overflow: 'hidden' }}>

@@ -1,11 +1,47 @@
-export const APP_VERSION = 'v4.3.2';
-export const APP_RELEASE_DATE = '2026-12-08';
+export const APP_VERSION = 'v4.4.0';
+export const APP_RELEASE_DATE = '2026-12-11';
 
 export const CHANGELOG_RELEASES = [
   {
+    version: 'v4.4.0',
+    date: '2026-12-11',
+    latest: true,
+    titleZh: '全港 13 私院 vs 公立手術價錢排期 · 日照風向風水模擬 · 港美中股市 · CPI物價/餐廳排隊/新舊曆 · 修正錯誤資訊',
+    titleEn: '13 Private vs Public Surgery Fees · Solar/Wind/Feng Shui Sim · HK/US/CN Stocks · CPI/Dining/Lunar · Accuracy Fixes',
+    highlightsZh: '一次過新增五大重磅生活及金融分析模組：① 全港 13 間私家醫院 vs 醫管局公立 2026 收費及輪候期（12 項常見手術＋房價對比）；② 天文日照方位/陰影模擬、季節風向流場及 2026 丙午年九宮飛星／八宅羅盤／香港龍脈地圖；③ 新曆舊曆節氣假期、12 大食區餐廳即時排隊估算、政府 CPI 通脹與 18 區日常物價比較；④ 港股／美股／A股實時指數、重磅藍籌及跨市場動能分析；⑤ 修正側邊欄與頂欄多處舊數字標示（97 實時港鐵站、66 段隧道公路、936 地質填海多邊形）。',
+    highlightsEn: 'Added 5 major life & finance modules: (1) All 13 HK private hospitals vs Public HA 2026 surgery fee & waiting time comparison (12 procedures); (2) Astronomical solar daylight/shadow simulator, wind flow vector grid & 2026 Nine Flying Stars / Eight Mansions / HK Dragon Veins map layer; (3) Gregorian/Lunar calendar + 24 solar terms, live dining queue estimator & C&SD CPI + 18-district daily goods comparison; (4) Live HK/US/China stock indices & cross-market analysis; (5) Audited & fixed stale UI counts (97 MTR stations, 66 highway segments, 936 geological polygons).',
+    items: [
+      {
+        type: 'feature',
+        zh: '全港 13 間私家醫院 vs 公立醫院 2026 手術價錢及排期比較：涵蓋白內障、大腸鏡、胃鏡、微創膽囊、盲腸、疝氣、痔瘡、自然分娩、剖腹產、通波仔、全膝換骹及子宮肌瘤 12 項手術，並附 13 間私院標準／半私家／私家房價及門診費對比。',
+        en: 'All 13 HK private hospitals vs Public HA 2026 surgery fees & waiting time comparison across 12 common procedures plus ward/OPD rates.',
+      },
+      {
+        type: 'feature',
+        zh: '日照時間、風向流場與香港風水模擬：NOAA 天文太陽方位角與建築投影射線、全港風向流場箭頭網格、2026 丙午年九宮飛星、八宅坐向羅盤及香港三大龍脈地圖圖層。',
+        en: 'NOAA solar azimuth/shadow ray simulator, HK wind flow vector grid, 2026 Nine Flying Stars, Eight Mansions compass & HK Dragon Veins overlay.',
+      },
+      {
+        type: 'feature',
+        zh: '港股／美股／中國 A 股實時市場分析（Vercel `/api/market-live`＋靜態快照雙軌）：涵蓋恒指、科指、國指、標普 500、納指、道指、滬深 300、上證、深證、重磅藍籌及金油匯率。',
+        en: 'Live HK, US & China stock market dashboard & cross-market momentum analysis (HSI, HSTECH, S&P 500, NASDAQ, CSI 300, blue chips, FX & commodities).',
+      },
+      {
+        type: 'feature',
+        zh: '新曆舊曆與 24 節氣假期、全港 12 大熱門食區餐廳即時排隊估算（直連 OpenRice / The Gulu），以及統計處 CPI 通脹拆解與 18 區日常用品物價指數比較。',
+        en: 'Gregorian/Chinese Lunar calendar + 24 solar terms & HK holidays, live dining queue estimator, and HK C&SD CPI + 18-district daily goods comparison.',
+      },
+      {
+        type: 'fix',
+        zh: '修正多處舊數字及錯誤資訊：更新頂欄及側邊欄隧道公路段數（27→66段）、港鐵實時站數（96→97站）、地質圖多邊形總數（891→936）及修正頂欄直接打開私院手術比較分頁參數。',
+        en: 'Fixed stale UI counts across TopBar & LeftControlPanel (66 tunnel/highway segments, 97 live MTR stations, 936 geological polygons) and fixed TopBar SOPC tab deep-link.',
+      },
+    ],
+  },
+  {
     version: 'v4.3.2',
     date: '2026-12-08',
-    latest: true,
+    latest: false,
     titleZh: '以地政總署最新海岸線自動運算補齊全港 45 處未分類填海區（嚴絲合縫對齊現代岸線）',
     titleEn: 'Exact 2025 LandsD Coastline Subtraction Auto-Fill for All 45 Modern Reclamations (936 Total Polygons)',
     highlightsZh: '直接以地政總署最新官方水體／海岸線多邊形扣減 CEDD 2000 年 891 個地質岩層，自動計算並嚴絲合縫填滿全港 45 處空白填海土地（機場三跑 644 公頃、竹篙灣迪士尼 260 公頃、港珠澳口岸島 189 公頃、東涌東 141 公頃、青衣九號碼頭 121 公頃、將軍澳 137 區 102 公頃、落馬洲河套區 89 公頃、白石角科學園 66 公頃、日出康城 52 公頃、中環灣仔及南丫發電廠等），總計 936 個精準多邊形！',

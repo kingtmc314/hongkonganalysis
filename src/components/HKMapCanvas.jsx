@@ -53,6 +53,11 @@ import {
 } from '../data/hkGeologyMapMeta';
 import { HK_HISTORY_ERAS } from '../data/hkHistoryTimelapseData';
 import {
+  HK_DRAGON_VEINS,
+  computeSolarPosition,
+  degToCompassZh,
+} from '../utils/solarWindFengShui';
+import {
   ATTRACTION_CATS,
   PROTECTED_AREA_CATS,
   getPeakElevationMeta,
@@ -256,6 +261,7 @@ export default function HKMapCanvas({
   poiExpanded,
   onExpandPoi,
   flyTarget,
+  envSimConfig,
 }) {
   const isZh = lang === 'zh';
   const isZhRef = useRef(isZh);
@@ -302,6 +308,7 @@ export default function HKMapCanvas({
   const geoHistoryLayerRef = useRef(null);
   const geologyMapLayerRef = useRef(null);
   const timelapseLayerRef = useRef(null);
+  const windSunLayerRef = useRef(null);
   const [geologyMapData, setGeologyMapData] = useState(null);
   const [geoGroupFilter, setGeoGroupFilter] = useState('all');
   const [geoShowFaults, setGeoShowFaults] = useState(true);
@@ -3695,6 +3702,123 @@ export default function HKMapCanvas({
       map.flyTo(era.center, era.zoom || 12, { duration: 0.9 });
     }
   }, [overlays.hk_history_timelapse, timelapseIdx, isZh]);
+
+  // Render Wind Flow Vectors, Solar Azimuth/Shadow Ray & HK Feng Shui Dragon Veins
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (windSunLayerRef.current) {
+      map.removeLayer(windSunLayerRef.current);
+      windSunLayerRef.current = null;
+    }
+    if (!overlays.wind_sun_fengshui) return;
+
+    const group = L.layerGroup();
+    const cfg = envSimConfig || { hour: 12, windDeg: 45, windKts: 16, lat: 22.3193, lng: 114.1694 };
+    const baseLat = Number.isFinite(cfg.lat) ? cfg.lat : 22.3193;
+    const baseLng = Number.isFinite(cfg.lng) ? cfg.lng : 114.1694;
+
+    // 1. HK Dragon Veins (風水龍脈走勢)
+    HK_DRAGON_VEINS.forEach((v) => {
+      const poly = L.polyline(v.path, {
+        color: v.color || '#d97706',
+        weight: 3.5,
+        opacity: 0.85,
+        dashArray: '8 5',
+      });
+      poly.bindPopup(
+        `<div style="font-size:12px;line-height:1.5;max-width:240px">
+          <div style="font-weight:800;color:#b45309">🐉 ${isZh ? v.zh : v.en}</div>
+          <div style="color:#334155;margin-top:3px">${v.descZh}</div>
+        </div>`
+      );
+      poly.addTo(group);
+    });
+
+    // 2. Wind Flow Vector Grid (風向流場模擬)
+    const windFrom = cfg.windDeg ?? 45;
+    const windTo = (windFrom + 180) % 360; // direction arrow points
+    const kts = cfg.windKts ?? 16;
+    const windCol = kts >= 30 ? '#dc2626' : kts >= 20 ? '#d97706' : '#0284c7';
+    const windFromLabel = degToCompassZh(windFrom);
+    const lats = [22.22, 22.28, 22.34, 22.40, 22.46];
+    const lngs = [113.95, 114.04, 114.13, 114.22, 114.31];
+    lats.forEach((la) => {
+      lngs.forEach((ln) => {
+        const arrowIcon = L.divIcon({
+          className: '',
+          html: `<div style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;transform:rotate(${windTo}deg);pointer-events:auto" title="${windFromLabel} ${kts} kt">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3L17 11H13.5V21H10.5V11H7L12 3Z" fill="${windCol}" fill-opacity="0.82" stroke="#ffffff" stroke-width="1.2"/>
+            </svg>
+          </div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        });
+        const mk = L.marker([la, ln], { icon: arrowIcon, interactive: false });
+        mk.addTo(group);
+      });
+    });
+
+    // 3. Solar Azimuth Ray & Shadow Projection Ray (日照方位角及建築投影)
+    const baseDate = cfg.dateStr ? new Date(`${cfg.dateStr}T00:00:00+08:00`) : new Date();
+    const hr = cfg.hour ?? 12;
+    const h = Math.floor(hr);
+    const m = Math.round((hr - h) * 60);
+    const iso = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+08:00`;
+    const solar = computeSolarPosition(baseLat, baseLng, new Date(iso));
+
+    // Anchor pin at simulation center
+    const centerPin = L.circleMarker([baseLat, baseLng], {
+      radius: 6,
+      color: '#f59e0b',
+      weight: 2.5,
+      fillColor: '#ffffff',
+      fillOpacity: 1,
+    });
+    centerPin.bindPopup(
+      `<div style="font-size:12px;line-height:1.5">
+        <div style="font-weight:800;color:#b45309">☀️ ${isZh ? '日照與風向模擬基準點' : 'Solar & Wind Sim Point'}</div>
+        <div>${isZh ? `太陽方位角：${solar.azimuth.toFixed(1)}° (${degToCompassZh(solar.azimuth)}) · 仰角 ${solar.altitude.toFixed(1)}°` : `Sun Azimuth: ${solar.azimuth.toFixed(1)}° · Alt ${solar.altitude.toFixed(1)}°`}</div>
+        <div>${isZh ? `風向：${windFromLabel} (${windFrom}°) · 風速 ${kts} kt` : `Wind: ${windFrom}° · ${kts} kt`}</div>
+      </div>`
+    );
+    centerPin.addTo(group);
+
+    if (solar.altitude > 0) {
+      const rayDist = 0.055; // ~6 km visual ray
+      const azRad = (solar.azimuth * Math.PI) / 180;
+      const sunEnd = [baseLat + Math.cos(azRad) * rayDist, baseLng + Math.sin(azRad) * rayDist];
+      L.polyline([[baseLat, baseLng], sunEnd], {
+        color: '#f59e0b',
+        weight: 4,
+        opacity: 0.92,
+      }).addTo(group);
+
+      L.marker(sunEnd, {
+        icon: L.divIcon({
+          className: '',
+          html: `<div style="background:#f59e0b;color:#fff;border:2px solid #fff;border-radius:999px;padding:2px 7px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.28)">☀️ ${solar.azimuth.toFixed(0)}°</div>`,
+          iconSize: [58, 22],
+          iconAnchor: [29, 11],
+        }),
+        interactive: false,
+      }).addTo(group);
+
+      const shRad = (solar.shadowAzimuth * Math.PI) / 180;
+      const shLen = Math.min(0.06, Math.max(0.015, 0.025 / Math.max(0.25, Math.tan((solar.altitude * Math.PI) / 180))));
+      const shEnd = [baseLat + Math.cos(shRad) * shLen, baseLng + Math.sin(shRad) * shLen];
+      L.polyline([[baseLat, baseLng], shEnd], {
+        color: '#334155',
+        weight: 4,
+        opacity: 0.72,
+        dashArray: '6 5',
+      }).addTo(group);
+    }
+
+    group.addTo(map);
+    windSunLayerRef.current = group;
+  }, [overlays.wind_sun_fengshui, envSimConfig, isZh]);
 
   // Render HKO Live Weather Webcams (13 verified camera views)
   useEffect(() => {

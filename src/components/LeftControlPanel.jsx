@@ -71,12 +71,12 @@ const HUB_TABS = [
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '郊野/運動', en: 'Nature/Sport', keys: ['protected_areas', 'hk_peaks', 'bbq_sites', 'sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'sopc_clinics', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
-  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '新聞/民生', en: 'News/Civic', keys: ['live_news', 'weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
+  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '新聞/民生', en: 'News/Civic', keys: ['live_news', 'wind_sun_fengshui', 'weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
 
 const HUB_LAYERS = {
   places: [
-    { key: 'hk_geology_map', zh: '香港官方地質地圖 (CEDD 1:100,000 · 891岩層/斷層/礦場)', en: 'Official CEDD 1:100k Geological Map (891 Units/Faults)', dot: '#f97316' },
+    { key: 'hk_geology_map', zh: '香港官方地質地圖 (CEDD 1:100,000 · 936岩層填海/斷層/礦場)', en: 'Official CEDD 1:100k Geological Map (936 Units/Faults)', dot: '#f97316' },
     { key: 'hk_history_timelapse', zh: '香港歷史今昔動畫地圖 (1841 開埠→1941 戰爭→2026 填海)', en: 'Animated HK History Map (1841–1941 War–2026)', dot: '#dc2626', live: true },
     { key: 'hk_geology_history', zh: '香港地質・古蹟文物與歷史地標 (40 · 地質公園/法定古蹟/年表)', en: 'HK Geology, Heritage Monuments & History (40)', dot: '#b45309' },
     { key: 'hk_attractions', zh: '全港特色景點（306 · 主題樂園/地標/博物館/觀景台/地質）', en: 'All HK Featured Attractions (306 · 7 Categories)', dot: '#2563eb' },
@@ -90,7 +90,7 @@ const HUB_LAYERS = {
     { key: 'welfare', zh: '全港社福 / 社工支援 / 社區中心 (1,394)', en: 'Social Welfare & Community (1,394)', dot: '#e11d48' },
   ],
   transport: [
-    { key: 'mtr', zh: '港鐵全部 10 線 + 96 實時站', en: 'MTR All 10 Lines + 96 Live', dot: '#0075c2', live: true },
+    { key: 'mtr', zh: '港鐵全部 10 線 + 97 實時站', en: 'MTR All 10 Lines + 97 Live', dot: '#0075c2', live: true },
     { key: 'light_rail', zh: '輕鐵全部 11 線 + 68 實時站', en: 'Light Rail All 11 Lines + 68 Live', dot: '#d97706', live: true },
     { key: 'tunnels_bridges', zh: '隧道、大橋及公路實時路況 (66段 · 類 Google Maps 變色)', en: 'Tunnels, Bridges & Live Highway Flow (66 Segs)', dot: '#0f766e', live: true },
     { key: 'bus_stops', zh: '九巴/城巴/嶼巴/港鐵巴士 實時站 (5,572)', en: 'KMB · CTB · NLB · MTR Bus Live (5,572)', dot: '#dc2626', live: true },
@@ -132,6 +132,7 @@ const HUB_LAYERS = {
   ],
   civic: [
     { key: 'live_news', zh: '香港即時新聞及發生位置 (RTHK / 政府新聞)', en: 'HK Live News & Locations (RTHK / Gov)', dot: '#4f46e5', live: true },
+    { key: 'wind_sun_fengshui', zh: '日照時間・風向流場與香港風水龍脈模擬', en: 'Solar Daylight, Wind Flow & HK Feng Shui Sim', dot: '#d97706', live: true },
     { key: 'weather', zh: '天文台實時氣溫站 (25)', en: 'HKO Live Weather (25)', dot: '#0b5cab', live: true },
     { key: 'weather_cams', zh: '天文台實時天氣鏡頭 (13)', en: 'HKO Live Weather Webcams (13)', dot: '#0891b2', live: true },
     { key: 'aqhi', zh: '環保署實時空氣 AQHI (18)', en: 'EPD Live AQHI (18)', dot: '#10b981', live: true },
@@ -188,6 +189,8 @@ export default function LeftControlPanel({
   onOpenAtlasDrawer,
   onOpenTunnelsDrawer,
   onOpenSopcDrawer,
+  onOpenLifeMarketDrawer,
+  onOpenEnvSimDrawer,
   onOpenChangelog,
   sopcData,
   protectedAreasGeo,
@@ -1281,7 +1284,7 @@ export default function LeftControlPanel({
                     }}
                   >
                     <span>🌉</span>
-                    <span>{isZh ? '全港隧道／行車橋實時狀況與收費 (27)' : 'All HK Tunnels & Bridges Live (27)'}</span>
+                    <span>{isZh ? '隧道、大橋及公路幹線實時路況 (66段)' : 'Tunnels, Bridges & Highways Live (66)'}</span>
                   </button>
                 )}
               </div>
@@ -1315,6 +1318,34 @@ export default function LeftControlPanel({
                   >
                     <AlertTriangle size={12} />
                     <span>{isZh ? '意外/停水電' : 'City Alerts'}</span>
+                  </button>
+                )}
+                {onOpenLifeMarketDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.2, background: '#f0fdfa', borderColor: '#5eead4', color: '#0f766e', fontWeight: 700 }}
+                    onClick={() => {
+                      onOpenLifeMarketDrawer('markets');
+                      onCloseSidebar();
+                    }}
+                  >
+                    <span>📈</span>
+                    <span>{isZh ? '股市/CPI/新舊曆' : 'Stocks/CPI'}</span>
+                  </button>
+                )}
+                {onOpenEnvSimDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ justifyContent: 'center', padding: '5px 6px', fontSize: 11.2, background: '#fffbeb', borderColor: '#fcd34d', color: '#b45309', fontWeight: 700 }}
+                    onClick={() => {
+                      onOpenEnvSimDrawer();
+                      onCloseSidebar();
+                    }}
+                  >
+                    <span>🧭</span>
+                    <span>{isZh ? '日照/風向/風水' : 'Sun/Wind/FS'}</span>
                   </button>
                 )}
               </div>

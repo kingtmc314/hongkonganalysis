@@ -1,0 +1,460 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Calendar,
+  ExternalLink,
+  MapPin,
+  RefreshCw,
+  ShoppingBasket,
+  TrendingDown,
+  TrendingUp,
+  Utensils,
+  X,
+} from 'lucide-react';
+import {
+  DAILY_GOODS_BASKET,
+  DINING_HOTSPOTS,
+  DISTRICT_PRICE_INDEX,
+  HK_CPI_DATA,
+  estimateRestaurantQueue,
+  getTodayCalendarInfo,
+} from '../data/hkEconomyLifeData';
+
+export default function LifeMarketDrawer({
+  lang,
+  initialTab = 'markets',
+  onFocusDistrict,
+  onShowRestaurants,
+  onClose,
+}) {
+  const isZh = lang === 'zh';
+  const [tab, setTab] = useState(initialTab); // 'markets' | 'cpi' | 'dining' | 'calendar'
+  const [marketRegion, setMarketRegion] = useState('hk'); // 'hk' | 'us' | 'cn' | 'macro'
+  const [marketData, setMarketData] = useState(null);
+  const [loadingMkt, setLoadingMkt] = useState(false);
+
+  const loadMarkets = useCallback(async () => {
+    setLoadingMkt(true);
+    try {
+      // Try live Vercel serverless endpoint first, then fallback to static snapshot
+      let live = null;
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 5000);
+        const res = await fetch('./api/market-live', { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+          const d = await res.json();
+          if (d?.quotes?.length) live = d;
+        }
+      } catch {
+        // fallback to static
+      }
+      if (!live) {
+        const res = await fetch(`./data/hk-market-live.json?t=${Math.floor(Date.now() / 300000)}`);
+        if (res.ok) live = await res.json();
+      }
+      if (live) setMarketData(live);
+    } catch (err) {
+      console.error('Market fetch error:', err);
+    } finally {
+      setLoadingMkt(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (tab === 'markets' && !marketData) {
+      loadMarkets();
+    }
+  }, [tab, marketData, loadMarkets]);
+
+  const calInfo = useMemo(() => getTodayCalendarInfo(new Date()), []);
+
+  const marketQuotes = useMemo(() => {
+    const all = marketData?.quotes || [];
+    return all.filter((q) => q.market === marketRegion);
+  }, [marketData, marketRegion]);
+
+  // Auto-generated cross-market momentum summary
+  const marketAnalysis = useMemo(() => {
+    const all = marketData?.quotes || [];
+    const find = (sym) => all.find((q) => q.sym === sym);
+    const hsi = find('^HSI');
+    const hst = find('^HSTECH');
+    const spx = find('^GSPC');
+    const sh = find('000001.SS');
+    if (!hsi && !spx && !sh) return null;
+    const parts = [];
+    if (hsi) {
+      parts.push(
+        `港股恆指報 ${hsi.price.toLocaleString()}（${hsi.changePct >= 0 ? '+' : ''}${hsi.changePct}%）${
+          hst ? `，科指 ${hst.changePct >= 0 ? '+' : ''}${hst.changePct}%` : ''
+        }`
+      );
+    }
+    if (spx) {
+      parts.push(`美股標普500報 ${spx.price.toLocaleString()}（${spx.changePct >= 0 ? '+' : ''}${spx.changePct}%）`);
+    }
+    if (sh) {
+      parts.push(`A股上證報 ${sh.price.toLocaleString()}（${sh.changePct >= 0 ? '+' : ''}${sh.changePct}%）`);
+    }
+    const leaders = [
+      hsi && { name: '港股', pct: hsi.changePct },
+      spx && { name: '美股', pct: spx.changePct },
+      sh && { name: 'A股', pct: sh.changePct },
+    ]
+      .filter(Boolean)
+      .sort((a, b) => b.pct - a.pct);
+    const topStr = leaders.length ? `短線相對強勢：${leaders[0].name}（${leaders[0].pct >= 0 ? '+' : ''}${leaders[0].pct}%）。` : '';
+    return `${parts.join('；')}。${topStr}`;
+  }, [marketData]);
+
+  return (
+    <aside className="inspector" aria-label="Markets, Economy CPI, Dining Queue & Lunar Calendar">
+      <div className="sheet-handle" />
+      <div className="inspector-header">
+        <div className="inspector-breadcrumb">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#0b5cab', fontWeight: 800 }}>
+            <TrendingUp size={13} />
+            {isZh ? '財經股市 · CPI物價 · 餐廳排隊 · 新舊曆' : 'Markets · CPI & Prices · Dining Queue · Calendar'}
+          </span>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {tab === 'markets' && (
+              <button className="btn btn-sm" onClick={loadMarkets} style={{ padding: '2px 6px' }} title="Refresh">
+                <RefreshCw size={12} className={loadingMkt ? 'spin' : ''} />
+              </button>
+            )}
+            <button className="btn btn-sm" onClick={onClose} style={{ padding: '2px 5px' }} aria-label="Close">
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+
+        <h2 className="inspector-title" style={{ fontSize: 16 }}>
+          {isZh ? '生活全能 · 股市・經濟物價・排隊・黃曆' : 'HK Life Hub: Markets, CPI, Dining & Calendar'}
+        </h2>
+
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
+          {[
+            { id: 'markets', zh: '港美中股市', en: 'Markets' },
+            { id: 'cpi', zh: 'CPI與18區物價', en: 'CPI & Prices' },
+            { id: 'dining', zh: '餐廳排隊', en: 'Dining Queue' },
+            { id: 'calendar', zh: '新曆舊曆', en: 'Lunar Cal' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`pill-btn ${tab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+              style={{ fontSize: 10.8, padding: '2px 8px' }}
+            >
+              {isZh ? t.zh : t.en}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="inspector-body">
+        {/* TAB 1: HK / US / CHINA STOCK MARKETS & ANALYSIS */}
+        {tab === 'markets' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              {[
+                { id: 'hk', zh: '港股 HKEX' },
+                { id: 'us', zh: '美股 US' },
+                { id: 'cn', zh: '中國 A股' },
+                { id: 'macro', zh: '匯率/金油' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`pill-btn ${marketRegion === m.id ? 'active' : ''}`}
+                  onClick={() => setMarketRegion(m.id)}
+                  style={{ fontSize: 10.8, padding: '2px 9px' }}
+                >
+                  {m.zh}
+                </button>
+              ))}
+            </div>
+
+            {marketAnalysis && (
+              <div className="stat-card" style={{ background: '#eff6ff', borderColor: '#bfdbfe', fontSize: 11.2, lineHeight: 1.5, color: '#1e3a8a' }}>
+                <strong>{isZh ? '三地市場即時解讀：' : 'Cross-Market Pulse: '}</strong>
+                {marketAnalysis}
+              </div>
+            )}
+
+            {loadingMkt && !marketQuotes.length ? (
+              <div className="stat-card" style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
+                {isZh ? '正在同步港股、美股及 A 股即時報價…' : 'Loading live HK / US / China quotes…'}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                {marketQuotes.map((q) => {
+                  const isUp = q.changePct >= 0;
+                  // HK/US standard: green up, red down
+                  const col = isUp ? '#15803d' : '#dc2626';
+                  const bg = isUp ? '#dcfce7' : '#fee2e2';
+                  const pctFromHi =
+                    q.hi52 && q.price ? (((q.price - q.hi52) / q.hi52) * 100).toFixed(1) : null;
+                  return (
+                    <div
+                      key={q.sym}
+                      className="stat-card"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        padding: '8px 10px',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <strong style={{ fontSize: 12.5, color: '#0f172a' }}>{isZh ? q.zh : q.en}</strong>
+                          <span className="num" style={{ fontSize: 10, color: '#64748b', background: '#f1f5f9', padding: '0 5px', borderRadius: 4 }}>
+                            {q.sym}
+                          </span>
+                        </div>
+                        {pctFromHi != null && (
+                          <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>
+                            52W 高位 {Number(q.hi52).toLocaleString()}（距高位 {pctFromHi}%）
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div className="num" style={{ fontSize: 13.5, fontWeight: 800, color: '#0f172a' }}>
+                          {Number(q.price).toLocaleString()}
+                        </div>
+                        <div
+                          className="num"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 2,
+                            fontSize: 10.8,
+                            fontWeight: 800,
+                            color: col,
+                            background: bg,
+                            padding: '0 6px',
+                            borderRadius: 999,
+                            marginTop: 2,
+                          }}
+                        >
+                          {isUp ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
+                          {isUp ? '+' : ''}{q.changePct}%
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'right' }}>
+              {isZh ? '報價僅供參考（延遲或即時視交易所而定）' : 'Quotes for reference only'}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: CPI & 18-DISTRICT DAILY GOODS PRICES */}
+        {tab === 'cpi' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="stat-card" style={{ background: 'linear-gradient(135deg, #f0fdfa 0%, #eff6ff 100%)', borderColor: '#bae6fd' }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#0f766e' }}>
+                {isZh ? HK_CPI_DATA.periodZh : HK_CPI_DATA.periodEn}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 6 }}>
+                <div style={{ background: '#fff', borderRadius: 8, padding: '6px 8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: 10, color: '#64748b' }}>{isZh ? '整體 CPI 按年變動' : 'Headline CPI YoY'}</div>
+                  <div className="num" style={{ fontSize: 16, fontWeight: 900, color: '#0b5cab' }}>{HK_CPI_DATA.headlineYoY}</div>
+                </div>
+                <div style={{ background: '#fff', borderRadius: 8, padding: '6px 8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: 10, color: '#64748b' }}>{isZh ? '基本通脹率（撇除紓困）' : 'Underlying CPI'}</div>
+                  <div className="num" style={{ fontSize: 16, fontWeight: 900, color: '#0f766e' }}>{HK_CPI_DATA.underlyingYoY}</div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
+                {HK_CPI_DATA.categories.map((c) => (
+                  <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, borderTop: '1px solid #e2e8f0', paddingTop: 4 }}>
+                    <span style={{ fontWeight: 700, color: '#334155' }}>{isZh ? c.zh : c.en} <span style={{ color: '#94a3b8', fontWeight: 500 }}>({c.weight})</span></span>
+                    <span className="num" style={{ fontWeight: 800, color: '#d97706' }}>{c.yoy}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <ShoppingBasket size={13} />
+                <span>{isZh ? '日常用品及外食物價籃子（港元）' : 'Daily Goods Basket (HKD)'}</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {DAILY_GOODS_BASKET.map((g) => (
+                  <div key={g.id} className="stat-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 9px' }}>
+                    <div>
+                      <div style={{ fontSize: 11.8, fontWeight: 700, color: '#0f172a' }}>{isZh ? g.zh : g.en}</div>
+                      <div style={{ fontSize: 10, color: '#64748b' }}>{g.cat} · 每{g.unit}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div className="num" style={{ fontSize: 12.5, fontWeight: 800, color: '#0b5cab' }}>HK${g.mid}</div>
+                      <div className="num" style={{ fontSize: 9.8, color: '#64748b' }}>${g.low}–${g.high}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="section-title">
+                <span>{isZh ? '全港 18 區日常物價水平對比（全港平均 = 100）' : '18-District Daily Price Index (Avg = 100)'}</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {DISTRICT_PRICE_INDEX.map((d) => {
+                  const col = d.idx >= 110 ? '#dc2626' : d.idx <= 93 ? '#15803d' : '#0b5cab';
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      className="child-row"
+                      onClick={() => onFocusDistrict?.(d.id)}
+                      style={{ flexDirection: 'column', alignItems: 'stretch', gap: 3, textAlign: 'left' }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong style={{ fontSize: 12 }}>{isZh ? d.zh : d.en}</strong>
+                        <span className="num" style={{ fontSize: 11.5, fontWeight: 800, color: col }}>
+                          指數 {d.idx} · 常餐 ${d.chaMeal} · 兩餸飯 ${d.twoDish}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 10.5, color: '#64748b' }}>{d.marketNoteZh}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: LIVE RESTAURANT QUEUE ESTIMATOR */}
+        {tab === 'dining' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="stat-card" style={{ background: '#fff7ed', borderColor: '#fed7aa', fontSize: 11.2, color: '#9a3412', lineHeight: 1.5 }}>
+              <strong>{isZh ? '實時餐廳排隊輪候參考：' : 'Live HK Dining Queue Estimator: '}</strong>
+              {isZh
+                ? '按香港現時用餐時段（早茶／午市／下午茶／晚市高峰）、地區人流及菜系推算，並附一鍵查閱 OpenRice／The Gulu 即時攞飛。'
+                : 'Estimated wait times by current HKT meal peak & hotspot footfall, with quick OpenRice / The Gulu links.'}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ width: '100%', justifyContent: 'center', gap: 6 }}
+              onClick={() => {
+                onShowRestaurants?.();
+                onClose?.();
+              }}
+            >
+              <Utensils size={14} />
+              <span>{isZh ? '在地圖開啟全港 9,115 間持牌食肆' : 'Show All 9,115 Licensed Restaurants on Map'}</span>
+            </button>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {DINING_HOTSPOTS.map((spot) => {
+                const q = estimateRestaurantQueue(spot.cuisineZh, spot.baseBusy);
+                return (
+                  <div key={spot.id} className="stat-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <strong style={{ fontSize: 12.5, color: '#0f172a' }}>{spot.districtZh}</strong>
+                      <span style={{ background: q.level.bg, color: q.level.color, fontSize: 10.5, fontWeight: 800, padding: '1px 7px', borderRadius: 999 }}>
+                        {q.level.zh} · {q.rangeZh}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 11, color: '#475569' }}>
+                      {spot.cuisineZh}（{q.periodZh}）
+                    </div>
+                    <div style={{ display: 'flex', gap: 10, marginTop: 2 }}>
+                      <a
+                        href={`https://www.openrice.com/zh/hongkong/restaurants?where=${encodeURIComponent(spot.districtZh.split('（')[0])}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5, fontWeight: 700, color: '#ea580c', textDecoration: 'none' }}
+                      >
+                        OpenRice 排隊 <ExternalLink size={10} />
+                      </a>
+                      <a
+                        href="https://www.thegulu.com/"
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5, fontWeight: 700, color: '#0b5cab', textDecoration: 'none' }}
+                      >
+                        The Gulu 遙距攞飛 <ExternalLink size={10} />
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: GREGORIAN + CHINESE LUNAR CALENDAR + 24 SOLAR TERMS + HK HOLIDAYS */}
+        {tab === 'calendar' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="stat-card" style={{ background: 'linear-gradient(135deg, #fef2f2 0%, #fffbeb 100%)', borderColor: '#fecaca' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#b91c1c', fontWeight: 800, fontSize: 11 }}>
+                <Calendar size={13} />
+                <span>{isZh ? '今日香港新曆與農曆（舊曆）' : 'Today: Gregorian & Chinese Lunar'}</span>
+              </div>
+              <div style={{ fontSize: 17, fontWeight: 900, color: '#0f172a', marginTop: 4 }}>
+                {calInfo.gregorianZh}
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#b91c1c', marginTop: 3 }}>
+                {calInfo.lunarZh}
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                <span style={{ background: '#ffffff', border: '1px solid #fde68a', borderRadius: 999, padding: '2px 8px', fontSize: 10.8, fontWeight: 700, color: '#92400e' }}>
+                  當前節氣：{calInfo.curTerm}
+                </span>
+                <span style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 999, padding: '2px 8px', fontSize: 10.8, fontWeight: 700, color: '#334155' }}>
+                  下個節氣：{calInfo.nextTerm.name}（{calInfo.nextTerm.dateStr}）
+                </span>
+              </div>
+            </div>
+
+            <div className="stat-card" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ background: '#f0fdf4', borderRadius: 8, padding: '7px 9px', border: '1px solid #bbf7d0' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#15803d', marginBottom: 3 }}>宜</div>
+                <div style={{ fontSize: 11.5, color: '#166534', fontWeight: 700 }}>{calInfo.yi.join(' · ')}</div>
+              </div>
+              <div style={{ background: '#fef2f2', borderRadius: 8, padding: '7px 9px', border: '1px solid #fecaca' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#b91c1c', marginBottom: 3 }}>忌</div>
+                <div style={{ fontSize: 11.5, color: '#991b1b', fontWeight: 700 }}>{calInfo.ji.join(' · ')}</div>
+              </div>
+            </div>
+
+            <div>
+              <div className="section-title">
+                <span>{isZh ? '即將來臨的香港公眾假期倒數' : 'Upcoming HK Public Holidays'}</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                {calInfo.upcomingHolidays.map((h) => (
+                  <div key={h.date} className="stat-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px' }}>
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: '#0f172a' }}>{isZh ? h.zh : h.en}</div>
+                      <div className="num" style={{ fontSize: 10.5, color: '#64748b' }}>{h.date}</div>
+                    </div>
+                    <span className="num" style={{ fontSize: 11, fontWeight: 800, color: '#4f46e5', background: '#eef2ff', padding: '2px 8px', borderRadius: 999 }}>
+                      {h.diffDays === 0 ? '今日' : `${h.diffDays} 日後`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
