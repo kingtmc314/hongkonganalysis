@@ -1281,7 +1281,9 @@ export default function App() {
     if (overlayKey && overlayKey !== 'als_place') {
       setOverlays((prev) => (prev[overlayKey] ? prev : { ...prev, [overlayKey]: true }));
     }
-    setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
+    }
     if (poiData) {
       setSelectedPoi({ ...poiData, lat, lng, overlayKey });
       setPoiExpanded(false);
@@ -1699,39 +1701,47 @@ export default function App() {
           )}
 
           {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && showLifeMarketDrawer && (
-            <LifeMarketDrawer
-              lang={lang}
-              initialTab={lifeMarketTab}
-              onFocusDistrict={(distId) => {
-                const found = enrichedDistricts.find((d) => d.id === distId);
-                if (found) {
-                  setShowLifeMarketDrawer(false);
-                  handleSelectEntity(found);
-                }
-              }}
-              onShowRestaurants={(lat, lng) => {
-                setOverlays((p) => ({ ...p, restaurants: true }));
-                setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
-              }}
-              onClose={() => setShowLifeMarketDrawer(false)}
-            />
+            <ErrorBoundary resetKey="lifemarket" onClose={() => setShowLifeMarketDrawer(false)}>
+              <LifeMarketDrawer
+                lang={lang}
+                initialTab={lifeMarketTab}
+                onFocusDistrict={(distId) => {
+                  const found = enrichedDistricts.find((d) => d.id === distId);
+                  if (found) {
+                    setShowLifeMarketDrawer(false);
+                    handleSelectEntity(found);
+                  }
+                }}
+                onShowRestaurants={(lat, lng) => {
+                  setOverlays((p) => ({ ...p, restaurants: true }));
+                  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                    setFlyTarget({ center: [lat, lng], zoom: 16, ts: Date.now() });
+                  } else {
+                    setFlyTarget({ center: [22.3193, 114.1694], zoom: 13, ts: Date.now() });
+                  }
+                }}
+                onClose={() => setShowLifeMarketDrawer(false)}
+              />
+            </ErrorBoundary>
           )}
 
           {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && !showLifeMarketDrawer && showEnvSimDrawer && (
-            <EnvironmentFengShuiDrawer
-              lang={lang}
-              simConfig={envSimConfig}
-              setSimConfig={setEnvSimConfig}
-              mapSimActive={!!overlays.wind_sun_fengshui}
-              onEnableMapSim={() => {
-                const next = !overlays.wind_sun_fengshui;
-                setOverlays((p) => ({ ...p, wind_sun_fengshui: next }));
-                if (next) {
-                  setFlyTarget({ center: [envSimConfig.lat || 22.3193, envSimConfig.lng || 114.1694], zoom: 12, ts: Date.now() });
-                }
-              }}
-              onClose={() => setShowEnvSimDrawer(false)}
-            />
+            <ErrorBoundary resetKey="envsim" onClose={() => setShowEnvSimDrawer(false)}>
+              <EnvironmentFengShuiDrawer
+                lang={lang}
+                simConfig={envSimConfig}
+                setSimConfig={setEnvSimConfig}
+                mapSimActive={!!overlays.wind_sun_fengshui}
+                onEnableMapSim={() => {
+                  const next = !overlays.wind_sun_fengshui;
+                  setOverlays((p) => ({ ...p, wind_sun_fengshui: next }));
+                  if (next) {
+                    setFlyTarget({ center: [envSimConfig.lat || 22.3193, envSimConfig.lng || 114.1694], zoom: 12, ts: Date.now() });
+                  }
+                }}
+                onClose={() => setShowEnvSimDrawer(false)}
+              />
+            </ErrorBoundary>
           )}
 
           {!selectedPoi && !showEventsDrawer && showTunnelsDrawer && (

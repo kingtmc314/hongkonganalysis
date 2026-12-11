@@ -696,11 +696,13 @@ export default function HKMapCanvas({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !flyTarget) return;
+    if (!map || !flyTarget || !Array.isArray(flyTarget.center)) return;
+    const [la, ln] = flyTarget.center;
+    if (!Number.isFinite(la) || !Number.isFinite(ln)) return;
     if (flyTarget.panOnly) {
-      map.panTo(flyTarget.center, { animate: true, duration: 0.5 });
+      map.panTo([la, ln], { animate: true, duration: 0.5 });
     } else {
-      map.flyTo(flyTarget.center, flyTarget.zoom || 13, { duration: 0.75 });
+      map.flyTo([la, ln], flyTarget.zoom || 13, { duration: 0.75 });
     }
   }, [flyTarget]);
 

@@ -374,7 +374,31 @@ export default function LifeMarketDrawer({
                     <div style={{ fontSize: 11, color: '#475569' }}>
                       {spot.cuisineZh}（{q.periodZh}）
                     </div>
-                    <div style={{ display: 'flex', gap: 10, marginTop: 2 }}>
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 2, flexWrap: 'wrap' }}>
+                      {Number.isFinite(spot.lat) && Number.isFinite(spot.lng) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onShowRestaurants?.(spot.lat, spot.lng);
+                            onClose?.();
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            color: '#0f766e',
+                            background: '#f0fdfa',
+                            border: '1px solid #99f6e4',
+                            borderRadius: 6,
+                            padding: '1px 6px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <MapPin size={10} /> {isZh ? '地圖看食肆' : 'Map'}
+                        </button>
+                      )}
                       <a
                         href={`https://www.openrice.com/zh/hongkong/restaurants?where=${encodeURIComponent(spot.districtZh.split('（')[0])}`}
                         target="_blank"

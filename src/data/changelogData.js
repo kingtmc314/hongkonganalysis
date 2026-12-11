@@ -1,11 +1,37 @@
-export const APP_VERSION = 'v4.4.1';
+export const APP_VERSION = 'v4.4.2';
 export const APP_RELEASE_DATE = '2026-12-11';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.4.1',
+    version: 'v4.4.2',
     date: '2026-12-11',
     latest: true,
+    titleZh: '全面修復所有新功能地圖跳轉白屏錯誤（食肆排隊、私院定位、風向日照與全局座標保護）',
+    titleEn: 'Hotfix: Fixed All New-Feature Map Focus Blank-Page Crashes + Global Leaflet LatLng Guard',
+    highlightsZh: '全面排查並修復所有新功能點擊地圖按鈕時觸發 Leaflet 無效座標白屏的問題：① 餐廳排隊「在地圖開啟全港 9,115 間持牌食肆」未傳座標導致 `flyTo([undefined, undefined])`；② 私院手術價錢「地圖定位」誤傳物件參數而非 `(lat, lng, overlayKey, poi)`；③ 為全站 `flyTarget` 與 `handleFocusPoi` 加入嚴格數值座標防呆及 ErrorBoundary 保護，並為 10 大食區加上獨立「地圖看食肆」快捷按鈕。',
+    highlightsEn: 'Fixed all remaining new-feature map-focus crashes: (1) LifeMarketDrawer onShowRestaurants() with no args passing [undefined, undefined] to flyTo; (2) SopcWaitingDrawer private hospital focus passing an object instead of (lat, lng, overlayKey, poi); (3) Added global finite-coordinate guards in HKMapCanvas flyTarget and App handleFocusPoi plus ErrorBoundary wrappers.',
+    items: [
+      {
+        type: 'fix',
+        zh: '修正「餐廳排隊」一鍵開啟地圖食肆圖層未傳經緯度觸發 Leaflet 白屏，並為各熱門食區加上獨立「地圖看食肆」定位按鈕。',
+        en: 'Fixed blank page when clicking Show Restaurants on Map in LifeMarketDrawer, and added per-hotspot map buttons.',
+      },
+      {
+        type: 'fix',
+        zh: '修正「私院手術價錢」中「地圖定位」按鈕參數格式，正確定位並開啟私家醫院圖層。',
+        en: 'Fixed onFocusPoi arguments in SopcWaitingDrawer private hospital comparison list.',
+      },
+      {
+        type: 'fix',
+        zh: '於 HKMapCanvas `flyTarget` 及 App `handleFocusPoi` 加入全局座標防呆檢查，並以 ErrorBoundary 包裹新功能面板，杜絕白屏。',
+        en: 'Added global LatLng validation in HKMapCanvas and ErrorBoundary wrappers around LifeMarketDrawer and EnvironmentFengShuiDrawer.',
+      },
+    ],
+  },
+  {
+    version: 'v4.4.1',
+    date: '2026-12-11',
+    latest: false,
     titleZh: '修正開啟「風向＋日照陰影＋龍脈」模擬圖層白屏錯誤並支援一鍵開關狀態提示',
     titleEn: 'Hotfix: Fixed Blank Screen When Enabling Wind/Sun/Dragon Vein Map Layer + Live Toggle State',
     highlightsZh: '修正 HKMapCanvas 讀取香港龍脈座標屬性名不匹配（`coords` vs `path`）導致開啟模擬圖層時出現空白頁的問題，並為模擬開關按鈕加入實時開啟／關閉狀態切換。',

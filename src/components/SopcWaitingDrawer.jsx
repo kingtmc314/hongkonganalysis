@@ -983,10 +983,15 @@ export default function SopcWaitingDrawer({
                                   {' · '}
                                   🩺 {isZh ? `門診 $${h.opd}` : `OPD $${h.opd}`}
                                 </span>
-                                {matchedPoi && onFocusPoi && (
+                                {matchedPoi && Number.isFinite(matchedPoi.lat) && Number.isFinite(matchedPoi.lng) && onFocusPoi && (
                                   <button
                                     type="button"
-                                    onClick={() => onFocusPoi(matchedPoi)}
+                                    onClick={() =>
+                                      onFocusPoi(matchedPoi.lat, matchedPoi.lng, 'private_hospitals', {
+                                        ...matchedPoi,
+                                        overlayKey: 'private_hospitals',
+                                      })
+                                    }
                                     style={{
                                       display: 'inline-flex',
                                       alignItems: 'center',
