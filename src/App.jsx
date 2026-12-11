@@ -113,6 +113,8 @@ export default function App() {
     hk_geology_map: false,
     hk_history_timelapse: false,
     wind_sun_fengshui: false,
+    live_wind_field: false,
+    live_weather_radar: false,
     bbq_sites: false,
   });
 
@@ -210,6 +212,8 @@ export default function App() {
     lng: 114.1694,
     dateStr: new Date().toISOString().slice(0, 10),
   });
+  const [solarDrawMode, setSolarDrawMode] = useState(false);
+  const [solarPolygon, setSolarPolygon] = useState([]);
   const [activeRouteOverlay, setActiveRouteOverlay] = useState(null);
   const [requestedRoute, setRequestedRoute] = useState(null);
   const [routeReturnContext, setRouteReturnContext] = useState(null);
@@ -1581,6 +1585,9 @@ export default function App() {
             }}
             flyTarget={flyTarget}
             envSimConfig={envSimConfig}
+            solarDrawMode={solarDrawMode}
+            solarPolygon={solarPolygon}
+            onAddSolarVertex={(pt) => setSolarPolygon((prev) => [...prev, pt])}
           />
 
           {selectedPoi && poiExpanded && (
@@ -1739,7 +1746,29 @@ export default function App() {
                     setFlyTarget({ center: [envSimConfig.lat || 22.3193, envSimConfig.lng || 114.1694], zoom: 12, ts: Date.now() });
                   }
                 }}
-                onClose={() => setShowEnvSimDrawer(false)}
+                liveWindActive={!!overlays.live_wind_field}
+                onToggleLiveWind={() => {
+                  const next = !overlays.live_wind_field;
+                  setOverlays((p) => ({ ...p, live_wind_field: next }));
+                  if (next) setFlyTarget({ center: [22.33, 114.15], zoom: 11, ts: Date.now() });
+                }}
+                liveRadarActive={!!overlays.live_weather_radar}
+                onToggleLiveRadar={() => {
+                  const next = !overlays.live_weather_radar;
+                  setOverlays((p) => ({ ...p, live_weather_radar: next }));
+                  if (next) setFlyTarget({ center: [22.33, 114.15], zoom: 10, ts: Date.now() });
+                }}
+                basemap={basemap}
+                setBasemap={setBasemap}
+                solarDrawMode={solarDrawMode}
+                setSolarDrawMode={setSolarDrawMode}
+                solarPolygon={solarPolygon}
+                onUndoSolarVertex={() => setSolarPolygon((prev) => prev.slice(0, -1))}
+                onClearSolarPolygon={() => setSolarPolygon([])}
+                onClose={() => {
+                  setSolarDrawMode(false);
+                  setShowEnvSimDrawer(false);
+                }}
               />
             </ErrorBoundary>
           )}

@@ -154,3 +154,203 @@ export const HK_WIND_PRESETS = [
   { id: 'se_typhoon', zh: '東南烈風（熱帶氣旋外圍 · 135°）', deg: 135, kts: 28 },
   { id: 'n_cold', zh: '北風寒潮（冬季降溫 · 000°）', deg: 0, kts: 20 },
 ];
+
+// ============================================================================
+// EMSD Hong Kong Solar Irradiation Map (solarmap.emsd.gov.hk) Full Engine
+// Based on EMSD + PolyU LSGI methodology (HK Engineer Vol.51 Feb 2023):
+// - HKO 10-year horizontal solar irradiation baseline (~1,355 kWh/m²/yr)
+// - Tilt angles 0°–40° (5° steps) & 8 compass orientations
+// - Utilisation Factor (UF) for winter solstice 08:30–15:30 inter-row spacing
+// - Performance Ratio (PR = 0.75 default), Min suitable area = 3 m², Shadow threshold = 800 kWh/m²/yr
+// - Official CLP / HK Electric Feed-in Tariff (FiT) tiers valid until end-2033:
+//     <= 10 kW: HK$4.0/kWh | >10–200 kW: HK$3.0/kWh | >200 kW–1 MW: HK$2.5/kWh
+// ============================================================================
+
+export const EMSD_TILT_ANGLES = [0, 5, 10, 15, 20, 25, 30, 35, 40];
+
+export const EMSD_ORIENTATIONS = [
+  { id: 'S', deg: 180, zh: '正南 (最佳)', en: 'South (Optimal)', irrMult: 1.0 },
+  { id: 'SE', deg: 135, zh: '東南', en: 'SE', irrMult: 0.985 },
+  { id: 'SW', deg: 225, zh: '西南', en: 'SW', irrMult: 0.98 },
+  { id: 'E', deg: 90, zh: '正東', en: 'East', irrMult: 0.925 },
+  { id: 'W', deg: 270, zh: '正西', en: 'West', irrMult: 0.92 },
+  { id: 'NE', deg: 45, zh: '東北', en: 'NE', irrMult: 0.855 },
+  { id: 'NW', deg: 315, zh: '西北', en: 'NW', irrMult: 0.85 },
+  { id: 'N', deg: 0, zh: '正北', en: 'North', irrMult: 0.805 },
+];
+
+export const EMSD_SHADING_LEVELS = [
+  { id: 'open', zh: '開揚天台（無鄰廈遮擋）', en: 'Open Roof (Unshaded)', mult: 1.0, baseIrr: 1380 },
+  { id: 'light', zh: '一般村屋／中層天台（輕微遮擋）', en: 'Light Urban Shading', mult: 0.91, baseIrr: 1260 },
+  { id: 'dense', zh: '高密度市區樓群（中度遮擋）', en: 'Dense Urban Shading', mult: 0.79, baseIrr: 1090 },
+  { id: 'heavy', zh: '嚴重遮蔭（<800 kWh/m² 陰影區）', en: 'Heavy Shadow (<800)', mult: 0.54, baseIrr: 745 },
+];
+
+export const EMSD_ROOF_PRESETS = [
+  { id: 'village_half', zh: '村屋天台一半（~32.5 m² / 350 呎）', areaSqM: 32.5 },
+  { id: 'village_full', zh: '標準 700 呎村屋天台（~65 m²）', areaSqM: 65 },
+  { id: 'house', zh: '獨立屋／洋房天台（~120 m²）', areaSqM: 120 },
+  { id: 'factory', zh: '工廈／商廈天台（~450 m²）', areaSqM: 450 },
+  { id: 'school', zh: '學校／社區大樓天台（~800 m²）', areaSqM: 800 },
+];
+
+// Monthly solar irradiation share (%) based on HKO King's Park 10-year pyranometer climatology
+export const HK_MONTHLY_SOLAR_SHARE = [
+  { m: 1, zh: '1月', pct: 0.068 },
+  { m: 2, zh: '2月', pct: 0.064 },
+  { m: 3, zh: '3月', pct: 0.071 },
+  { m: 4, zh: '4月', pct: 0.076 },
+  { m: 5, zh: '5月', pct: 0.089 },
+  { m: 6, zh: '6月', pct: 0.095 },
+  { m: 7, zh: '7月', pct: 0.114 },
+  { m: 8, zh: '8月', pct: 0.104 },
+  { m: 9, zh: '9月', pct: 0.092 },
+  { m: 10, zh: '10月', pct: 0.087 },
+  { m: 11, zh: '11月', pct: 0.074 },
+  { m: 12, zh: '12月', pct: 0.066 },
+];
+
+// HKO / EMSD Hong Kong regional solar irradiation benchmarks (kWh/m²/yr horizontal)
+export const HK_SOLAR_BENCHMARK_ZONES = [
+  { id: 'ksc', zh: '西貢滘西洲（全港最高日照區）', en: 'Kau Sai Chau (Highest)', lat: 22.369, lng: 114.312, irr: 1465 },
+  { id: 'lamma', zh: '南丫島／港島南開揚區', en: 'Lamma / HK South', lat: 22.222, lng: 114.115, irr: 1440 },
+  { id: 'tm', zh: '屯門／元朗錦田村屋帶', en: 'Tuen Mun / Kam Tin', lat: 22.435, lng: 114.058, irr: 1390 },
+  { id: 'kp', zh: '天文台京士柏基準站', en: "HKO King's Park Ref", lat: 22.3119, lng: 114.1728, irr: 1355 },
+  { id: 'tko', zh: '將軍澳／清水灣', en: 'Tseung Kwan O', lat: 22.314, lng: 114.264, irr: 1345 },
+  { id: 'st', zh: '沙田／大埔吐露港', en: 'Sha Tin / Tai Po', lat: 22.405, lng: 114.202, irr: 1325 },
+  { id: 'cen', zh: '中環／旺角高密度樓群', en: 'Central / Mong Kok', lat: 22.2819, lng: 114.1583, irr: 1185 },
+];
+
+/**
+ * Compute area in square metres (m²) of a [lat, lng][] polygon using equirectangular projection
+ * calibrated at Hong Kong latitude (~22.3°N), accurate to <0.1% for rooftop polygons.
+ */
+export function computePolygonAreaSqM(coords = []) {
+  if (!Array.isArray(coords) || coords.length < 3) return 0;
+  const lat0 = coords.reduce((s, p) => s + p[0], 0) / coords.length;
+  const mPerDegLat = 110738.0;
+  const mPerDegLng = 111319.5 * Math.cos(lat0 * RAD);
+  let sum = 0;
+  for (let i = 0; i < coords.length; i++) {
+    const [lat1, lng1] = coords[i];
+    const [lat2, lng2] = coords[(i + 1) % coords.length];
+    const x1 = lng1 * mPerDegLng;
+    const y1 = lat1 * mPerDegLat;
+    const x2 = lng2 * mPerDegLng;
+    const y2 = lat2 * mPerDegLat;
+    sum += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(sum) * 0.5;
+}
+
+/**
+ * Compute polygon centroid [lat, lng].
+ */
+export function computePolygonCentroid(coords = []) {
+  if (!Array.isArray(coords) || !coords.length) return null;
+  const lat = coords.reduce((s, p) => s + p[0], 0) / coords.length;
+  const lng = coords.reduce((s, p) => s + p[1], 0) / coords.length;
+  return [lat, lng];
+}
+
+/**
+ * Full EMSD Solar PV + Hong Kong Feed-in Tariff (FiT) + Payback Calculator.
+ */
+export function calculateEmsdSolarPv({
+  areaSqM = 65,
+  tiltDeg = 20,
+  orientationDeg = 180,
+  shadingId = 'open',
+  panelEff = 0.21, // 21% monocrystalline silicon (approx 0.21 kW/m²)
+  perfRatio = 0.75, // EMSD official Performance Ratio = 0.75
+  customCostHkd = null,
+} = {}) {
+  const safeArea = Math.max(0, Number(areaSqM) || 0);
+  const shading = EMSD_SHADING_LEVELS.find((s) => s.id === shadingId) || EMSD_SHADING_LEVELS[0];
+  const orient = EMSD_ORIENTATIONS.find((o) => o.deg === orientationDeg) || EMSD_ORIENTATIONS[0];
+
+  // Tilt gain curve calibrated for HK latitude (22.3°N):
+  // South-facing peaks near 20° (+6.5% over horizontal); North-facing drops with tilt.
+  const southCos = Math.cos(((orientationDeg - 180) * Math.PI) / 180); // +1 South, 0 E/W, -1 North
+  const tiltNorm = tiltDeg / 20; // 1.0 at 20 deg
+  const tiltGain =
+    tiltDeg === 0
+      ? 1.0
+      : 1.0 + southCos * (0.068 * tiltNorm - 0.028 * (tiltNorm - 1) ** 2) - (1 - southCos) * 0.0028 * tiltDeg;
+
+  const annualIrr = Math.round(shading.baseIrr * Math.max(0.65, Math.min(1.12, tiltGain * (0.5 + 0.5 * orient.irrMult))));
+  const isShadowExcluded = annualIrr < 800; // EMSD shadow threshold: 800 kWh/m²/yr
+  const isTooSmall = safeArea < 3; // EMSD min area: 3 m² (~2 panels)
+
+  // EMSD Utilisation Factor (UF) for winter solstice 08:30–15:30 inter-row spacing & maintenance access
+  const utilFactor =
+    tiltDeg <= 5 ? 0.72 : tiltDeg <= 10 ? 0.65 : tiltDeg <= 15 ? 0.59 : tiltDeg <= 20 ? 0.54 : tiltDeg <= 30 ? 0.46 : 0.39;
+
+  const suitableAreaSqM = safeArea * utilFactor;
+  const panelAreaSqM = 1.7; // Standard 1.7 m² panel (EMSD benchmark)
+  const panelCount = Math.floor(suitableAreaSqM / panelAreaSqM);
+  const installedKw = Number((suitableAreaSqM * panelEff).toFixed(2));
+  const annualKwh = Math.round(installedKw * annualIrr * perfRatio);
+
+  // Official HK FiT Tariff Tier (CLP & HK Electric, valid until 31 Dec 2033)
+  let fitRate = 4.0;
+  let fitTierZh = '≤ 10 kW（HK$4.0／度）';
+  if (installedKw > 200) {
+    fitRate = 2.5;
+    fitTierZh = '> 200 kW – 1 MW（HK$2.5／度）';
+  } else if (installedKw > 10) {
+    fitRate = 3.0;
+    fitTierZh = '> 10 – 200 kW（HK$3.0／度）';
+  }
+
+  const annualFitIncomeHkd = Math.round(annualKwh * fitRate);
+  const monthlyFitIncomeHkd = Math.round(annualFitIncomeHkd / 12);
+
+  // Default HK turnkey installation cost estimate (HK$/kW scales down for larger commercial systems)
+  const unitCostPerKw = installedKw <= 10 ? 27000 : installedKw <= 50 ? 21000 : 16500;
+  const estCostHkd = Math.round(installedKw * unitCostPerKw);
+  const totalCostHkd = customCostHkd != null && Number(customCostHkd) > 0 ? Number(customCostHkd) : estCostHkd;
+  const paybackYears = annualFitIncomeHkd > 0 ? Number((totalCostHkd / annualFitIncomeHkd).toFixed(1)) : null;
+
+  // Remaining years to end of 2033 FiT scheme (from current year)
+  const curYear = new Date().getFullYear();
+  const yearsTo2033 = Math.max(1, 2034 - curYear);
+  const netProfitTo2033Hkd = Math.round(annualFitIncomeHkd * yearsTo2033 - totalCostHkd);
+  const annualRoiPct = totalCostHkd > 0 ? Number(((annualFitIncomeHkd / totalCostHkd) * 100).toFixed(1)) : 0;
+
+  // Carbon offset (CLP/HKE ~0.50 kg CO2e per kWh) & equivalent trees (~22 kg CO2/tree/yr)
+  const co2SavedKg = Math.round(annualKwh * 0.5);
+  const equivTrees = Math.round(co2SavedKg / 22);
+
+  const monthlyKwh = HK_MONTHLY_SOLAR_SHARE.map((item) => ({
+    ...item,
+    kwh: Math.round(annualKwh * item.pct),
+  }));
+
+  return {
+    areaSqM: Number(safeArea.toFixed(1)),
+    areaSqFt: Math.round(safeArea * 10.7639),
+    suitableAreaSqM: Number(suitableAreaSqM.toFixed(1)),
+    utilFactor,
+    panelCount,
+    annualIrr,
+    installedKw,
+    annualKwh,
+    fitRate,
+    fitTierZh,
+    annualFitIncomeHkd,
+    monthlyFitIncomeHkd,
+    estCostHkd,
+    totalCostHkd,
+    paybackYears,
+    yearsTo2033,
+    netProfitTo2033Hkd,
+    annualRoiPct,
+    co2SavedKg,
+    equivTrees,
+    isShadowExcluded,
+    isTooSmall,
+    monthlyKwh,
+  };
+}
+

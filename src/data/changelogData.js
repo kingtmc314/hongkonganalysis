@@ -1,11 +1,47 @@
-export const APP_VERSION = 'v4.4.2';
+export const APP_VERSION = 'v4.5.0';
 export const APP_RELEASE_DATE = '2026-12-11';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.4.2',
+    version: 'v4.5.0',
     date: '2026-12-11',
     latest: true,
+    titleZh: '完整 EMSD 香港太陽能圖 · 實時太陽光照射位置 · 天文台 30 站實時風力場及天氣雷達圖 · 2026 綠在區區實時同步 · 啟德體育園全港盛事',
+    titleEn: 'Full EMSD HK Solar Map · Live Sunlight Beam · HKO 30-Station Wind Field & Radar · 2026 EPD GREEN@COMMUNITY Sync · Kai Tak Sports Park Events',
+    highlightsZh: '四大重量級升級：① 完整內置機電工程署「香港太陽能圖 (solarmap.emsd.gov.hk)」全套功能（衛星正射底圖、地圖繪畫天台多邊形實測面積、0°–40°傾角與 8 方位朝向、12 個月發電圖、中電／港燈上網電價 HK$4/$3/$2.5 及回本期計算機）；② 地圖顯示香港實時太陽光照射扇區、太陽方位仰角及樓宇投影區；③ 新增「天文台 30 站實時風力場 (IDW 流場向量＋陣風)」與「實時天氣圖＋多普勒降雨雷達動畫」圖層；④ 同步環保署 2026 最新官方「綠在區區」名單（清除已結業／舊名便利點並以政府 ALS 重新定位新址），及於全港大型活動加入啟德體育園（主場館／體藝館）與全港跨年／馬拉松／工展會／Art Basel 等 459 項盛事！',
+    highlightsEn: 'Four major upgrades: (1) Full EMSD HK Solar Irradiation Map suite (satellite orthophoto toggle, interactive rooftop polygon drawing & area calculation, 0–40° tilt & 8 orientations, 12-month chart, HK FiT HK$4/$3/$2.5 income & payback calculator); (2) Real-time sunlight illumination cone, live sun azimuth/altitude & building shadow zone on map; (3) HKO 30-station live 10-min wind field (IDW vectors + gusts) & animated Doppler rain radar weather map; (4) Synced GREEN@COMMUNITY directly from EPD’s live 2026 directory & added Kai Tak Sports Park + territory-wide mega events (459 total events).',
+    items: [
+      {
+        type: 'feature',
+        zh: '完整 EMSD 香港太陽能圖功能：支援切換衛星航拍底圖、直接在地圖點選天台多邊形實測面積（m²／呎）、0°–40° 傾角、8 方位朝向、遮擋等級、12 個月發電量柱狀圖、減碳量及中電／港燈上網電價（至 2033 年底）與回本期計算機。',
+        en: 'Full EMSD HK Solar Map suite: satellite orthophoto switch, rooftop polygon drawing, 0–40° tilt & 8 orientations, monthly chart, CO₂ offset & HK FiT payback calculator.',
+      },
+      {
+        type: 'feature',
+        zh: '實時太陽光照射位置：支援一鍵同步香港實時時間，在地圖繪製金色太陽光照射扇區、太陽即時方位仰角及樓宇陰影投射區，並疊加香港分區太陽輻照度基準（kWh/m²/年）。',
+        en: 'Real-time sunlight illumination sector, live sun orb badge (azimuth & altitude), building shadow cone, and HKO/EMSD regional solar irradiation benchmarks.',
+      },
+      {
+        type: 'feature',
+        zh: '實時風力場及天氣圖：串接香港天文台 30 個自動氣象站 10 分鐘實時風向／風速／陣風（IDW 流場向量網格＋30 站點擊詳情），及實時多普勒降雨雷達動畫天氣圖（含實時氣溫／雨量標記）。',
+        en: 'Live HKO 30-station 10-min wind field (IDW vector grid + station popups) & animated Doppler precipitation radar weather map with HKO live temps.',
+      },
+      {
+        type: 'fix',
+        zh: '全面更新「綠在區區」至環保署 2026 官方最新名單：移除已結業／改名舊紀錄，補齊新開幕環保站（含綠在灣仔、綠在安愉）與全部 82+ 回收便利點，並以政府 ALS 重新地理編碼搬遷新址。',
+        en: 'Synced all GREEN@COMMUNITY stations & stores directly from EPD’s live 2026 official directory, removing defunct sites and re-geocoding relocated addresses via HK Gov ALS.',
+      },
+      {
+        type: 'feature',
+        zh: '全港大型活動全面覆蓋啟德體育園及全港盛事（共 459 項）：新增啟德主場館（BTS 世界巡迴、香港七人欖球賽 2027）、啟德體藝館（WTT 總決賽、香港金牛 NBL、Disney On Ice、Charlie Puth）以及西九冬日巡禮、中環 AIA 嘉年華、維園工展會、維港跨年煙花、渣打馬拉松、Art Basel 及 ComplexCon。',
+        en: 'Added Kai Tak Sports Park (Stadium & Arena) and territory-wide mega events (459 total events on map).',
+      },
+    ],
+  },
+  {
+    version: 'v4.4.2',
+    date: '2026-12-11',
+    latest: false,
     titleZh: '全面修復所有新功能地圖跳轉白屏錯誤（食肆排隊、私院定位、風向日照與全局座標保護）',
     titleEn: 'Hotfix: Fixed All New-Feature Map Focus Blank-Page Crashes + Global Leaflet LatLng Guard',
     highlightsZh: '全面排查並修復所有新功能點擊地圖按鈕時觸發 Leaflet 無效座標白屏的問題：① 餐廳排隊「在地圖開啟全港 9,115 間持牌食肆」未傳座標導致 `flyTo([undefined, undefined])`；② 私院手術價錢「地圖定位」誤傳物件參數而非 `(lat, lng, overlayKey, poi)`；③ 為全站 `flyTarget` 與 `handleFocusPoi` 加入嚴格數值座標防呆及 ErrorBoundary 保護，並為 10 大食區加上獨立「地圖看食肆」快捷按鈕。',

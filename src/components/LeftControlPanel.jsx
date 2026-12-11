@@ -71,7 +71,7 @@ const HUB_TABS = [
   { id: 'fitness', icon: Footprints, color: '#ea580c', zh: '郊野/運動', en: 'Nature/Sport', keys: ['protected_areas', 'hk_peaks', 'bbq_sites', 'sports_facilities', 'running_routes', 'toilets', 'supply_stations', 'water_free', 'water_paid', 'sports_grounds', 'fitness_247', 'sports_lockers'] },
   { id: 'schools', icon: GraduationCap, color: '#2563eb', zh: '學校', en: 'Schools', keys: ['schools'] },
   { id: 'medical', icon: HeartPulse, color: '#b91c1c', zh: '醫療', en: 'Medical', keys: ['hospitals', 'sopc_clinics', 'private_hospitals', 'clinics', 'aed', 'pharmacies'] },
-  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '新聞/民生', en: 'News/Civic', keys: ['live_news', 'wind_sun_fengshui', 'weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
+  { id: 'civic', icon: Leaf, color: '#0d9468', zh: '新聞/民生', en: 'News/Civic', keys: ['live_news', 'live_wind_field', 'live_weather_radar', 'wind_sun_fengshui', 'weather', 'weather_cams', 'aqhi', 'water_suspensions', 'power_outages', 'green_stations', 'recycling', 'refuse_stations', 'banks', 'libraries', 'markets', 'post_offices', 'nature', 'subdistricts'] },
 ];
 
 const HUB_LAYERS = {
@@ -80,7 +80,7 @@ const HUB_LAYERS = {
     { key: 'hk_history_timelapse', zh: '香港歷史今昔動畫地圖 (1841 開埠→1941 戰爭→2026 填海)', en: 'Animated HK History Map (1841–1941 War–2026)', dot: '#dc2626', live: true },
     { key: 'hk_geology_history', zh: '香港地質・古蹟文物與歷史地標 (40 · 地質公園/法定古蹟/年表)', en: 'HK Geology, Heritage Monuments & History (40)', dot: '#b45309' },
     { key: 'hk_attractions', zh: '全港特色景點（306 · 主題樂園/地標/博物館/觀景台/地質）', en: 'All HK Featured Attractions (306 · 7 Categories)', dot: '#2563eb' },
-    { key: 'events', zh: '全港大型活動（演唱會／跑賽／越野／體育）', en: 'HK Major Events (Concerts / Races / Sports)', dot: '#db2777', live: true },
+    { key: 'events', zh: '全港大型活動（啟德體育園／演唱會／跑賽／越野／體育）', en: 'HK Major Events (Kai Tak Sports Park / Concerts / Races)', dot: '#db2777', live: true },
     { key: 'gov_orgs', zh: '全港政府部門及公營機構 (999 · 7 類 · 電話/職能/時間)', en: 'HK Gov Depts & Public Bodies (999 · 7 Types)', dot: '#1e3a8a' },
     { key: 'buildings', zh: '全港樓宇大廈 (49,415 · 含業主立案法團)', en: 'All HK Buildings (49,415 · OC Status)', dot: '#4f46e5' },
     { key: 'commercial_buildings', zh: '全港商業大廈 / 寫字樓 (1,371 · 5 類)', en: 'Commercial & Office Towers (1,371)', dot: '#1d4ed8' },
@@ -132,7 +132,9 @@ const HUB_LAYERS = {
   ],
   civic: [
     { key: 'live_news', zh: '香港即時新聞及發生位置 (RTHK / 政府新聞)', en: 'HK Live News & Locations (RTHK / Gov)', dot: '#4f46e5', live: true },
-    { key: 'wind_sun_fengshui', zh: '日照時間・風向流場與香港風水龍脈模擬', en: 'Solar Daylight, Wind Flow & HK Feng Shui Sim', dot: '#d97706', live: true },
+    { key: 'live_wind_field', zh: '天文台 30 站實時風力場 (風向流場＋陣風)', en: 'HKO 30-Station Live Wind Field (Vectors + Gusts)', dot: '#0284c7', live: true },
+    { key: 'live_weather_radar', zh: '實時天氣圖與多普勒降雨雷達動畫', en: 'Live Weather Map & Doppler Rain Radar', dot: '#4f46e5', live: true },
+    { key: 'wind_sun_fengshui', zh: '實時太陽光照射位置・EMSD日照輻照與龍脈', en: 'Live Sunlight Beam, EMSD Solar & Dragon Veins', dot: '#d97706', live: true },
     { key: 'weather', zh: '天文台實時氣溫站 (25)', en: 'HKO Live Weather (25)', dot: '#0b5cab', live: true },
     { key: 'weather_cams', zh: '天文台實時天氣鏡頭 (13)', en: 'HKO Live Weather Webcams (13)', dot: '#0891b2', live: true },
     { key: 'aqhi', zh: '環保署實時空氣 AQHI (18)', en: 'EPD Live AQHI (18)', dot: '#10b981', live: true },
