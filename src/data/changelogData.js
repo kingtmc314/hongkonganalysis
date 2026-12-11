@@ -1,11 +1,47 @@
-export const APP_VERSION = 'v4.7.0';
+export const APP_VERSION = 'v5.0.0';
 export const APP_RELEASE_DATE = '2026-12-11';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.7.0',
+    version: 'v5.0.0',
     date: '2026-12-11',
     latest: true,
+    titleZh: '全新「港脈通 HK Pulse」大改版 · 8 大生活範疇重新分類 · 全能視覺導覽中心 · 電腦／平板／手機全平台暢通設計 · 修復天文台風場 CORS 顯示',
+    titleEn: 'HK Pulse (港脈通) v5.0 Major Redesign · Unified 8-Domain Taxonomy · Visual Explore Hub · Desktop/Tablet/Mobile Overhaul · HKO Wind Field CORS Fix',
+    highlightsZh: '全面重塑品牌為「港脈通 HK Pulse」，徹底整理過往零散介面與分類，在 100% 保留全部現有資料與圖層的前提下，重新歸納為 8 大香港生活範疇（交通出行、天氣天文、新聞突發、醫療健康、財經樓市、社區生活、郊野文娛、歷史校網）；新增「全能導覽」視覺化總覽頁、現代開關式地圖圖層工作台、已開啟圖層快捷管理列、獨立 iPad 平板滑出排版與全新手機 5 鍵底欄，同時透過專屬伺服器代理徹底修復天文台實時風力場／氣溫／濕度／氣壓因瀏覽器 CORS 限制未能顯示的問題。',
+    highlightsEn: 'Rebranded to HK Pulse (港脈通) with a ground-up visual and IA overhaul preserving 100% of all datasets: unified 8 civic domains across a new Visual Explore Hub and sleek Map Layer Studio, modern toggle switches, active-layer chip strip, dedicated iPad/tablet slide-over layout, upgraded 5-tab mobile navigation, and a CORS-free serverless proxy + hourly snapshot fixing HKO Windy Wind/Temp/Humidity/Pressure layers.',
+    items: [
+      {
+        type: 'feat',
+        zh: '全新項目品牌「港脈通 HK Pulse」與極簡頂欄：取消臃腫多層下拉選單，精簡為 5 大頂層分頁（互動地圖／全能導覽／數據排名／多區對比／智能選區）及 6 項高訊號實時脈搏標籤，桌面端更可一鍵收起左側欄全屏瀏覽地圖。',
+        en: 'Rebranded to HK Pulse (港脈通) with a crisp 5-tab header, bespoke maritime-pulse SVG logo, collapsible desktop sidebar, and streamlined 6-chip live pulse ribbon.',
+      },
+      {
+        type: 'feat',
+        zh: '重新整合 8 大香港生活範疇（交通出行・天氣天文・新聞突發・醫療健康・財經樓市・社區生活・郊野文娛・歷史校網）：所有 65+ 地圖圖層與 20+ 專頁工具統一收納、零重複、零遺漏，手機及平板皆可一按直達。',
+        en: 'Unified 8-domain civic taxonomy organizing all 65+ map layers and 20+ interactive tools with zero duplication and 100% data preservation.',
+      },
+      {
+        type: 'feat',
+        zh: '全新「全能導覽 (Explore Hub)」視覺化總覽頁：頂部 4 張香港實時視覺情報卡（氣象風場／交通口岸／新聞急症／股市盛事），配合即時關鍵字篩選、一鍵情境模式及 8 大領域卡片，一按開啟工具或批量勾選圖層。',
+        en: 'New visual Explore Hub featuring 4 real-time HK telemetry cards, instant tool/layer search, one-tap scenarios, and 8 interactive domain cards.',
+      },
+      {
+        type: 'improve',
+        zh: '全裝置三段式響應優化：桌面端（≥1180px）可折疊工作台；平板／iPad（769–1179px）獨立滑出式側欄與懸浮詳情頁，地圖永不被擠壓；手機端（≤768px）升級底部 5 鍵導航（地圖／全能導覽／圖層／路線／新聞突發）與圓角底部抽屜。',
+        en: 'Precision 3-tier responsive layout for Desktop (≥1180px), Tablet/iPad (769–1179px slide-over sheets), and Phone (≤768px bottom sheets & 5-tab nav).',
+      },
+      {
+        type: 'fix',
+        zh: '徹底修復「Windy 實時風力／氣溫／濕度／氣壓場」只能顯示溫度問題：新增 /api/weather-field 代理端點＋每小時靜態快照＋自動備援，解決天文台分區 CSV 的瀏覽器 CORS 封鎖，並修正雷達氣溫標籤過寬問題。',
+        en: 'Fixed HKO multi-element Windy canvas (Wind/Temp/Humidity/Pressure) blocked by browser CORS via new /api/weather-field proxy + hourly snapshot + fallback, and tightened radar temperature pills.',
+      },
+    ],
+  },
+  {
+    version: 'v4.7.0',
+    date: '2026-12-11',
+    latest: false,
     titleZh: 'Windy 級天文台實時粒子風場及全天氣圖 · 真實陽光與山體陰影覆蓋 · 完整班次詳情＋在途出門鬧鐘／降噪 · 個股搜尋與技術分析圖',
     titleEn: 'Windy-Style HKO Particle Wind & Multi-Element Weather · True Sunlight Coverage · Full Live Trip + EnRoute Tools · Stock Search & Charts',
     highlightsZh: '全面回應 6 大核心升級：① 仿 Windy.com 60FPS HTML5 Canvas 動態風力粒子流場與多氣象圖層（100% 串接香港天文台實時風速、氣溫、相對濕度、海平面氣壓與降雨雷達，一鍵切換 5 大天氣元素）；② 日照地圖升級為真實陽光覆蓋範圍（全日太陽弧線＋160° 陽光覆蓋區＋8 大香港名峰實時動態山體陰影長度與方向）；③ 實時班次詳情全面顯示營運商、車速、航向、車費、行程進度、附近車站，並加入仿「在途 EnRoute」的出門倒數鬧鐘與柔和防嘈白噪音；④ 股票面板新增任意個股代號搜尋（港股／美股／A 股）與 3 個月技術分析圖表（MA5／MA20／成交量／RSI14／支撐阻力）；⑤ 新增香港按揭利率 HIBOR 與電水煤公用收費參考，並把實時股市及 2026 綠在區區納入自動定時同步排程。',

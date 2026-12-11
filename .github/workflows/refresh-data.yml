@@ -28,6 +28,7 @@ jobs:
           python3 scripts/fetch_city_feeds.py || true
           python3 scripts/fetch_hk_events.py || true
           python3 scripts/fetch_market_live.py || true
+          python3 scripts/fetch_weather_field.py || true
           python3 scripts/build_hk_bbq_sites.py || true
           python3 scripts/build_hk_sports_grounds.py || true
 

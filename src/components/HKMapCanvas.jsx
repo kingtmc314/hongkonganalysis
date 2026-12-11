@@ -4050,10 +4050,10 @@ export default function HKMapCanvas({
         const arrow = st.deg != null ? `<span style="display:inline-block;transform:rotate(${toDeg}deg);font-size:10px;line-height:1">↑</span>` : '•';
         const mk = L.marker([st.lat, st.lng], {
           icon: L.divIcon({
-            className: '',
-            html: `<div style="display:inline-flex;align-items:center;gap:3px;background:rgba(15,23,42,0.78);color:#fff;border:1.5px solid ${col};border-radius:999px;padding:1px 6px;font-size:9.8px;font-weight:800;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.3)">${arrow} ${isZh ? st.nameZh : st.nameEn} <span style="color:#fde047">${st.speedKmh}</span></div>`,
-            iconSize: [96, 20],
-            iconAnchor: [48, 10],
+            className: 'hk-compact-divicon',
+            html: `<div style="display:inline-flex;align-items:center;gap:3px;width:max-content;transform:translate(-50%,-50%);background:rgba(15,23,42,0.82);color:#fff;border:1.5px solid ${col};border-radius:999px;padding:1.5px 6px;font-size:9.8px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.32)">${arrow} ${isZh ? st.nameZh : st.nameEn} <span style="color:#fde047">${st.speedKmh}</span></div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
           }),
         });
         mk.bindPopup(
@@ -4078,10 +4078,10 @@ export default function HKMapCanvas({
       list.forEach((pt) => {
         const mk = L.marker([pt.lat, pt.lng], {
           icon: L.divIcon({
-            className: '',
-            html: `<div style="background:rgba(15,23,42,0.82);color:#fff;border:1.5px solid #38bdf8;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.3)">${isZh ? pt.nameZh : pt.nameEn} <span style="color:#fde047">${pt.val}${unit}</span></div>`,
-            iconSize: [96, 20],
-            iconAnchor: [48, 10],
+            className: 'hk-compact-divicon',
+            html: `<div style="display:inline-flex;align-items:center;gap:3px;width:max-content;transform:translate(-50%,-50%);background:rgba(15,23,42,0.84);color:#fff;border:1.5px solid #38bdf8;border-radius:999px;padding:1.5px 6px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.32)">${isZh ? pt.nameZh : pt.nameEn} <span style="color:#fde047">${pt.val}${unit}</span></div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
           }),
         });
         mk.bindPopup(
@@ -4150,7 +4150,7 @@ export default function HKMapCanvas({
     const frame = radarData?.frames?.[radarIdx];
     if (frame && radarData?.host) {
       const tile = L.tileLayer(`${radarData.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`, {
-        opacity: 0.62,
+        opacity: 0.65,
         maxNativeZoom: 7,
         maxZoom: 18,
         zIndex: 420,
@@ -4159,9 +4159,9 @@ export default function HKMapCanvas({
       liveRadarTileRef.current = tile;
     }
 
-    // Overlay HKO live station temperatures & rainfall on the Weather Map
+    // Overlay compact HKO live station temperatures & rainfall on the Weather Map (skip duplicate pills if Windy layer is already active)
     const stations = liveData?.weatherStations || [];
-    if (stations.length) {
+    if (stations.length && !overlays.live_wind_field) {
       const infoGroup = L.layerGroup();
       stations.forEach((st) => {
         if (!Number.isFinite(st.lat) || !Number.isFinite(st.lng) || st.temp == null) return;
@@ -4169,10 +4169,10 @@ export default function HKMapCanvas({
         const bg = st.rain > 5 ? '#1d4ed8' : st.temp >= 31 ? '#dc2626' : st.temp <= 15 ? '#0284c7' : '#0f766e';
         L.marker([st.lat, st.lng], {
           icon: L.divIcon({
-            className: '',
-            html: `<div style="background:${bg};color:#fff;border:1.5px solid #fff;border-radius:8px;padding:1px 5px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.28)">${st.temp}°C${rainMm}</div>`,
-            iconSize: [56, 18],
-            iconAnchor: [28, 9],
+            className: 'hk-compact-divicon',
+            html: `<div style="display:inline-flex;align-items:center;gap:2px;width:max-content;transform:translate(-50%,-50%);background:${bg};color:#fff;border:1.5px solid #fff;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.28)">${st.temp}°C${rainMm}</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
           }),
           interactive: false,
         }).addTo(infoGroup);
@@ -4180,7 +4180,7 @@ export default function HKMapCanvas({
       infoGroup.addTo(map);
       liveRadarInfoLayerRef.current = infoGroup;
     }
-  }, [overlays.live_weather_radar, radarData, radarIdx, liveData?.weatherStations]);
+  }, [overlays.live_weather_radar, overlays.live_wind_field, radarData, radarIdx, liveData?.weatherStations]);
 
   // Render HKO Live Weather Webcams (13 verified camera views)
   useEffect(() => {
@@ -6178,72 +6178,98 @@ export default function HKMapCanvas({
       })()}
 
       {/* Windy.com-Style HKO Multi-Element Weather Switcher HUD */}
-      {overlays.live_wind_field && (
-        <div
-          style={{
-            position: 'absolute',
-            left: '50%',
-            bottom: overlays.live_weather_radar ? 62 : overlays.hk_history_timelapse ? 176 : 20,
-            transform: 'translateX(-50%)',
-            zIndex: 825,
-            background: 'rgba(15, 23, 42, 0.92)',
-            color: '#f8fafc',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(56, 189, 248, 0.4)',
-            borderRadius: 999,
-            padding: '4px 8px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            boxShadow: '0 6px 20px rgba(0,0,0,0.38)',
-            maxWidth: '95vw',
-            overflowX: 'auto',
-          }}
-        >
-          {[
-            { id: 'wind', zh: '🌬️ 風力場', en: 'Wind' },
-            { id: 'temp', zh: '🌡️ 氣溫', en: 'Temp' },
-            { id: 'humidity', zh: '💧 濕度', en: 'Humid' },
-            { id: 'pressure', zh: '📊 氣壓', en: 'Press' },
-            { id: 'rain', zh: '🌧️ 降雨雷達', en: 'Rain' },
-          ].map((m) => {
-            const active = windyMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  setWindyMode(m.id);
-                  if (m.id === 'rain') {
-                    setOverlays((p) => ({ ...p, live_weather_radar: true }));
-                  }
-                }}
-                style={{
-                  border: 'none',
-                  borderRadius: 999,
-                  background: active ? '#0284c7' : 'transparent',
-                  color: active ? '#ffffff' : '#cbd5e1',
-                  padding: '3px 9px',
-                  fontSize: 10.8,
-                  fontWeight: 800,
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer',
-                }}
-              >
-                {isZh ? m.zh : m.en}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setOverlays((p) => ({ ...p, live_wind_field: false }))}
-            style={{ border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', padding: '2px 4px' }}
-            aria-label="Close Windy layer"
+      {overlays.live_wind_field && (() => {
+        const legendMap = {
+          wind: { grad: 'linear-gradient(90deg,#0e7490,#10b981,#22c55e,#eab308,#f97316,#dc2626)', lo: '0', hi: '70+ km/h' },
+          temp: { grad: 'linear-gradient(90deg,#2563eb,#06b6d4,#22c55e,#eab308,#f97316,#dc2626)', lo: '8°C', hi: '36°C' },
+          humidity: { grad: 'linear-gradient(90deg,#f59e0b,#84cc16,#14b8a6,#0ea5e9,#2563eb)', lo: '35%', hi: '96%' },
+          pressure: { grad: 'linear-gradient(90deg,#dc2626,#f97316,#eab308,#10b981,#2563eb)', lo: '995', hi: '1025 hPa' },
+          rain: { grad: 'linear-gradient(90deg,#38bdf8,#2563eb,#7c3aed,#dc2626)', lo: isZh ? '微雨' : 'Light', hi: isZh ? '暴雨' : 'Heavy' },
+        };
+        const leg = legendMap[windyMode] || legendMap.wind;
+        return (
+          <div
+            className="hk-windy-hud"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: overlays.live_weather_radar ? 64 : overlays.hk_history_timelapse ? 178 : 16,
+              transform: 'translateX(-50%)',
+              zIndex: 825,
+              background: 'rgba(15, 23, 42, 0.92)',
+              color: '#f8fafc',
+              backdropFilter: 'blur(12px)',
+              border: '1px solid rgba(56, 189, 248, 0.42)',
+              borderRadius: 16,
+              padding: '6px 10px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 5,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.38)',
+              maxWidth: 'calc(100% - 16px)',
+            }}
           >
-            <X size={13} />
-          </button>
-        </div>
-      )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, overflowX: 'auto', scrollbarWidth: 'none' }}>
+              {[
+                { id: 'wind', zh: '🌬️ 風力場', en: 'Wind' },
+                { id: 'temp', zh: '🌡️ 氣溫', en: 'Temp' },
+                { id: 'humidity', zh: '💧 濕度', en: 'Humid' },
+                { id: 'pressure', zh: '📊 氣壓', en: 'Press' },
+                { id: 'rain', zh: '🌧️ 降雨雷達', en: 'Rain' },
+              ].map((m) => {
+                const active = windyMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setWindyMode(m.id);
+                      if (m.id === 'rain') {
+                        setOverlays((p) => ({ ...p, live_weather_radar: true }));
+                      }
+                    }}
+                    style={{
+                      border: 'none',
+                      borderRadius: 999,
+                      background: active ? '#0284c7' : 'rgba(255,255,255,0.06)',
+                      color: active ? '#ffffff' : '#cbd5e1',
+                      padding: '4px 10px',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isZh ? m.zh : m.en}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setOverlays((p) => ({ ...p, live_wind_field: false }))}
+                style={{ border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', padding: '2px 4px', marginLeft: 'auto' }}
+                aria-label="Close Windy layer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 10, color: '#cbd5e1' }}>
+              <span className="num" style={{ whiteSpace: 'nowrap' }}>
+                {liveWindData?.stations?.length
+                  ? (isZh
+                      ? `HKO 實時 · ${liveWindData.stations.length}風站 · ${liveWindData.updatedAt || ''}`
+                      : `HKO Live · ${liveWindData.stations.length} stns`)
+                  : (isZh ? '載入天文台實時風場中…' : 'Loading HKO live field…')}
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                <span className="num">{leg.lo}</span>
+                <span style={{ width: 64, height: 6, borderRadius: 999, background: leg.grad, display: 'inline-block' }} />
+                <span className="num">{leg.hi}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -233,11 +233,11 @@ export function createWindyCanvasLayer({ weatherData, mode = 'wind' }) {
         if (!this._map) return;
         // Fade previous frame to create sleek Windy.com streamline trails
         pctx.globalCompositeOperation = 'destination-in';
-        pctx.fillStyle = 'rgba(0, 0, 0, 0.89)';
+        pctx.fillStyle = 'rgba(0, 0, 0, 0.91)';
         pctx.fillRect(0, 0, this._w, this._h);
         pctx.globalCompositeOperation = 'source-over';
 
-        pctx.lineWidth = 1.65;
+        pctx.lineWidth = 1.95;
         pctx.lineCap = 'round';
 
         for (let i = 0; i < this._particles.length; i++) {
@@ -250,22 +250,22 @@ export function createWindyCanvasLayer({ weatherData, mode = 'wind' }) {
           }
           const { u, v } = this._sampleGrid(p.x, p.y);
           const spd = Math.sqrt(u * u + v * v);
-          if (spd < 0.2) {
+          if (spd < 0.15) {
             p.age = p.maxAge;
             continue;
           }
           // Scale velocity for crisp visible flow (u = east, v = north -> screen y is -v)
-          const scale = 0.085;
+          const scale = 0.115;
           const nx = p.x + u * scale;
           const ny = p.y - v * scale;
 
           pctx.beginPath();
           pctx.strokeStyle =
             spd >= 42
-              ? 'rgba(254, 240, 138, 0.96)'
-              : spd >= 22
-              ? 'rgba(255, 255, 255, 0.92)'
-              : 'rgba(240, 249, 255, 0.82)';
+              ? 'rgba(254, 240, 138, 0.98)'
+              : spd >= 20
+              ? 'rgba(255, 255, 255, 0.95)'
+              : 'rgba(241, 245, 249, 0.88)';
           pctx.moveTo(p.x, p.y);
           pctx.lineTo(nx, ny);
           pctx.stroke();

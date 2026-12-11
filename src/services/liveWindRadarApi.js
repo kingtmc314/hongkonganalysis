@@ -98,74 +98,104 @@ export function windSpeedToBeaufortZh(kmh) {
   return '1–2級 微風';
 }
 
-async function fetchCsvLines(url) {
-  const res = await fetch(url);
-  if (!res.ok) return [];
-  const text = (await res.text()).replace(/^\uFEFF/, '');
-  return text.trim().split(/\r?\n/).slice(1);
+const VERCEL_WEATHER_API = 'https://hongkonganalysis.kingaihome.org/api/weather-field';
+
+const FALLBACK_GRID_POINTS = [
+  { nameZh: '中環碼頭', nameEn: 'Central', lat: 22.2889, lng: 114.1558 },
+  { nameZh: '京士柏', nameEn: "King's Park", lat: 22.3119, lng: 114.1728 },
+  { nameZh: '赤鱲角', nameEn: 'Chek Lap Kok', lat: 22.3094, lng: 113.9219 },
+  { nameZh: '長洲', nameEn: 'Cheung Chau', lat: 22.2011, lng: 114.0267 },
+  { nameZh: '沙田', nameEn: 'Sha Tin', lat: 22.4025, lng: 114.2100 },
+  { nameZh: '流浮山', nameEn: 'Lau Fau Shan', lat: 22.4689, lng: 113.9836 },
+  { nameZh: '西貢', nameEn: 'Sai Kung', lat: 22.3756, lng: 114.2744 },
+  { nameZh: '將軍澳', nameEn: 'Tseung Kwan O', lat: 22.3158, lng: 114.2556 },
+  { nameZh: '橫瀾島', nameEn: 'Waglan Island', lat: 22.1822, lng: 114.3033 },
+];
+
+function degToCompassZh(deg) {
+  const dirs = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+  return dirs[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+}
+
+async function fetchJsonWithTimeout(url, ms = 7000) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tid = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+  try {
+    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    if (tid) clearTimeout(tid);
+  }
 }
 
 export async function fetchLiveHkoWindField() {
-  const base = 'https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather';
-  const [windLines, tempLines, humLines, presLines] = await Promise.all([
-    fetchCsvLines(`${base}/latest_10min_wind_uc.csv`).catch(() => []),
-    fetchCsvLines(`${base}/latest_1min_temperature_uc.csv`).catch(() => []),
-    fetchCsvLines(`${base}/latest_1min_humidity_uc.csv`).catch(() => []),
-    fetchCsvLines(`${base}/latest_1min_pressure_uc.csv`).catch(() => []),
-  ]);
+  const baseUrl = (import.meta?.env?.BASE_URL || '/').replace(/\/?$/, '/');
+  const isVercelOrigin =
+    typeof window !== 'undefined' &&
+    /kingaihome\.org|vercel\.app|localhost/i.test(window.location.hostname);
 
-  let updatedAt = '';
-  const parseDt = (dt) =>
-    dt && dt.length >= 12
-      ? `${dt.slice(0, 4)}-${dt.slice(4, 6)}-${dt.slice(6, 8)} ${dt.slice(8, 10)}:${dt.slice(10, 12)}`
-      : '';
+  // Tier 1: Live CORS-enabled Vercel serverless proxy (fetches live HKO 1-min/10-min CSVs)
+  const apiUrl = isVercelOrigin ? '/api/weather-field' : VERCEL_WEATHER_API;
+  const liveProxy = await fetchJsonWithTimeout(apiUrl, 6500);
+  if (liveProxy?.stations?.length) {
+    return liveProxy;
+  }
 
-  const stations = [];
-  windLines.forEach((line, i) => {
-    const parts = line.split(',').map((s) => s.trim());
-    if (parts.length < 4) return;
-    const [dt, nameZh, dirZh, speedStr, gustStr] = parts;
-    if (!updatedAt) updatedAt = parseDt(dt);
-    const meta = HKO_WEATHER_STATION_COORDS[nameZh];
-    const speedKmh = Number(speedStr);
-    if (!meta || !Number.isFinite(speedKmh)) return;
-    const gustKmh = Number(gustStr);
-    const deg = COMPASS_ZH_TO_DEG[dirZh];
-    stations.push({
-      id: `hko_w_${i}`,
-      nameZh,
-      nameEn: meta.en,
-      lat: meta.lat,
-      lng: meta.lng,
-      dirZh: dirZh || '無風',
-      deg: Number.isFinite(deg) ? deg : null,
-      speedKmh,
-      gustKmh: Number.isFinite(gustKmh) ? gustKmh : speedKmh,
+  // Tier 2: Hourly GitHub Actions HKO live snapshot bundled in public/data/
+  const staticSnap = await fetchJsonWithTimeout(`${baseUrl}data/hk-weather-field.json?t=${Math.floor(Date.now() / 300000)}`, 5000);
+  if (staticSnap?.stations?.length) {
+    return staticSnap;
+  }
+
+  // Tier 3: Open-Meteo Hong Kong multi-point live weather (100% CORS-enabled emergency fallback)
+  try {
+    const lats = FALLBACK_GRID_POINTS.map((p) => p.lat).join(',');
+    const lngs = FALLBACK_GRID_POINTS.map((p) => p.lng).join(',');
+    const omUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=Asia%2FHong_Kong`;
+    const om = await fetchJsonWithTimeout(omUrl, 6000);
+    const list = Array.isArray(om) ? om : om ? [om] : [];
+    const stations = [];
+    const temps = [];
+    const humidities = [];
+    const pressures = [];
+    let updatedAt = '';
+    list.forEach((row, i) => {
+      const pt = FALLBACK_GRID_POINTS[i];
+      const cur = row?.current;
+      if (!pt || !cur) return;
+      if (!updatedAt && cur.time) updatedAt = cur.time.replace('T', ' ');
+      stations.push({
+        id: `om_w_${i}`,
+        nameZh: pt.nameZh,
+        nameEn: pt.nameEn,
+        lat: pt.lat,
+        lng: pt.lng,
+        dirZh: degToCompassZh(cur.wind_direction_10m || 0),
+        deg: Number(cur.wind_direction_10m || 0),
+        speedKmh: Math.round(Number(cur.wind_speed_10m || 12)),
+        gustKmh: Math.round(Number(cur.wind_gusts_10m || cur.wind_speed_10m || 18)),
+      });
+      if (Number.isFinite(cur.temperature_2m)) {
+        temps.push({ id: `om_t_${i}`, nameZh: pt.nameZh, nameEn: pt.nameEn, lat: pt.lat, lng: pt.lng, val: Number(cur.temperature_2m.toFixed(1)) });
+      }
+      if (Number.isFinite(cur.relative_humidity_2m)) {
+        humidities.push({ id: `om_h_${i}`, nameZh: pt.nameZh, nameEn: pt.nameEn, lat: pt.lat, lng: pt.lng, val: Math.round(cur.relative_humidity_2m) });
+      }
+      if (Number.isFinite(cur.pressure_msl)) {
+        pressures.push({ id: `om_p_${i}`, nameZh: pt.nameZh, nameEn: pt.nameEn, lat: pt.lat, lng: pt.lng, val: Number(cur.pressure_msl.toFixed(1)) });
+      }
     });
-  });
+    if (stations.length) {
+      return { updatedAt, stations, temps, humidities, pressures };
+    }
+  } catch {
+    // ignore
+  }
 
-  const parseScalar = (lines, prefix) => {
-    const out = [];
-    lines.forEach((line, i) => {
-      const parts = line.split(',').map((s) => s.trim());
-      if (parts.length < 3) return;
-      const [dt, nameZh, valStr] = parts;
-      if (!updatedAt) updatedAt = parseDt(dt);
-      const meta = HKO_WEATHER_STATION_COORDS[nameZh];
-      const val = Number(valStr);
-      if (!meta || !Number.isFinite(val)) return;
-      out.push({ id: `${prefix}_${i}`, nameZh, nameEn: meta.en, lat: meta.lat, lng: meta.lng, val });
-    });
-    return out;
-  };
-
-  return {
-    updatedAt,
-    stations,
-    temps: parseScalar(tempLines, 'hko_t'),
-    humidities: parseScalar(humLines, 'hko_h'),
-    pressures: parseScalar(presLines, 'hko_p'),
-  };
+  return { updatedAt: '', stations: [], temps: [], humidities: [], pressures: [] };
 }
 
 export function interpolateWindAt(lat, lng, stations = []) {

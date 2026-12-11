@@ -55,7 +55,7 @@ export default function ChangelogModal({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
-                  HK InfoMap Pro
+                  {isZh ? '港脈通 HK Pulse' : 'HK Pulse (港脈通)'}
                 </span>
                 <span
                   className="num"
@@ -76,8 +76,8 @@ export default function ChangelogModal({
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
                 {isZh
-                  ? '香港全能實時地理數據、交通與城市監察平台 — 版本更新歷程及操作手冊'
-                  : 'Hong Kong Real-Time GIS, Transit & City Monitor — Release Notes & User Manual'}
+                  ? '香港全能實時生活與地圖平台（原 HK InfoMap Pro）— 版本更新歷程及操作手冊'
+                  : 'Hong Kong All-in-One Live Civic Map (formerly HK InfoMap Pro) — Release Notes & Guide'}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, GitCompareArrows, Layers, Map as MapIcon, Newspaper, Search, Sparkles } from 'lucide-react';
+import { Layers, LayoutGrid, Map as MapIcon, Newspaper, Search } from 'lucide-react';
 import AirportDrawer from './components/AirportDrawer';
 import AnalyticsView from './components/AnalyticsView';
 import BorderDrawer from './components/BorderDrawer';
 import ChangelogModal from './components/ChangelogModal';
 import CityAlertsDrawer from './components/CityAlertsDrawer';
+import CivicHubView from './components/CivicHubView';
 import ComparisonView from './components/ComparisonView';
 import EnvironmentFengShuiDrawer from './components/EnvironmentFengShuiDrawer';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -41,13 +42,15 @@ import { fetchAllRealtimeData } from './services/realtimeApi';
 
 export default function App() {
   const [lang, setLang] = useState('zh');
-  const [activeView, setActiveView] = useState('map'); // 'map' | 'compare' | 'finder' | 'analytics'
+  const [activeView, setActiveView] = useState('map'); // 'map' | 'hub' | 'compare' | 'finder' | 'analytics'
   const [geoLevel, setGeoLevel] = useState('district'); // 'region' | 'district' | 'subdistrict'
   const [regionFilter, setRegionFilter] = useState('all'); // 'all' | 'hki' | 'kln' | 'nt'
   const [activeMetric, setActiveMetric] = useState('none');
   const [basemap, setBasemap] = useState('hk_topo');
   const [measureMode, setMeasureMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
+  const [activeDomain, setActiveDomain] = useState('transit');
 
   const [overlays, setOverlays] = useState({
     mtr: false,
@@ -174,7 +177,7 @@ export default function App() {
   const [weatherSuite, setWeatherSuite] = useState(null);
   const [trafficData, setTrafficData] = useState(null);
   const [cityLive, setCityLive] = useState(null);
-  const [activeScenario, setActiveScenario] = useState('overview');
+  const [activeScenario, setActiveScenario] = useState(null);
   const [schoolFilters, setSchoolFilters] = useState({ level: 'all', finance: 'all', query: '' });
   const [clinicOpenOnly, setClinicOpenOnly] = useState(false);
   const [selectedTrunkNums, setSelectedTrunkNums] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -1147,7 +1150,7 @@ export default function App() {
         setShowWeatherDrawer(true);
         setOverlays((p) => ({
           ...clearAllOverlays(p),
-          weather: true,
+          live_wind_field: true,
           weather_cams: true,
           aqhi: true,
         }));
@@ -1155,11 +1158,11 @@ export default function App() {
         setShowAlertsDrawer(true);
         setOverlays((p) => ({
           ...clearAllOverlays(p),
+          live_news: true,
           traffic_incidents: true,
           roadworks: true,
           water_suspensions: true,
           power_outages: true,
-          trunk_routes: true,
         }));
       } else if (modeId === 'medical') {
         setOverlays((p) => ({
@@ -1185,10 +1188,134 @@ export default function App() {
           mtr: true,
         }));
         setFlyTarget({ center: [22.42, 114.05], zoom: 11, ts: Date.now() });
+      } else if (modeId === 'heritage') {
+        setOverlays((p) => ({
+          ...clearAllOverlays(p),
+          hk_geology_map: true,
+          hk_geology_history: true,
+        }));
+        setFlyTarget({ center: [22.34, 114.16], zoom: 11, ts: Date.now() });
       }
     },
     [activeScenario, closeAllDrawers]
   );
+
+  // Unified tool launcher shared by CivicHubView (Explore Hub) and LeftControlPanel (Map Layer Studio)
+  const handleLaunchTool = useCallback(
+    (toolId) => {
+      if (toolId === 'view_analytics') {
+        setActiveView('analytics');
+        return;
+      }
+      if (toolId === 'view_compare') {
+        setActiveView('compare');
+        return;
+      }
+      if (toolId === 'view_finder') {
+        setActiveView('finder');
+        return;
+      }
+      setActiveView('map');
+      switch (toolId) {
+        case 'route':
+          handleOpenRouteSearch();
+          break;
+        case 'journey':
+          handleOpenJourneyPlanner();
+          break;
+        case 'transfer':
+          handleOpenTransferDrawer();
+          break;
+        case 'tunnels':
+          handleOpenTunnelsDrawer();
+          break;
+        case 'border':
+          handleOpenBorderDrawer();
+          break;
+        case 'airport':
+          handleOpenAirportDrawer();
+          break;
+        case 'weather':
+          handleOpenWeatherDrawer();
+          break;
+        case 'envsim':
+          handleOpenEnvSimDrawer();
+          break;
+        case 'alerts_news':
+          handleOpenAlertsDrawer('news');
+          break;
+        case 'alerts_incidents':
+          handleOpenAlertsDrawer('incidents');
+          break;
+        case 'sopc_price':
+          handleOpenSopcDrawer('private_price', 'all');
+          break;
+        case 'sopc_wait':
+          handleOpenSopcDrawer('med', 'all');
+          break;
+        case 'lifemarket_markets':
+          handleOpenLifeMarketDrawer('markets');
+          break;
+        case 'lifemarket_cpi':
+          handleOpenLifeMarketDrawer('cpi');
+          break;
+        case 'lifemarket_dining':
+          handleOpenLifeMarketDrawer('dining');
+          break;
+        case 'lifemarket_calendar':
+          handleOpenLifeMarketDrawer('calendar');
+          break;
+        case 'property_sunlight':
+          handleOpenPropertyInsightDrawer('sunlight');
+          break;
+        case 'property_check':
+          handleOpenPropertyInsightDrawer('check');
+          break;
+        case 'property_hos':
+          handleOpenPropertyInsightDrawer('hos');
+          break;
+        case 'nearby':
+          handleLocateMe(false);
+          break;
+        case 'events':
+          handleOpenEventsDrawer();
+          break;
+        case 'running':
+          handleOpenRunningDrawer();
+          break;
+        case 'atlas':
+          handleOpenAtlasDrawer();
+          break;
+        default:
+          break;
+      }
+    },
+    [
+      handleOpenRouteSearch,
+      handleOpenJourneyPlanner,
+      handleOpenTransferDrawer,
+      handleOpenTunnelsDrawer,
+      handleOpenBorderDrawer,
+      handleOpenAirportDrawer,
+      handleOpenWeatherDrawer,
+      handleOpenEnvSimDrawer,
+      handleOpenAlertsDrawer,
+      handleOpenSopcDrawer,
+      handleOpenLifeMarketDrawer,
+      handleOpenPropertyInsightDrawer,
+      handleLocateMe,
+      handleOpenEventsDrawer,
+      handleOpenRunningDrawer,
+      handleOpenAtlasDrawer,
+    ]
+  );
+
+  const handleOpenDomainOnMap = useCallback((domainId) => {
+    setActiveDomain(domainId);
+    setActiveView('map');
+    setDesktopSidebarCollapsed(false);
+    setSidebarOpen(true);
+  }, []);
 
   const handleToggleMtrLine = useCallback((code) => {
     setOverlays((prev) => (prev.mtr ? prev : { ...prev, mtr: true }));
@@ -1379,7 +1506,6 @@ export default function App() {
         weatherSuite={weatherSuite}
         trafficData={trafficData}
         cityLive={cityLive}
-        eventsData={eventsData}
         loadingLive={loadingLive}
         onRefreshLive={() => {
           loadLive();
@@ -1387,26 +1513,15 @@ export default function App() {
         }}
         territorySummary={territorySummary}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        sidebarOpen={sidebarOpen}
+        desktopSidebarCollapsed={desktopSidebarCollapsed}
+        onToggleDesktopSidebar={() => setDesktopSidebarCollapsed((v) => !v)}
         onQuickAction={handleTopBarQuickAction}
-        overlays={overlays}
-        setOverlays={setOverlays}
         activeDrawer={activeDrawer}
-        onLocateMe={() => handleLocateMe(false)}
         onOpenWeatherDrawer={handleOpenWeatherDrawer}
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
-        onOpenEventsDrawer={handleOpenEventsDrawer}
-        onOpenAtlasDrawer={handleOpenAtlasDrawer}
         onOpenTransferDrawer={handleOpenTransferDrawer}
-        onOpenLifeMarketDrawer={handleOpenLifeMarketDrawer}
-        onOpenEnvSimDrawer={handleOpenEnvSimDrawer}
-        onOpenPropertyInsightDrawer={handleOpenPropertyInsightDrawer}
         onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
-        onOpenSopcDrawer={(spec = 'med', cluster = 'all') => handleOpenSopcDrawer(spec, cluster)}
-        onOpenRouteSearch={handleOpenRouteSearch}
-        onOpenJourneyPlanner={handleOpenJourneyPlanner}
-        onOpenRunningDrawer={handleOpenRunningDrawer}
-        onOpenAirportDrawer={handleOpenAirportDrawer}
-        onOpenBorderDrawer={handleOpenBorderDrawer}
         onOpenChangelog={handleOpenChangelog}
         hasUnreadVersion={hasUnreadVersion}
       />
@@ -1449,13 +1564,8 @@ export default function App() {
             onSelectScenarioMode={applyScenarioMode}
             onSelectEntity={handleSelectEntity}
             onSelectMtrStation={handleSelectMtrStation}
-            onOpenRunningDrawer={handleOpenRunningDrawer}
-            onOpenAirportDrawer={handleOpenAirportDrawer}
-            onOpenBorderDrawer={handleOpenBorderDrawer}
-            onOpenRouteSearch={handleOpenRouteSearch}
-            onOpenJourneyPlanner={handleOpenJourneyPlanner}
-            onOpenWeatherDrawer={handleOpenWeatherDrawer}
-            onOpenSopcDrawer={handleOpenSopcDrawer}
+            onLaunchTool={handleLaunchTool}
+            onOpenChangelog={handleOpenChangelog}
             sopcData={sopcData}
             protectedAreasGeo={protectedAreasGeo}
             protectedCatFilter={protectedCatFilter}
@@ -1466,18 +1576,9 @@ export default function App() {
             bbqSitesData={bbqSitesData}
             bbqCatFilter={bbqCatFilter}
             setBbqCatFilter={setBbqCatFilter}
-            onOpenAlertsDrawer={handleOpenAlertsDrawer}
-            onOpenEventsDrawer={handleOpenEventsDrawer}
-            onOpenAtlasDrawer={handleOpenAtlasDrawer}
-            onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
-            onOpenLifeMarketDrawer={handleOpenLifeMarketDrawer}
-            onOpenEnvSimDrawer={handleOpenEnvSimDrawer}
-            onOpenPropertyInsightDrawer={handleOpenPropertyInsightDrawer}
-            onOpenChangelog={handleOpenChangelog}
             eventsData={eventsData}
             eventCatFilter={eventCatFilter}
             setEventCatFilter={setEventCatFilter}
-            onFocusEvent={handleFocusEvent}
             greenRecyclingData={greenRecyclingData}
             greenCatFilter={greenCatFilter}
             setGreenCatFilter={setGreenCatFilter}
@@ -1511,10 +1612,12 @@ export default function App() {
             energyStations={energyStations}
             borderData={borderData}
             airportData={airportData}
+            activeDomain={activeDomain}
+            onChangeDomain={setActiveDomain}
             onFocusPoi={handleFocusPoi}
             sidebarOpen={sidebarOpen}
+            desktopCollapsed={desktopSidebarCollapsed}
             onCloseSidebar={() => setSidebarOpen(false)}
-            carparkCount={liveData?.carparks?.length || 0}
           />
 
           <HKMapCanvas
@@ -2037,6 +2140,27 @@ export default function App() {
         </main>
       )}
 
+      {activeView === 'hub' && (
+        <CivicHubView
+          lang={lang}
+          overlays={overlays}
+          setOverlays={setOverlays}
+          territorySummary={territorySummary}
+          weatherSuite={weatherSuite}
+          liveData={liveData}
+          trafficData={trafficData}
+          cityLive={cityLive}
+          flightsData={flightsData}
+          borderData={borderData}
+          eventsData={eventsData}
+          activeScenario={activeScenario}
+          onSelectScenarioMode={applyScenarioMode}
+          onLaunchTool={handleLaunchTool}
+          onOpenDomainOnMap={handleOpenDomainOnMap}
+          onGoToMap={() => setActiveView('map')}
+        />
+      )}
+
       {activeView === 'compare' && (
         <ComparisonView
           lang={lang}
@@ -2076,9 +2200,10 @@ export default function App() {
         />
       )}
 
-      {/* Mobile Bottom Tab Bar (Thumb-Friendly App Navigation) */}
+      {/* Mobile Bottom Tab Bar (Thumb-Friendly 5-Tab App Navigation) */}
       <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
         <button
+          type="button"
           className={`mobile-nav-btn ${activeView === 'map' && !sidebarOpen && !showAlertsDrawer && !showRouteSearchDrawer ? 'active' : ''}`}
           onClick={() => {
             setActiveView('map');
@@ -2090,6 +2215,18 @@ export default function App() {
           <span>{lang === 'zh' ? '地圖' : 'Map'}</span>
         </button>
         <button
+          type="button"
+          className={`mobile-nav-btn ${activeView === 'hub' || activeView === 'analytics' || activeView === 'compare' || activeView === 'finder' ? 'active' : ''}`}
+          onClick={() => {
+            setSidebarOpen(false);
+            setActiveView('hub');
+          }}
+        >
+          <LayoutGrid size={18} />
+          <span>{lang === 'zh' ? '全能導覽' : 'Hub'}</span>
+        </button>
+        <button
+          type="button"
           className={`mobile-nav-btn ${activeView === 'map' && sidebarOpen ? 'active' : ''}`}
           onClick={() => {
             setActiveView('map');
@@ -2103,22 +2240,7 @@ export default function App() {
           )}
         </button>
         <button
-          className={`mobile-nav-btn ${activeView === 'map' && showAlertsDrawer ? 'active' : ''}`}
-          onClick={() => {
-            setActiveView('map');
-            setSidebarOpen(false);
-            handleOpenAlertsDrawer('news');
-          }}
-        >
-          <Newspaper size={18} />
-          <span>{lang === 'zh' ? '新聞' : 'News'}</span>
-          {(cityLive?.liveNews?.length || 0) > 0 && (
-            <span className="mobile-nav-badge" style={{ background: '#4f46e5' }}>
-              {cityLive.liveNews.length}
-            </span>
-          )}
-        </button>
-        <button
+          type="button"
           className={`mobile-nav-btn ${activeView === 'map' && showRouteSearchDrawer ? 'active' : ''}`}
           onClick={() => {
             setActiveView('map');
@@ -2130,14 +2252,21 @@ export default function App() {
           <span>{lang === 'zh' ? '路線' : 'Routes'}</span>
         </button>
         <button
-          className={`mobile-nav-btn ${activeView === 'analytics' || activeView === 'compare' || activeView === 'finder' ? 'active' : ''}`}
+          type="button"
+          className={`mobile-nav-btn ${activeView === 'map' && showAlertsDrawer ? 'active' : ''}`}
           onClick={() => {
+            setActiveView('map');
             setSidebarOpen(false);
-            setActiveView(activeView === 'analytics' ? 'compare' : activeView === 'compare' ? 'finder' : 'analytics');
+            handleOpenAlertsDrawer('news');
           }}
         >
-          <BarChart3 size={18} />
-          <span>{lang === 'zh' ? '分析' : 'Stats'}</span>
+          <Newspaper size={18} />
+          <span>{lang === 'zh' ? '新聞突發' : 'Alerts'}</span>
+          {(cityLive?.liveNews?.length || 0) > 0 && (
+            <span className="mobile-nav-badge" style={{ background: '#dc2626' }}>
+              {cityLive.liveNews.length}
+            </span>
+          )}
         </button>
       </nav>
 

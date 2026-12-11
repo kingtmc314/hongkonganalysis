@@ -1,0 +1,157 @@
+/**
+ * Vercel Serverless Function: Live Hong Kong Observatory (HKO) Multi-Element Weather Field Proxy
+ * Solves browser CORS restrictions on data.weather.gov.hk/weatherAPI/hko_data/regional-weather/*.csv
+ * Returns parsed live data for:
+ *  - 10-Min Mean Wind & Gust (~30 stations)
+ *  - 1-Min Air Temperature (~40 stations)
+ *  - 1-Min Relative Humidity (~30 stations)
+ *  - 1-Min Mean Sea-Level Pressure (~10 stations)
+ */
+
+const HKO_STATION_COORDS = {
+  中環碼頭: { lat: 22.2889, lng: 114.1558, en: 'Central Pier' },
+  赤鱲角: { lat: 22.3094, lng: 113.9219, en: 'Chek Lap Kok' },
+  長洲: { lat: 22.2011, lng: 114.0267, en: 'Cheung Chau' },
+  長洲泳灘: { lat: 22.2108, lng: 114.0292, en: 'Cheung Chau Beach' },
+  青洲: { lat: 22.2850, lng: 114.1128, en: 'Green Island' },
+  香港航海學校: { lat: 22.2142, lng: 114.2186, en: 'HK Sea School' },
+  啟德: { lat: 22.3097, lng: 114.2133, en: 'Kai Tak' },
+  啟德跑道公園: { lat: 22.3065, lng: 114.2175, en: 'Kai Tak Runway Park' },
+  京士柏: { lat: 22.3119, lng: 114.1728, en: "King's Park" },
+  香港天文台: { lat: 22.3019, lng: 114.1742, en: 'HK Observatory' },
+  天文台: { lat: 22.3019, lng: 114.1742, en: 'HK Observatory' },
+  南丫島: { lat: 22.2261, lng: 114.1086, en: 'Lamma Island' },
+  流浮山: { lat: 22.4689, lng: 113.9836, en: 'Lau Fau Shan' },
+  昂坪: { lat: 22.2586, lng: 113.9128, en: 'Ngong Ping' },
+  北角: { lat: 22.2944, lng: 114.1997, en: 'North Point' },
+  坪洲: { lat: 22.2911, lng: 114.0433, en: 'Peng Chau' },
+  西貢: { lat: 22.3756, lng: 114.2744, en: 'Sai Kung' },
+  沙洲: { lat: 22.3458, lng: 113.8911, en: 'Sha Chau' },
+  沙田: { lat: 22.4025, lng: 114.2100, en: 'Sha Tin' },
+  石崗: { lat: 22.4361, lng: 114.0847, en: 'Shek Kong' },
+  赤柱: { lat: 22.2142, lng: 114.2186, en: 'Stanley' },
+  天星碼頭: { lat: 22.2931, lng: 114.1686, en: 'Star Ferry (TST)' },
+  打鼓嶺: { lat: 22.5286, lng: 114.1567, en: 'Ta Kwu Ling' },
+  大美督: { lat: 22.4753, lng: 114.2375, en: 'Tai Mei Tuk' },
+  大埔滘: { lat: 22.4425, lng: 114.1842, en: 'Tai Po Kau' },
+  大埔: { lat: 22.4461, lng: 114.1789, en: 'Tai Po' },
+  塔門: { lat: 22.4714, lng: 114.3608, en: 'Tap Mun' },
+  大老山: { lat: 22.3578, lng: 114.2178, en: "Tate's Cairn" },
+  將軍澳: { lat: 22.3158, lng: 114.2556, en: 'Tseung Kwan O' },
+  青衣: { lat: 22.3442, lng: 114.1100, en: 'Tsing Yi' },
+  屯門: { lat: 22.3858, lng: 113.9642, en: 'Tuen Mun' },
+  橫瀾島: { lat: 22.1822, lng: 114.3033, en: 'Waglan Island' },
+  濕地公園: { lat: 22.4667, lng: 114.0089, en: 'Wetland Park' },
+  黃竹坑: { lat: 22.2478, lng: 114.1736, en: 'Wong Chuk Hang' },
+  清水灣: { lat: 22.2886, lng: 114.2981, en: 'Clear Water Bay' },
+  跑馬地: { lat: 22.2706, lng: 114.1836, en: 'Happy Valley' },
+  九龍城: { lat: 22.3350, lng: 114.1847, en: 'Kowloon City' },
+  觀塘: { lat: 22.3186, lng: 114.2247, en: 'Kwun Tong' },
+  深水埗: { lat: 22.3358, lng: 114.1589, en: 'Sham Shui Po' },
+  筲箕灣: { lat: 22.2817, lng: 114.2361, en: 'Shau Kei Wan' },
+  大帽山: { lat: 22.4106, lng: 114.1244, en: 'Tai Mo Shan' },
+  山頂: { lat: 22.2642, lng: 114.1550, en: 'The Peak' },
+  荃灣城門谷: { lat: 22.3756, lng: 114.1267, en: 'Tsuen Wan Shing Mun' },
+  荃灣可觀: { lat: 22.3836, lng: 114.1078, en: 'Tsuen Wan Ho Koon' },
+  黃大仙: { lat: 22.3394, lng: 114.2053, en: 'Wong Tai Sin' },
+  元朗公園: { lat: 22.4408, lng: 114.0183, en: 'Yuen Long Park' },
+  上水: { lat: 22.5019, lng: 114.1111, en: 'Sheung Shui' },
+  香港公園: { lat: 22.2783, lng: 114.1622, en: 'Hong Kong Park' },
+  滘西洲: { lat: 22.3703, lng: 114.3125, en: 'Kau Sai Chau' },
+};
+
+const COMPASS_ZH_TO_DEG = {
+  北: 0,
+  北北東: 22.5,
+  東北: 45,
+  東東北: 67.5,
+  東: 90,
+  東東南: 112.5,
+  東南: 135,
+  南東南: 157.5,
+  南: 180,
+  南西南: 202.5,
+  西南: 225,
+  西西南: 247.5,
+  西: 270,
+  西西北: 292.5,
+  西北: 315,
+  北西北: 337.5,
+};
+
+async function fetchCsvLines(url) {
+  const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (!res.ok) return [];
+  const text = (await res.text()).replace(/^\uFEFF/, '');
+  return text.trim().split(/\r?\n/).slice(1);
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate=300');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+
+  const base = 'https://data.weather.gov.hk/weatherAPI/hko_data/regional-weather';
+  const [windLines, tempLines, humLines, presLines] = await Promise.all([
+    fetchCsvLines(`${base}/latest_10min_wind_uc.csv`).catch(() => []),
+    fetchCsvLines(`${base}/latest_1min_temperature_uc.csv`).catch(() => []),
+    fetchCsvLines(`${base}/latest_1min_humidity_uc.csv`).catch(() => []),
+    fetchCsvLines(`${base}/latest_1min_pressure_uc.csv`).catch(() => []),
+  ]);
+
+  let updatedAt = '';
+  const parseDt = (dt) =>
+    dt && dt.length >= 12
+      ? `${dt.slice(0, 4)}-${dt.slice(4, 6)}-${dt.slice(6, 8)} ${dt.slice(8, 10)}:${dt.slice(10, 12)}`
+      : '';
+
+  const stations = [];
+  windLines.forEach((line, i) => {
+    const parts = line.split(',').map((s) => s.trim());
+    if (parts.length < 4) return;
+    const [dt, nameZh, dirZh, speedStr, gustStr] = parts;
+    if (!updatedAt) updatedAt = parseDt(dt);
+    const meta = HKO_STATION_COORDS[nameZh];
+    const speedKmh = Number(speedStr);
+    if (!meta || !Number.isFinite(speedKmh)) return;
+    const gustKmh = Number(gustStr);
+    const deg = COMPASS_ZH_TO_DEG[dirZh];
+    stations.push({
+      id: `hko_w_${i}`,
+      nameZh,
+      nameEn: meta.en,
+      lat: meta.lat,
+      lng: meta.lng,
+      dirZh: dirZh || '無風',
+      deg: Number.isFinite(deg) ? deg : null,
+      speedKmh,
+      gustKmh: Number.isFinite(gustKmh) ? gustKmh : speedKmh,
+    });
+  });
+
+  const parseScalar = (lines, prefix) => {
+    const out = [];
+    lines.forEach((line, i) => {
+      const parts = line.split(',').map((s) => s.trim());
+      if (parts.length < 3) return;
+      const [dt, nameZh, valStr] = parts;
+      if (!updatedAt) updatedAt = parseDt(dt);
+      const meta = HKO_STATION_COORDS[nameZh];
+      const val = Number(valStr);
+      if (!meta || !Number.isFinite(val)) return;
+      out.push({ id: `${prefix}_${i}`, nameZh, nameEn: meta.en, lat: meta.lat, lng: meta.lng, val });
+    });
+    return out;
+  };
+
+  return res.status(200).json({
+    source: 'HKO Regional Weather Live CSV',
+    fetchedAt: new Date().toISOString(),
+    updatedAt,
+    stations,
+    temps: parseScalar(tempLines, 'hko_t'),
+    humidities: parseScalar(humLines, 'hko_h'),
+    pressures: parseScalar(presLines, 'hko_p'),
+  });
+}
