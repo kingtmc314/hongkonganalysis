@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { BUILDING_OC_META, CITY_PLACE_LAYER_CATS } from '../data/cityPlacesMeta';
+import LiveVehicleTripCard from './LiveVehicleTripCard';
 import {
   CROWD_LEVEL_META,
   EVENT_CATS,
@@ -117,6 +118,7 @@ export const CATEGORY_META = {
   hk_peaks: { emoji: '⛰️', zh: '香港山峰', en: 'HK Mountain Peak', color: '#ea580c' },
   hk_attractions: { emoji: '🌟', zh: '香港特色景點', en: 'HK Featured Attraction', color: '#2563eb' },
   bbq_sites: { emoji: '🔥', zh: '香港燒烤場（實時開放狀況）', en: 'HK BBQ Site (Live Status)', color: '#ea580c' },
+  live_vehicles: { emoji: '🚌', zh: '實時行駛班次詳情', en: 'Live Transit Trip Detail', color: '#4f46e5' },
 };
 
 function formatDist(km) {
@@ -571,6 +573,15 @@ export default function PoiDetailDrawer({
       </div>
 
       <div className="inspector-body">
+        {key === 'live_vehicles' && (
+          <LiveVehicleTripCard
+            poi={poi}
+            isZh={isZh}
+            busStops={busStops}
+            gmbStops={gmbStops}
+            onSelectRoute={onInspectRoute}
+          />
+        )}
         {/* Operating Hours / Maintenance Banner */}
         {openStatus?.hours && (
           <div

@@ -22,20 +22,22 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Refresh All Live Feeds (Border, Flights, WSD Water, Fuel, Events, BBQ Status, LCSD Sports Grounds)
+      - name: Refresh All Live Feeds (Border, Flights, WSD Water, Fuel, Events, Market, BBQ Status, LCSD Sports Grounds)
         run: |
           python3 scripts/fetch_border_and_flights.py || true
           python3 scripts/fetch_city_feeds.py || true
           python3 scripts/fetch_hk_events.py || true
+          python3 scripts/fetch_market_live.py || true
           python3 scripts/build_hk_bbq_sites.py || true
           python3 scripts/build_hk_sports_grounds.py || true
 
-      - name: Daily Refresh of HA SOPC Waiting Times (03:15 HKT / 19:15 UTC)
+      - name: Daily Refresh of HA SOPC Waiting Times & EPD GREEN@COMMUNITY (03:15 HKT / 19:15 UTC)
         if: github.event_name == 'workflow_dispatch' || contains(github.event.schedule, '15 *')
         run: |
           HOUR=$(date -u +%H)
           if [ "$HOUR" = "19" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             python3 scripts/build_hk_sopc_waiting.py || true
+            python3 scripts/sync_epd_green_2026.py || true
           fi
 
       - name: Commit & Push Updated Live Data Snapshots

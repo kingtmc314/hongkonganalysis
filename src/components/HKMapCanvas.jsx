@@ -67,6 +67,7 @@ import {
   windSpeedToBeaufortZh,
   windSpeedToColor,
 } from '../services/liveWindRadarApi';
+import { createWindyCanvasLayer } from '../utils/windyCanvasLayer';
 import {
   ATTRACTION_CATS,
   PROTECTED_AREA_CATS,
@@ -326,6 +327,8 @@ export default function HKMapCanvas({
   const windSunLayerRef = useRef(null);
   const solarPolyLayerRef = useRef(null);
   const liveWindLayerRef = useRef(null);
+  const windyCanvasRef = useRef(null);
+  const [windyMode, setWindyMode] = useState('wind'); // 'wind' | 'temp' | 'humidity' | 'pressure' | 'rain'
   const liveRadarTileRef = useRef(null);
   const liveRadarInfoLayerRef = useRef(null);
   const [liveWindData, setLiveWindData] = useState(null);
@@ -3819,32 +3822,42 @@ export default function HKMapCanvas({
     centerPin.addTo(group);
 
     if (solar.altitude > 0) {
-      const rayDist = 0.068; // ~7.5 km visual sunbeam
+      const rayDist = 0.075;
       const azRad = (solar.azimuth * Math.PI) / 180;
       const sunEnd = [baseLat + Math.cos(azRad) * rayDist, baseLng + Math.sin(azRad) * rayDist];
 
-      // Golden Sunlight Illumination Cone (太陽光照射扇區 ±16°)
-      const conePts = [[baseLat, baseLng]];
-      for (let d = -16; d <= 16; d += 4) {
-        const r = ((solar.azimuth + d) * Math.PI) / 180;
-        conePts.push([baseLat + Math.cos(r) * rayDist * 0.92, baseLng + Math.sin(r) * rayDist * 0.92]);
+      // 3a. Full-Day Solar Trajectory Arc (06:30 – 17:30 curved sky path)
+      const arcPts = [];
+      for (let hrStep = 6.5; hrStep <= 17.5; hrStep += 0.5) {
+        const hh = Math.floor(hrStep);
+        const mm = Math.round((hrStep - hh) * 60);
+        const dIso = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+08:00`;
+        const sp = computeSolarPosition(baseLat, baseLng, new Date(dIso));
+        if (sp.altitude > 0.5) {
+          const r = (sp.azimuth * Math.PI) / 180;
+          arcPts.push([baseLat + Math.cos(r) * rayDist, baseLng + Math.sin(r) * rayDist]);
+        }
       }
-      L.polygon(conePts, {
+      if (arcPts.length >= 2) {
+        L.polyline(arcPts, { color: '#f59e0b', weight: 2, opacity: 0.75, dashArray: '4 4' }).addTo(group);
+      }
+
+      // 3b. Wide 160° Sunlit Hemisphere Coverage Wash (陽光覆蓋範圍)
+      const sunlitPts = [[baseLat, baseLng]];
+      for (let d = -80; d <= 80; d += 10) {
+        const r = ((solar.azimuth + d) * Math.PI) / 180;
+        sunlitPts.push([baseLat + Math.cos(r) * rayDist * 1.15, baseLng + Math.sin(r) * rayDist * 1.15]);
+      }
+      L.polygon(sunlitPts, {
         color: '#f59e0b',
-        weight: 1.5,
+        weight: 1,
+        opacity: 0.45,
         fillColor: '#fde047',
-        fillOpacity: 0.24,
-        dashArray: '4 4',
+        fillOpacity: 0.16,
       }).addTo(group);
 
-      // Direct Sunbeam Vector
-      L.polyline([[baseLat, baseLng], sunEnd], {
-        color: '#f59e0b',
-        weight: 4,
-        opacity: 0.95,
-      }).addTo(group);
-
-      // Live Sun Position Orb Badge
+      // Direct Sunbeam Vector + Live Sun Position Orb Badge
+      L.polyline([[baseLat, baseLng], sunEnd], { color: '#f59e0b', weight: 4, opacity: 0.95 }).addTo(group);
       L.marker(sunEnd, {
         icon: L.divIcon({
           className: '',
@@ -3855,20 +3868,40 @@ export default function HKMapCanvas({
         interactive: false,
       }).addTo(group);
 
-      // Building Shadow Projection Cone (樓宇陰影投射區)
+      // 3c. Dynamic Terrain Shadow Coverage Cast by 8 Iconic HK Peaks (山體實時陰影覆蓋範圍)
       const shRad = (solar.shadowAzimuth * Math.PI) / 180;
-      const shLen = Math.min(0.06, Math.max(0.014, 0.024 / Math.max(0.25, Math.tan((solar.altitude * Math.PI) / 180))));
-      const shPts = [[baseLat, baseLng]];
-      for (let d = -10; d <= 10; d += 5) {
-        const r = ((solar.shadowAzimuth + d) * Math.PI) / 180;
-        shPts.push([baseLat + Math.cos(r) * shLen, baseLng + Math.sin(r) * shLen]);
-      }
-      L.polygon(shPts, {
-        color: '#334155',
-        weight: 1.5,
-        fillColor: '#1e293b',
-        fillOpacity: 0.26,
-      }).addTo(group);
+      const tanAlt = Math.max(0.14, Math.tan((solar.altitude * Math.PI) / 180));
+      const HK_SHADOW_PEAKS = [
+        { zh: '大帽山', lat: 22.4122, lng: 114.1235, hM: 957, wDeg: 0.016 },
+        { zh: '鳳凰山', lat: 22.2519, lng: 113.9197, hM: 934, wDeg: 0.014 },
+        { zh: '大東山', lat: 22.2572, lng: 113.9522, hM: 869, wDeg: 0.014 },
+        { zh: '馬鞍山', lat: 22.4086, lng: 114.2528, hM: 702, wDeg: 0.012 },
+        { zh: '飛鵝山', lat: 22.3450, lng: 114.2220, hM: 602, wDeg: 0.011 },
+        { zh: '太平山', lat: 22.2758, lng: 114.1455, hM: 552, wDeg: 0.011 },
+        { zh: '柏架山', lat: 22.2660, lng: 114.2190, hM: 532, wDeg: 0.010 },
+        { zh: '獅子山', lat: 22.3526, lng: 114.1869, hM: 495, wDeg: 0.010 },
+      ];
+      const perpRad = shRad + Math.PI / 2;
+      HK_SHADOW_PEAKS.forEach((pk) => {
+        // Real physical shadow length in degrees (capped at 6.5km for low sun angles)
+        const shadowMeters = Math.min(6500, pk.hM / tanAlt);
+        const sDeg = shadowMeters / 111000;
+        const p1 = [pk.lat + Math.cos(perpRad) * pk.wDeg, pk.lng + Math.sin(perpRad) * pk.wDeg];
+        const p2 = [pk.lat - Math.cos(perpRad) * pk.wDeg, pk.lng - Math.sin(perpRad) * pk.wDeg];
+        const tip = [pk.lat + Math.cos(shRad) * sDeg, pk.lng + Math.sin(shRad) * sDeg];
+        L.polygon([p1, tip, p2], {
+          color: '#1e293b',
+          weight: 1,
+          opacity: 0.5,
+          fillColor: '#0f172a',
+          fillOpacity: 0.34,
+        })
+          .bindTooltip(`${pk.zh} (${pk.hM}m) 實時陰影 ≈ ${(shadowMeters / 1000).toFixed(1)} km`, { sticky: true })
+          .addTo(group);
+      });
+
+      // Reference Building Shadow Ray
+      const shLen = Math.min(0.055, Math.max(0.014, 0.022 / tanAlt));
       L.polyline([[baseLat, baseLng], [baseLat + Math.cos(shRad) * shLen, baseLng + Math.sin(shRad) * shLen]], {
         color: '#334155',
         weight: 3.5,
@@ -3876,13 +3909,19 @@ export default function HKMapCanvas({
         dashArray: '6 5',
       }).addTo(group);
     } else {
-      // Nighttime Badge
+      // Nighttime Full-HK Cool Night Wash + Badge
+      L.rectangle([[22.14, 113.82], [22.58, 114.45]], {
+        color: 'transparent',
+        fillColor: '#0f172a',
+        fillOpacity: 0.28,
+        interactive: false,
+      }).addTo(group);
       L.marker([baseLat + 0.015, baseLng], {
         icon: L.divIcon({
           className: '',
-          html: `<div style="background:#1e293b;color:#fde68a;border:1.5px solid #f59e0b;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.35)">🌙 ${hhmm} 夜間無直射日照（日出 ${solar.sunrise}）</div>`,
-          iconSize: [210, 24],
-          iconAnchor: [105, 12],
+          html: `<div style="background:#1e293b;color:#fde68a;border:1.5px solid #f59e0b;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.35)">🌙 ${hhmm} 香港夜間無直射陽光（日出 ${solar.sunrise}）</div>`,
+          iconSize: [220, 24],
+          iconAnchor: [110, 12],
         }),
         interactive: false,
       }).addTo(group);
@@ -3964,7 +4003,7 @@ export default function HKMapCanvas({
     solarPolyLayerRef.current = group;
   }, [solarPolygon]);
 
-  // Fetch & Render Live HKO 30-Station Wind Field (實時天文台 30 站風力場 + IDW 向量網格)
+  // Fetch & Render Windy.com-Style Live HKO Multi-Element Weather Field (Wind / Temp / Humidity / Pressure / Rain)
   useEffect(() => {
     if (!overlays.live_wind_field) return undefined;
     let active = true;
@@ -3991,64 +4030,74 @@ export default function HKMapCanvas({
       map.removeLayer(liveWindLayerRef.current);
       liveWindLayerRef.current = null;
     }
+    if (windyCanvasRef.current) {
+      map.removeLayer(windyCanvasRef.current);
+      windyCanvasRef.current = null;
+    }
     if (!overlays.live_wind_field || !liveWindData?.stations?.length) return;
 
-    const group = L.layerGroup();
-    const stations = liveWindData.stations;
+    // 1. Windy.com-style 60fps Animated Canvas Particle Streamline + Smooth IDW Color Field
+    const canvasLayer = createWindyCanvasLayer({ weatherData: liveWindData, mode: windyMode });
+    canvasLayer.addTo(map);
+    windyCanvasRef.current = canvasLayer;
 
-    // 1. Interpolated HK Wind Field Vector Grid (IDW 流場箭頭)
-    const gridLats = [22.19, 22.24, 22.29, 22.34, 22.39, 22.44, 22.49];
-    const gridLngs = [113.92, 113.99, 114.06, 114.13, 114.20, 114.27, 114.34];
-    gridLats.forEach((la) => {
-      gridLngs.forEach((ln) => {
-        const vec = interpolateWindAt(la, ln, stations);
-        if (!vec) return;
-        const col = windSpeedToColor(vec.speedKmh);
-        const sz = vec.speedKmh >= 40 ? 26 : vec.speedKmh >= 20 ? 22 : 18;
-        L.marker([la, ln], {
+    // 2. Live HKO Station Value Badges matching active Windy mode
+    const group = L.layerGroup();
+    if (windyMode === 'wind' || windyMode === 'rain') {
+      liveWindData.stations.forEach((st) => {
+        const col = windSpeedToColor(st.speedKmh);
+        const toDeg = st.deg != null ? (st.deg + 180) % 360 : 0;
+        const arrow = st.deg != null ? `<span style="display:inline-block;transform:rotate(${toDeg}deg);font-size:10px;line-height:1">↑</span>` : '•';
+        const mk = L.marker([st.lat, st.lng], {
           icon: L.divIcon({
             className: '',
-            html: `<div style="width:${sz}px;height:${sz}px;display:flex;align-items:center;justify-content:center;transform:rotate(${vec.toDeg}deg);opacity:0.78">
-              <svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L17.5 11.5H13.6V22H10.4V11.5H6.5L12 2Z" fill="${col}" stroke="#ffffff" stroke-width="1.3"/>
-              </svg>
-            </div>`,
-            iconSize: [sz, sz],
-            iconAnchor: [sz / 2, sz / 2],
+            html: `<div style="display:inline-flex;align-items:center;gap:3px;background:rgba(15,23,42,0.78);color:#fff;border:1.5px solid ${col};border-radius:999px;padding:1px 6px;font-size:9.8px;font-weight:800;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.3)">${arrow} ${isZh ? st.nameZh : st.nameEn} <span style="color:#fde047">${st.speedKmh}</span></div>`,
+            iconSize: [96, 20],
+            iconAnchor: [48, 10],
           }),
-          interactive: false,
-        }).addTo(group);
+        });
+        mk.bindPopup(
+          `<div style="font-size:12px;line-height:1.55;min-width:190px">
+            <div style="font-weight:800;color:${col}">🌬️ ${isZh ? st.nameZh : st.nameEn} (${isZh ? '天文台實時風站' : 'HKO Live Wind'})</div>
+            <div>${isZh ? `10分鐘平均風向：<strong>${st.dirZh}風</strong>` : `10-min Dir: <strong>${st.dirZh}</strong>`}</div>
+            <div>${isZh ? `平均風速：<strong>${st.speedKmh} km/h</strong>（${windSpeedToBeaufortZh(st.speedKmh)}）` : `Mean Speed: <strong>${st.speedKmh} km/h</strong>`}</div>
+            <div>${isZh ? `最高陣風：<strong>${st.gustKmh} km/h</strong>` : `Max Gust: <strong>${st.gustKmh} km/h</strong>`}</div>
+            <div style="font-size:10.5px;color:#64748b;margin-top:3px">${isZh ? `更新：${liveWindData.updatedAt} HKT` : `Updated: ${liveWindData.updatedAt} HKT`}</div>
+          </div>`
+        );
+        mk.addTo(group);
       });
-    });
-
-    // 2. All 30 Official HKO Live Wind Station Badges
-    stations.forEach((st) => {
-      const col = windSpeedToColor(st.speedKmh);
-      const toDeg = st.deg != null ? (st.deg + 180) % 360 : 0;
-      const arrow = st.deg != null ? `<span style="display:inline-block;transform:rotate(${toDeg}deg);font-size:10px;line-height:1">↑</span>` : '•';
-      const mk = L.marker([st.lat, st.lng], {
-        icon: L.divIcon({
-          className: '',
-          html: `<div style="display:inline-flex;align-items:center;gap:3px;background:${col};color:#fff;border:1.5px solid #fff;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.3)">${arrow} ${isZh ? st.nameZh : st.nameEn} ${st.speedKmh}</div>`,
-          iconSize: [96, 20],
-          iconAnchor: [48, 10],
-        }),
+    } else {
+      const list =
+        windyMode === 'temp'
+          ? liveWindData.temps || []
+          : windyMode === 'humidity'
+          ? liveWindData.humidities || []
+          : liveWindData.pressures || [];
+      const unit = windyMode === 'temp' ? '°C' : windyMode === 'humidity' ? '%' : ' hPa';
+      list.forEach((pt) => {
+        const mk = L.marker([pt.lat, pt.lng], {
+          icon: L.divIcon({
+            className: '',
+            html: `<div style="background:rgba(15,23,42,0.82);color:#fff;border:1.5px solid #38bdf8;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,0.3)">${isZh ? pt.nameZh : pt.nameEn} <span style="color:#fde047">${pt.val}${unit}</span></div>`,
+            iconSize: [96, 20],
+            iconAnchor: [48, 10],
+          }),
+        });
+        mk.bindPopup(
+          `<div style="font-size:12px;line-height:1.5">
+            <div style="font-weight:800;color:#0284c7">${isZh ? pt.nameZh : pt.nameEn}</div>
+            <div>${windyMode === 'temp' ? '實時氣溫' : windyMode === 'humidity' ? '實時相對濕度' : '實時海平面氣壓'}：<strong>${pt.val}${unit}</strong></div>
+            <div style="font-size:10px;color:#64748b">香港天文台實時更新 · ${liveWindData.updatedAt} HKT</div>
+          </div>`
+        );
+        mk.addTo(group);
       });
-      mk.bindPopup(
-        `<div style="font-size:12px;line-height:1.55;min-width:190px">
-          <div style="font-weight:800;color:${col}">🌬️ ${isZh ? st.nameZh : st.nameEn} (${isZh ? '天文台實時風站' : 'HKO Live Wind'})</div>
-          <div>${isZh ? `10分鐘平均風向：<strong>${st.dirZh}風</strong>` : `10-min Dir: <strong>${st.dirZh}</strong>`}</div>
-          <div>${isZh ? `平均風速：<strong>${st.speedKmh} km/h</strong>（${windSpeedToBeaufortZh(st.speedKmh)}）` : `Mean Speed: <strong>${st.speedKmh} km/h</strong>`}</div>
-          <div>${isZh ? `最高陣風：<strong>${st.gustKmh} km/h</strong>` : `Max Gust: <strong>${st.gustKmh} km/h</strong>`}</div>
-          <div style="font-size:10.5px;color:#64748b;margin-top:3px">${isZh ? `更新：${liveWindData.updatedAt} HKT` : `Updated: ${liveWindData.updatedAt} HKT`}</div>
-        </div>`
-      );
-      mk.addTo(group);
-    });
+    }
 
     group.addTo(map);
     liveWindLayerRef.current = group;
-  }, [overlays.live_wind_field, liveWindData, isZh]);
+  }, [overlays.live_wind_field, liveWindData, windyMode, isZh]);
 
   // Fetch & Render Live Weather Precipitation Radar + HKO Live Weather Map
   useEffect(() => {
@@ -4461,6 +4510,7 @@ export default function HKMapCanvas({
             en: v.label || v.route || 'Live Vehicle',
             lat: v.lat,
             lng: v.lng,
+            ...v,
             route: v.route,
             dest: v.dest,
             mode: v.mode,
@@ -6126,6 +6176,74 @@ export default function HKMapCanvas({
           </div>
         );
       })()}
+
+      {/* Windy.com-Style HKO Multi-Element Weather Switcher HUD */}
+      {overlays.live_wind_field && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '50%',
+            bottom: overlays.live_weather_radar ? 62 : overlays.hk_history_timelapse ? 176 : 20,
+            transform: 'translateX(-50%)',
+            zIndex: 825,
+            background: 'rgba(15, 23, 42, 0.92)',
+            color: '#f8fafc',
+            backdropFilter: 'blur(10px)',
+            border: '1px solid rgba(56, 189, 248, 0.4)',
+            borderRadius: 999,
+            padding: '4px 8px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            boxShadow: '0 6px 20px rgba(0,0,0,0.38)',
+            maxWidth: '95vw',
+            overflowX: 'auto',
+          }}
+        >
+          {[
+            { id: 'wind', zh: '🌬️ 風力場', en: 'Wind' },
+            { id: 'temp', zh: '🌡️ 氣溫', en: 'Temp' },
+            { id: 'humidity', zh: '💧 濕度', en: 'Humid' },
+            { id: 'pressure', zh: '📊 氣壓', en: 'Press' },
+            { id: 'rain', zh: '🌧️ 降雨雷達', en: 'Rain' },
+          ].map((m) => {
+            const active = windyMode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setWindyMode(m.id);
+                  if (m.id === 'rain') {
+                    setOverlays((p) => ({ ...p, live_weather_radar: true }));
+                  }
+                }}
+                style={{
+                  border: 'none',
+                  borderRadius: 999,
+                  background: active ? '#0284c7' : 'transparent',
+                  color: active ? '#ffffff' : '#cbd5e1',
+                  padding: '3px 9px',
+                  fontSize: 10.8,
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                }}
+              >
+                {isZh ? m.zh : m.en}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setOverlays((p) => ({ ...p, live_wind_field: false }))}
+            style={{ border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', padding: '2px 4px' }}
+            aria-label="Close Windy layer"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

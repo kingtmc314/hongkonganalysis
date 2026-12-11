@@ -1,11 +1,47 @@
-export const APP_VERSION = 'v4.6.0';
+export const APP_VERSION = 'v4.7.0';
 export const APP_RELEASE_DATE = '2026-12-11';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.6.0',
+    version: 'v4.7.0',
     date: '2026-12-11',
     latest: true,
+    titleZh: 'Windy 級天文台實時粒子風場及全天氣圖 · 真實陽光與山體陰影覆蓋 · 完整班次詳情＋在途出門鬧鐘／降噪 · 個股搜尋與技術分析圖',
+    titleEn: 'Windy-Style HKO Particle Wind & Multi-Element Weather · True Sunlight Coverage · Full Live Trip + EnRoute Tools · Stock Search & Charts',
+    highlightsZh: '全面回應 6 大核心升級：① 仿 Windy.com 60FPS HTML5 Canvas 動態風力粒子流場與多氣象圖層（100% 串接香港天文台實時風速、氣溫、相對濕度、海平面氣壓與降雨雷達，一鍵切換 5 大天氣元素）；② 日照地圖升級為真實陽光覆蓋範圍（全日太陽弧線＋160° 陽光覆蓋區＋8 大香港名峰實時動態山體陰影長度與方向）；③ 實時班次詳情全面顯示營運商、車速、航向、車費、行程進度、附近車站，並加入仿「在途 EnRoute」的出門倒數鬧鐘與柔和防嘈白噪音；④ 股票面板新增任意個股代號搜尋（港股／美股／A 股）與 3 個月技術分析圖表（MA5／MA20／成交量／RSI14／支撐阻力）；⑤ 新增香港按揭利率 HIBOR 與電水煤公用收費參考，並把實時股市及 2026 綠在區區納入自動定時同步排程。',
+    highlightsEn: 'Six major upgrades: (1) Windy.com-style 60fps HTML5 Canvas animated wind streamline particles & smooth IDW color fields powered 100% by live HKO Wind/Temp/Humidity/Pressure/Rain feeds; (2) True sunlight coverage map with full-day solar arc, sunlit hemisphere wash & 8 dynamic HK peak terrain shadows; (3) Full live transit trip details + EnRoute-inspired departure countdown alarm & commuter white noise; (4) Stock ticker search (HK/US/CN) + interactive SVG 3-month technical chart (MA5/MA20/Volume/RSI14); (5) HK mortgage/HIBOR & utility tariffs reference + automated hourly/daily sync.',
+    items: [
+      {
+        type: 'feature',
+        zh: 'Windy.com 級香港天文台全天氣動態地圖：60FPS Canvas 流動風力粒子流線＋平滑色彩熱力場，底部一鍵切換「風力場／氣溫／濕度／氣壓／降雨雷達」5 大實時元素，全數直連香港天文台最新實時數據。',
+        en: 'Windy.com-style 60fps animated particle wind field & smooth HKO multi-element weather switcher (Wind / Temp / Humidity / Pressure / Rain Radar).',
+      },
+      {
+        type: 'feature',
+        zh: '真實陽光覆蓋與山體陰影地圖：繪製全日太陽運行弧線、160° 陽光覆蓋區、夜間覆蓋層及大帽山／鳳凰山／大東山／馬鞍山／飛鵝山／太平山／柏架山／獅子山 8 大名峰隨時間實時伸展的物理陰影多邊形。',
+        en: 'True sunlight coverage map with full-day solar arc, sunlit wash, and dynamic real-time terrain shadows cast by 8 major HK peaks.',
+      },
+      {
+        type: 'feature',
+        zh: '完整實時班次詳情 ＋ 在途 (EnRoute) 實用工具：點擊地圖上任何行駛中巴士／港鐵／輕鐵／小巴／電車／渡輪，顯示完整營運商、實時車速、方向、參考車費、行程進度、附近車站，並內置「1/3/5 分鐘出門倒數提醒鬧鐘」與「柔和防嘈白噪音」。',
+        en: 'Full live transit trip telemetry + EnRoute-style departure countdown alarm & Web Audio commuter white noise.',
+      },
+      {
+        type: 'feature',
+        zh: '股票搜尋與互動技術分析圖表：支援輸入任何港股（0700／9988）、美股（NVDA／AAPL）或 A 股（600519）號碼，即時繪製 3 個月收市價、MA5、MA20、成交量柱狀圖、RSI(14) 強弱指標與 20 日支撐／阻力位。',
+        en: 'Stock ticker search (HK/US/CN) with interactive 3-month SVG chart (Price, MA5, MA20, Volume, RSI14 & Support/Resistance).',
+      },
+      {
+        type: 'improvement',
+        zh: '新增香港按揭利率（P 息／H 按封頂／定期存款）與中電／港燈／水務署／煤氣收費詳情，並將實時股市及環保署 2026 綠在區區名單納入 GitHub Actions 自動定時同步。',
+        en: 'Added HK mortgage/HIBOR & utility tariff references and integrated live market & 2026 EPD GREEN@COMMUNITY into automated scheduled sync.',
+      },
+    ],
+  },
+  {
+    version: 'v4.6.0',
+    date: '2026-12-11',
+    latest: false,
     titleZh: '睇樓前逐層日照／西斜分析 · 落訂前地址背景查核與大廈對比 · 居屋／綠置居成交價（全免費無限查）',
     titleEn: 'KongInsight-Style Unit Floor Sunlight & West-Sun Analyzer · Pre-Purchase Address Check · HOS/GSH Price Explorer',
     highlightsZh: '全面整合 KongInsight 核心置業分析功能（完全免費、免登入、無次數限制）：① 單位逐層座向日照報告（輸入任何香港地址、樓層 1–60 樓、8 方位窗向及對面鄰廈遮擋，即時輸出今日直射日照時數、06:00–18:00 逐時段日照時間條、夏天 6–9 月西斜評級、冬至 vs 夏至對比及全年 12 個月直射日照圖表）；② 落訂前地址背景查核（最近港鐵站、校網、法團、樓齡、直連屋宇署百樓圖網／地政總署 3D 實景／城規會 OZP，支援 3 幢大廈並排對比）；③ 2019–2024 居屋／綠置居首次出售價、折扣率及呎價一鍵地圖定位查詢。',
