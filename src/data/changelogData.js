@@ -1,11 +1,47 @@
-export const APP_VERSION = 'v5.0.0';
-export const APP_RELEASE_DATE = '2026-12-11';
+export const APP_VERSION = 'v5.1.0';
+export const APP_RELEASE_DATE = '2026-12-12';
 
 export const CHANGELOG_RELEASES = [
   {
+    version: 'v5.1.0',
+    date: '2026-12-12',
+    latest: true,
+    titleZh: '全面補齊「在途 EnRoute」實時交通脈搏：行駛中巴士架數與推算位置 · 港鐵 10 線列車實況示意圖 · 車站 LED 顯示屏 · 今日出門指數與街燈求助報位',
+    titleEn: 'EnRoute-Grade Real-Time Transit Suite · Live Active Bus Counts & Positions · 10-Line MTR Train Schematic · Station LED Board · Commute Score & SOS Lamppost',
+    highlightsZh: '全面引入並強化香港實時交通追蹤功能（剔除玩樂／小說）：① 新增「實時交通脈搏中心」，支援自選監察最多 8 條巴士路線，即時顯示各方向行駛中巴士總數、推算班距並同步標示推算位置於地圖；② 新增「港鐵實況」全 10 條港鐵線橫向車站示意圖與實時推算行駛中列車位置及總數；③ 新增「車站顯示屏」高對比全屏 LED 電子報站大牌（自動支援附近 500 米或全港任意車站，每 20 秒刷新）；④ 升級全港路線詳情頁，直接顯示「N 架行駛中（推算）」「實時平均班距」「全程約分鐘」，並於站點列表及地圖走線上實時標示推算車輛位置，附設一鍵「最近站」「加入脈搏」；⑤ 加入實時「今日出門指數 (1–10)」及「求助報位」（自動定位＋查詢路政署官方街燈編號 LAMP_NO 與 999/992 緊急報位）。',
+    highlightsEn: 'Complete real-time Hong Kong transit monitoring suite inspired by EnRoute (practical civic tools only): (1) City Pulse multi-route monitor (pin up to 8 routes) showing live active bus counts per direction, headways & map positions; (2) 10-line MTR Live Schematic tracking inferred running trains & counts; (3) Fullscreen high-contrast Station LED Departure Board for nearby 500m or any HK stop; (4) Route Search upgraded with 3 live KPIs (active vehicles, headway, journey time), inline stop-list vehicle positions, nearest-stop jump & live map pins; (5) 1–10 Commute Readiness Index & Emergency SOS Lamppost Locator (HKSAR LAMP_NO + 999/SMS 992).',
+    items: [
+      {
+        type: 'feat',
+        zh: '城市脈搏（自選多達 8 條路線實時行駛架數）：串連官方各站實時 ETA，即時顯示總行駛中巴士架數、往返各方向架數與推算班距，並可一鍵同步標示推算位置於地圖。',
+        en: 'City Pulse Multi-Route Monitor (up to 8 pinned routes) showing live running bus counts per direction, inferred headways, and live map pins.',
+      },
+      {
+        type: 'feat',
+        zh: '港鐵實況（10 條港鐵線實時列車示意圖）：覆蓋全部 10 條港鐵線，即時推算上行／下行行駛中列車總數與所在區間，點擊車站即開完整月台到站班次。',
+        en: 'Live 10-Line MTR Schematic showing inferred active train counts and positions across all stations with directional filters.',
+      },
+      {
+        type: 'feat',
+        zh: '車站 LED 電子顯示屏：支援 GPS 附近 500 米車站聯播或搜尋全港任何巴士／港鐵／輕鐵站，附即時 HKT 時鐘、20 秒自動同步及全屏電子大牌模式。',
+        en: 'High-contrast Station LED Departure Board supporting nearby 500m stops or any HK bus/MTR/LRT stop with fullscreen mode and 20s auto-refresh.',
+      },
+      {
+        type: 'improve',
+        zh: '單一路線實時強化：所有巴士／鐵路路線詳情新增「架行駛中（推算）」「實時平均班距」「全程約分鐘」3 項即時指標，並直接在站點列表及地圖走線上標記行駛中推算位置，支援「最近站」跳轉與每 30 秒自動更新。',
+        en: 'Upgraded Route Details with 3 live KPIs (active vehicles, headway, journey time), inline & on-map inferred vehicle markers, nearest-stop jump, and 30s auto-refresh.',
+      },
+      {
+        type: 'feat',
+        zh: '今日出門指數 (1–10) 與緊急求助報位：依天氣警告、暑熱、AQHI 與突發事故實時評分，並串接路政署官方街燈資料庫 (LAMP_NO) 提供一鍵 999／SMS 992 座標與燈柱報位。',
+        en: 'Real-time 1–10 HK Commute Readiness Score & Emergency SOS locator querying official HKSAR street lamppost numbers (LAMP_NO) for 999/SMS 992.',
+      },
+    ],
+  },
+  {
     version: 'v5.0.0',
     date: '2026-12-11',
-    latest: true,
+    latest: false,
     titleZh: '全新「港脈通 HK Pulse」大改版 · 8 大生活範疇重新分類 · 全能視覺導覽中心 · 電腦／平板／手機全平台暢通設計 · 修復天文台風場 CORS 顯示',
     titleEn: 'HK Pulse (港脈通) v5.0 Major Redesign · Unified 8-Domain Taxonomy · Visual Explore Hub · Desktop/Tablet/Mobile Overhaul · HKO Wind Field CORS Fix',
     highlightsZh: '全面重塑品牌為「港脈通 HK Pulse」，徹底整理過往零散介面與分類，在 100% 保留全部現有資料與圖層的前提下，重新歸納為 8 大香港生活範疇（交通出行、天氣天文、新聞突發、醫療健康、財經樓市、社區生活、郊野文娛、歷史校網）；新增「全能導覽」視覺化總覽頁、現代開關式地圖圖層工作台、已開啟圖層快捷管理列、獨立 iPad 平板滑出排版與全新手機 5 鍵底欄，同時透過專屬伺服器代理徹底修復天文台實時風力場／氣溫／濕度／氣壓因瀏覽器 CORS 限制未能顯示的問題。',

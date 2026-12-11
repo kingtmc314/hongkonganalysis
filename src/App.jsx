@@ -16,6 +16,7 @@ import InspectorDrawer from './components/InspectorDrawer';
 import JourneyPlannerDrawer from './components/JourneyPlannerDrawer';
 import LeftControlPanel from './components/LeftControlPanel';
 import LifeMarketDrawer from './components/LifeMarketDrawer';
+import LiveTransitPulseDrawer from './components/LiveTransitPulseDrawer';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import PoiDetailDrawer from './components/PoiDetailDrawer';
@@ -201,6 +202,9 @@ export default function App() {
   const [showEventsDrawer, setShowEventsDrawer] = useState(false);
   const [showAtlasDrawer, setShowAtlasDrawer] = useState(false);
   const [showTransferDrawer, setShowTransferDrawer] = useState(false);
+  const [showPulseDrawer, setShowPulseDrawer] = useState(false);
+  const [pulseTab, setPulseTab] = useState('pulse');
+  const [pulseMapVehicles, setPulseMapVehicles] = useState([]);
   const [showTunnelsDrawer, setShowTunnelsDrawer] = useState(false);
   const [showSopcDrawer, setShowSopcDrawer] = useState(false);
   const [sopcInitSpec, setSopcInitSpec] = useState('med');
@@ -590,6 +594,7 @@ export default function App() {
     setShowEventsDrawer(false);
     setShowAtlasDrawer(false);
     setShowTransferDrawer(false);
+    setShowPulseDrawer(false);
     setShowTunnelsDrawer(false);
     setShowSopcDrawer(false);
     setShowLifeMarketDrawer(false);
@@ -820,6 +825,17 @@ export default function App() {
     }
     setActiveView('map');
   }, [showTransferDrawer, closeAllDrawers]);
+
+  const handleOpenPulseDrawer = useCallback((requestedTab = 'pulse') => {
+    const targetTab = typeof requestedTab === 'string' ? requestedTab : 'pulse';
+    const next = !(showPulseDrawer && pulseTab === targetTab);
+    closeAllDrawers();
+    if (next) {
+      setPulseTab(targetTab);
+      setShowPulseDrawer(true);
+    }
+    setActiveView('map');
+  }, [showPulseDrawer, pulseTab, closeAllDrawers]);
 
   const handleOpenLifeMarketDrawer = useCallback((tab = 'markets') => {
     const next = !(showLifeMarketDrawer && lifeMarketTab === tab);
@@ -1217,6 +1233,18 @@ export default function App() {
       }
       setActiveView('map');
       switch (toolId) {
+        case 'pulse_city':
+          handleOpenPulseDrawer('pulse');
+          break;
+        case 'pulse_mtr':
+          handleOpenPulseDrawer('mtr');
+          break;
+        case 'pulse_board':
+          handleOpenPulseDrawer('board');
+          break;
+        case 'pulse_stats':
+          handleOpenPulseDrawer('stats');
+          break;
         case 'route':
           handleOpenRouteSearch();
           break;
@@ -1291,6 +1319,7 @@ export default function App() {
       }
     },
     [
+      handleOpenPulseDrawer,
       handleOpenRouteSearch,
       handleOpenJourneyPlanner,
       handleOpenTransferDrawer,
@@ -1472,6 +1501,8 @@ export default function App() {
     ? 'atlas'
     : showTransferDrawer
     ? 'transfer'
+    : showPulseDrawer
+    ? 'pulse'
     : showTunnelsDrawer
     ? 'tunnels'
     : showSopcDrawer
@@ -1521,6 +1552,7 @@ export default function App() {
         onOpenWeatherDrawer={handleOpenWeatherDrawer}
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
         onOpenTransferDrawer={handleOpenTransferDrawer}
+        onOpenPulseDrawer={handleOpenPulseDrawer}
         onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
         onOpenChangelog={handleOpenChangelog}
         hasUnreadVersion={hasUnreadVersion}
@@ -1660,6 +1692,7 @@ export default function App() {
             bbqSitesData={bbqSitesData}
             bbqCatFilter={bbqCatFilter}
             activeRouteOverlay={activeRouteOverlay}
+            pulseMapVehicles={pulseMapVehicles}
             activeJourneyOverlay={activeJourneyOverlay}
             schoolFilters={schoolFilters}
             clinicOpenOnly={clinicOpenOnly}
@@ -1829,7 +1862,41 @@ export default function App() {
             />
           )}
 
-          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && showLifeMarketDrawer && (
+          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && showPulseDrawer && (
+            <ErrorBoundary resetKey="pulse" onClose={() => setShowPulseDrawer(false)}>
+              <LiveTransitPulseDrawer
+                lang={lang}
+                initialTab={pulseTab}
+                routeIndex={routeIndex}
+                busStops={busStopsAll}
+                gmbStops={gmbStops}
+                lightRailData={lightRailData}
+                userLocation={userLocation}
+                weatherSuite={weatherSuite}
+                liveData={liveData}
+                trafficData={trafficData}
+                cityLive={cityLive}
+                territorySummary={territorySummary}
+                onLocateMe={() => handleLocateMe(false)}
+                onInspectRoute={(req) => {
+                  setShowPulseDrawer(false);
+                  handleInspectRoute(req);
+                }}
+                onSelectMtrStation={(code) => {
+                  setShowPulseDrawer(false);
+                  handleSelectMtrStation(code);
+                }}
+                onFocusPoi={handleFocusPoi}
+                onSetPulseMapVehicles={setPulseMapVehicles}
+                onClose={() => {
+                  setPulseMapVehicles([]);
+                  setShowPulseDrawer(false);
+                }}
+              />
+            </ErrorBoundary>
+          )}
+
+          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && !showPulseDrawer && showLifeMarketDrawer && (
             <ErrorBoundary resetKey="lifemarket" onClose={() => setShowLifeMarketDrawer(false)}>
               <LifeMarketDrawer
                 lang={lang}
@@ -1854,7 +1921,7 @@ export default function App() {
             </ErrorBoundary>
           )}
 
-          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && !showLifeMarketDrawer && showEnvSimDrawer && (
+          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && !showPulseDrawer && !showLifeMarketDrawer && showEnvSimDrawer && (
             <ErrorBoundary resetKey="envsim" onClose={() => setShowEnvSimDrawer(false)}>
               <EnvironmentFengShuiDrawer
                 lang={lang}
@@ -1895,7 +1962,7 @@ export default function App() {
             </ErrorBoundary>
           )}
 
-          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && !showLifeMarketDrawer && !showEnvSimDrawer && showPropertyInsightDrawer && (
+          {!selectedPoi && !showEventsDrawer && !showAtlasDrawer && !showTransferDrawer && !showPulseDrawer && !showLifeMarketDrawer && !showEnvSimDrawer && showPropertyInsightDrawer && (
             <ErrorBoundary resetKey="property" onClose={() => setShowPropertyInsightDrawer(false)}>
               <PropertyInsightDrawer
                 lang={lang}
@@ -1947,11 +2014,13 @@ export default function App() {
               busStops={busStopsAll}
               lightRailData={lightRailData}
               mtrGeoJson={mtrGeoJson}
+              userLocation={userLocation}
               requestedRoute={requestedRoute}
               returnContext={routeReturnContext}
               onReturnBack={handleReturnFromRoute}
               activeRouteOverlay={activeRouteOverlay}
               onSetRouteOverlay={setActiveRouteOverlay}
+              onOpenPulseDrawer={handleOpenPulseDrawer}
               onFocusPoi={handleFocusPoi}
               onSelectMtrStation={handleSelectMtrStation}
               onClose={() => {

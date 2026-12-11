@@ -233,14 +233,17 @@ export default function CivicHubView({
                 </div>
               </div>
               <div className="civic-pulse-actions">
+                <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('pulse_city')}>
+                  {isZh ? '實時行駛班次' : 'Bus Pulse'}
+                </button>
+                <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('pulse_mtr')}>
+                  {isZh ? '港鐵實況' : 'MTR Live'}
+                </button>
+                <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('pulse_board')}>
+                  {isZh ? '車站顯示屏' : 'LED Board'}
+                </button>
                 <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('route')}>
                   {isZh ? '搜路線' : 'Routes'}
-                </button>
-                <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('transfer')}>
-                  {isZh ? '21 轉乘看板' : 'Transfers'}
-                </button>
-                <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('tunnels')}>
-                  {isZh ? '隧道幹線' : 'Traffic'}
                 </button>
               </div>
             </div>

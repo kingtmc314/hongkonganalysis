@@ -217,6 +217,7 @@ export default function HKMapCanvas({
   cityPlacesData,
   cityPlaceFilters,
   activeRouteOverlay,
+  pulseMapVehicles,
   activeJourneyOverlay,
   schoolFilters,
   clinicOpenOnly,
@@ -342,6 +343,7 @@ export default function HKMapCanvas({
   const [timelapsePlaying, setTimelapsePlaying] = useState(false);
   const camsLayerRef = useRef(null);
   const routeOverlayLayerRef = useRef(null);
+  const pulseVehiclesLayerRef = useRef(null);
   const lastFitRouteKeyRef = useRef('');
   const lastFitMtrSingleRef = useRef('');
   const lastFitLrtSingleRef = useRef('');
@@ -4288,6 +4290,38 @@ export default function HKMapCanvas({
       m.addTo(group);
     });
 
+    // Render Live Inferred Vehicles along the active route polyline (ETA-chained)
+    (activeRouteOverlay.inferredVehicles || []).forEach((v) => {
+      if (!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) return;
+      const emoji = v.op === 'mtr' || v.op === 'lrt' ? '🚇' : '🚌';
+      const vm = L.marker([v.lat, v.lng], {
+        zIndexOffset: 900,
+        icon: L.divIcon({
+          className: 'hk-compact-divicon',
+          html: `<div style="display:inline-flex;align-items:center;gap:3px;width:max-content;transform:translate(-50%,-50%);background:${v.color || color};color:#ffffff;border:2px solid #ffffff;border-radius:999px;padding:2px 7px;font-size:10.5px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(15,23,42,0.38)">${emoji} ${v.route} · ${v.etaMins <= 0 ? (isZh ? '到站' : 'Arr') : `${v.etaMins}m`}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        }),
+      });
+      vm.bindPopup(
+        `<div style="font-size:12px;line-height:1.5;min-width:190px">
+          <div style="font-weight:800;color:${v.color || color}">${emoji} ${v.route} → ${isZh ? v.destZh || activeRouteOverlay.destZh : v.destEn || activeRouteOverlay.destEn}</div>
+          <div>${isZh ? `下一站：<strong>${v.nextStopZh}</strong>（約 ${v.etaMins} 分鐘）` : `Next stop: <strong>${v.nextStopEn}</strong> (~${v.etaMins} min)`}</div>
+          <div style="font-size:10.5px;color:#64748b;margin-top:3px">${isZh ? '推算位置根據各站實時 ETA 串連計算，並非 GPS 定位' : 'Inferred from live stop-by-stop ETAs (not GPS)'}</div>
+        </div>`
+      );
+      vm.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...v,
+          zh: `${v.route} → ${v.destZh || activeRouteOverlay.destZh || ''}`,
+          en: `${v.route} → ${v.destEn || activeRouteOverlay.destEn || ''}`,
+          overlayKey: 'live_vehicles',
+        });
+      });
+      vm.addTo(group);
+    });
+
     group.addTo(map);
     routeOverlayLayerRef.current = group;
 
@@ -4301,6 +4335,51 @@ export default function HKMapCanvas({
       }
     }
   }, [activeRouteOverlay, isZh]);
+
+  // Render City Pulse Pinned Multi-Route Live Inferred Bus Markers on Map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (pulseVehiclesLayerRef.current) {
+      map.removeLayer(pulseVehiclesLayerRef.current);
+      pulseVehiclesLayerRef.current = null;
+    }
+    if (!Array.isArray(pulseMapVehicles) || pulseMapVehicles.length === 0) return;
+
+    const group = L.layerGroup();
+    pulseMapVehicles.forEach((v) => {
+      if (!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) return;
+      const vm = L.marker([v.lat, v.lng], {
+        zIndexOffset: 860,
+        icon: L.divIcon({
+          className: 'hk-compact-divicon',
+          html: `<div style="display:inline-flex;align-items:center;gap:3px;width:max-content;transform:translate(-50%,-50%);background:${v.color || '#dc2626'};color:#ffffff;border:2px solid #ffffff;border-radius:999px;padding:1.5px 7px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,0.34)">🚌 ${v.route} <span style="opacity:0.9">${v.etaMins <= 0 ? (isZh ? '到站' : 'Arr') : `${v.etaMins}m`}</span></div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        }),
+      });
+      vm.bindPopup(
+        `<div style="font-size:12px;line-height:1.5;min-width:190px">
+          <div style="font-weight:800;color:${v.color || '#dc2626'}">🚌 ${v.route} 往 ${isZh ? v.destZh : v.destEn}</div>
+          <div>${isZh ? `下一站：<strong>${v.nextStopZh}</strong>（約 ${v.etaMins} 分鐘）` : `Next: <strong>${v.nextStopEn}</strong> (~${v.etaMins}m)`}</div>
+          <div style="font-size:10.5px;color:#64748b;margin-top:3px">${isZh ? '城市脈搏實時推算位置（並非 GPS）' : 'City Pulse inferred position (not GPS)'}</div>
+        </div>`
+      );
+      vm.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPoiRef.current?.({
+          ...v,
+          zh: `${v.route} → ${v.destZh || ''}`,
+          en: `${v.route} → ${v.destEn || ''}`,
+          overlayKey: 'live_vehicles',
+        });
+      });
+      vm.addTo(group);
+    });
+
+    group.addTo(map);
+    pulseVehiclesLayerRef.current = group;
+  }, [pulseMapVehicles, isZh]);
 
   // Render Active Journey Planner Route & Legs (Real Footpaths, Streets & Curved Rail)
   useEffect(() => {

@@ -3,13 +3,21 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Bus,
+  LocateFixed,
   MapPin,
+  Monitor,
   Navigation,
   RefreshCw,
   Search,
+  Star,
   X,
 } from 'lucide-react';
 import { MTR_LINE_BY_CODE, MTR_STATIONS, MTR_STATION_LIST } from '../data/mtrData';
+import {
+  inferRouteLiveSnapshot,
+  loadPinnedPulseRoutes,
+  savePinnedPulseRoutes,
+} from '../utils/enrouteLiveEngine';
 import { clipLrtSegmentToTracks } from '../utils/journeyPlanner';
 import {
   classifyDestinationArea,
@@ -37,11 +45,13 @@ export default function RouteSearchDrawer({
   busStops,
   lightRailData,
   mtrGeoJson,
+  userLocation,
   requestedRoute,
   returnContext,
   onReturnBack,
   activeRouteOverlay,
   onSetRouteOverlay,
+  onOpenPulseDrawer,
   onFocusPoi,
   onSelectMtrStation,
   onClose,
@@ -55,6 +65,8 @@ export default function RouteSearchDrawer({
   const [loading, setLoading] = useState(false);
   const [activeReqMeta, setActiveReqMeta] = useState(null);
   const [sheetMode, setSheetMode] = useState('normal'); // 'normal' | 'compact' | 'peek'
+  const [pinnedList, setPinnedList] = useState(() => loadPinnedPulseRoutes());
+  const [nearestStopSeq, setNearestStopSeq] = useState(null);
 
   const reqSeqRef = useRef(0);
   const highlightedStopRef = useRef(null);
@@ -160,12 +172,25 @@ export default function RouteSearchDrawer({
         const resolvedIdx = Number.isFinite(Number(res?.directionIndex))
           ? Number(res.directionIndex)
           : Number(dIdx) || 0;
+        const inferred = res?.stops?.length
+          ? inferRouteLiveSnapshot({
+              stops: res.stops,
+              etasBySeq: res.etasBySeq || {},
+              op: mergedItem.op,
+              route: mergedItem.route,
+              color: res.color || OP_BADGE[mergedItem.op]?.bg || '#0c5496',
+              destZh: res.destZh || mergedItem.destZh || '',
+              destEn: res.destEn || mergedItem.destEn || '',
+            })
+          : null;
         setDirIdx(resolvedIdx);
-        setDetails(res);
+        setNearestStopSeq(null);
+        setDetails(res ? { ...res, liveSnap: inferred } : null);
         setLoading(false);
         if (res?.polyline?.length >= 2) {
           onSetRouteOverlay?.({
             ...res,
+            inferredVehicles: inferred?.vehicles || [],
             highlightStopId: res.highlightStopId || reqMeta?.stopId || null,
             highlightStopIds: reqMeta?.stopIds || null,
           });
@@ -179,6 +204,69 @@ export default function RouteSearchDrawer({
     },
     [lang, gmbCoordMap, gmbStops, busStops, lightRailData, mtrGeoJson, onSetRouteOverlay]
   );
+
+  // Auto-refresh active route live ETAs & inferred positions every 30s
+  useEffect(() => {
+    if (!selectedRoute) return undefined;
+    const tid = setInterval(() => {
+      openRoute(selectedRoute, dirIdx, activeReqMeta);
+    }, 30000);
+    return () => clearInterval(tid);
+  }, [selectedRoute, dirIdx, activeReqMeta, openRoute]);
+
+  const isPinnedInPulse = useMemo(
+    () =>
+      Boolean(
+        selectedRoute &&
+          pinnedList.some((p) => p.op === selectedRoute.op && String(p.route) === String(selectedRoute.route))
+      ),
+    [selectedRoute, pinnedList]
+  );
+
+  const handleTogglePinPulse = () => {
+    if (!selectedRoute) return;
+    if (isPinnedInPulse) {
+      const next = pinnedList.filter(
+        (p) => !(p.op === selectedRoute.op && String(p.route) === String(selectedRoute.route))
+      );
+      setPinnedList(next);
+      savePinnedPulseRoutes(next);
+    } else {
+      const next = [
+        ...pinnedList.slice(0, 7),
+        {
+          op: selectedRoute.op,
+          route: selectedRoute.route,
+          origZh: details?.origZh || selectedRoute.origZh || '',
+          destZh: details?.destZh || selectedRoute.destZh || '',
+          origEn: details?.origEn || selectedRoute.origEn || '',
+          destEn: details?.destEn || selectedRoute.destEn || '',
+        },
+      ];
+      setPinnedList(next);
+      savePinnedPulseRoutes(next);
+    }
+  };
+
+  const handleJumpNearestStop = () => {
+    if (!details?.stops?.length) return;
+    const refPt = userLocation?.lat && userLocation?.lng ? [userLocation.lat, userLocation.lng] : null;
+    if (!refPt) return;
+    let best = null;
+    let bestD = Infinity;
+    details.stops.forEach((st) => {
+      const d = haversineKm(refPt, [st.lat, st.lng]);
+      if (d < bestD) {
+        bestD = d;
+        best = st;
+      }
+    });
+    if (best) {
+      setNearestStopSeq(best.seq);
+      const el = document.getElementById(`route-stop-row-${best.seq}`);
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  };
 
   // Drill-down entry point when triggered from PoiDetailDrawer or MtrLiveDrawer
   useEffect(() => {
@@ -552,7 +640,43 @@ export default function RouteSearchDrawer({
                   : `${details?.origEn || selectedRoute.origEn} → ${details?.destEn || selectedRoute.destEn}`}
               </div>
 
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {/* EnRoute-Style Live Route KPI Strip (Active Fleet · Headway · Est Journey) */}
+              {details?.liveSnap && (
+                <div className="route-live-kpis">
+                  <div className="route-live-kpi">
+                    <span className="route-live-kpi-val num" style={{ color: '#0c5496' }}>
+                      {details.liveSnap.activeCount}
+                    </span>
+                    <span className="route-live-kpi-lbl">
+                      {isZh
+                        ? selectedRoute.op === 'mtr' || selectedRoute.op === 'lrt'
+                          ? '列行駛中（推算）'
+                          : '架行駛中（推算）'
+                        : 'Live (Inferred)'}
+                    </span>
+                  </div>
+                  <div className="route-live-kpi">
+                    <span className="route-live-kpi-val num" style={{ color: '#0f766e' }}>
+                      {details.liveSnap.avgHeadwayMins != null ? `${details.liveSnap.avgHeadwayMins}分` : '—'}
+                    </span>
+                    <span className="route-live-kpi-lbl">
+                      {isZh ? '實時平均班距' : 'Avg Headway'}
+                    </span>
+                  </div>
+                  <div className="route-live-kpi">
+                    <span className="route-live-kpi-val num" style={{ color: '#b45309' }}>
+                      {details.liveSnap.estJourneyMins != null ? `~${details.liveSnap.estJourneyMins}分` : '—'}
+                    </span>
+                    <span className="route-live-kpi-lbl">
+                      {isZh
+                        ? `全程約${details.liveSnap.totalKm ? ` (${details.liveSnap.totalKm}km)` : ''}`
+                        : `Full Ride${details.liveSnap.totalKm ? ` (${details.liveSnap.totalKm}km)` : ''}`}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 8 }}>
                 {details?.hasReverse !== false &&
                   ['kmb', 'ctb', 'gmb', 'mtr', 'mtrb', 'nlb', 'lrt'].includes(selectedRoute.op) && (
                     <button
@@ -562,7 +686,7 @@ export default function RouteSearchDrawer({
                       style={{ fontSize: 11 }}
                     >
                       <ArrowLeftRight size={12} />
-                      <span>{isZh ? '切換回程／反方向' : 'Switch Direction'}</span>
+                      <span>{isZh ? '切換方向' : 'Reverse'}</span>
                     </button>
                   )}
                 <button
@@ -573,8 +697,42 @@ export default function RouteSearchDrawer({
                   style={{ fontSize: 11 }}
                 >
                   <RefreshCw size={11} className={loading ? 'spin' : ''} />
-                  <span>{isZh ? '刷新班次' : 'Refresh'}</span>
+                  <span>{isZh ? '刷新' : 'Refresh'}</span>
                 </button>
+                {['kmb', 'ctb'].includes(selectedRoute.op) && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${isPinnedInPulse ? 'btn-active' : ''}`}
+                    onClick={handleTogglePinPulse}
+                    style={{ fontSize: 11 }}
+                    title={isZh ? '加入／移出「城市脈搏」8 條自選監察路線' : 'Pin/unpin in City Pulse monitor'}
+                  >
+                    <Star size={11} fill={isPinnedInPulse ? '#0c5496' : 'none'} />
+                    <span>{isPinnedInPulse ? (isZh ? '已監察' : 'Pinned') : isZh ? '加入脈搏' : 'Pin'}</span>
+                  </button>
+                )}
+                {userLocation && details?.stops?.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={handleJumpNearestStop}
+                    style={{ fontSize: 11 }}
+                  >
+                    <LocateFixed size={11} color="#0c5496" />
+                    <span>{isZh ? '最近站' : 'Nearest'}</span>
+                  </button>
+                )}
+                {onOpenPulseDrawer && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onOpenPulseDrawer('board')}
+                    style={{ fontSize: 11 }}
+                  >
+                    <Monitor size={11} />
+                    <span>{isZh ? '顯示屏' : 'LED Board'}</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -584,29 +742,35 @@ export default function RouteSearchDrawer({
               </div>
             ) : details?.stops?.length > 0 ? (
               <div>
-                <div className="section-title">
+                <div className="section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                   <span>
                     <MapPin size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
                     {(() => {
                       const n = details.stops.length;
                       const src = details.geometrySource;
                       if (src === 'csdi') {
-                        return isZh ? `沿線共 ${n} 個站（已按官方路面走線繪製）` : `${n} Stops (Official Road Alignment)`;
+                        return isZh ? `沿線共 ${n} 站（官方路面走線）` : `${n} Stops (Official Road)`;
                       }
                       if (src === 'osrm') {
-                        return isZh ? `沿線共 ${n} 個站（已按真實路面繪製）` : `${n} Stops (Real Road Alignment)`;
+                        return isZh ? `沿線共 ${n} 站（真實路面走線）` : `${n} Stops (Real Road)`;
                       }
                       if (src === 'track') {
-                        return isZh ? `沿線共 ${n} 個站（已按真實軌道繪製）` : `${n} Stops (Real Rail Alignment)`;
+                        return isZh ? `沿線共 ${n} 站（真實軌道）` : `${n} Stops (Real Track)`;
                       }
-                      return isZh ? `沿線共 ${n} 個站（已於地圖繪製路線）` : `${n} Stops (Shown on Map)`;
+                      return isZh ? `沿線共 ${n} 站（地圖已繪製）` : `${n} Stops (Mapped)`;
                     })()}
+                  </span>
+                  <span style={{ fontSize: 9.8, fontWeight: 600, color: 'var(--text-muted)' }}>
+                    {isZh ? '推算位置・每30秒更新' : 'Inferred · 30s auto'}
                   </span>
                 </div>
                 <div className="child-list">
                   {details.stops.map((st) => {
                     const etas = details.etasBySeq?.[st.seq] || [];
+                    const liveVehHere = details.liveSnap?.vehiclesBySeq?.[st.seq] || null;
+                    const isNearest = nearestStopSeq === st.seq;
                     const isHighlighted =
+                      isNearest ||
                       highlightSet.has(String(st.id)) ||
                       (st.parentStopId && highlightSet.has(String(st.parentStopId))) ||
                       (st.code && highlightSet.has(String(st.code))) ||
@@ -621,20 +785,47 @@ export default function RouteSearchDrawer({
                     const xferLines = (mtrMeta?.lines || st.lines || []).filter((l) => l.code !== selectedRoute.route);
 
                     return (
-                      <button
-                        key={`${st.seq}-${st.id}`}
-                        ref={assignRef ? highlightedStopRef : undefined}
-                        className="child-row"
-                        onClick={() => handleStopClick(st)}
-                        style={
-                          isHighlighted
-                            ? {
-                                border: '1.5px solid #0b5cab',
-                                background: '#eff6ff',
-                              }
-                            : undefined
-                        }
-                      >
+                      <div key={`${st.seq}-${st.id}`} id={`route-stop-row-${st.seq}`} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        {liveVehHere && (
+                          <button
+                            type="button"
+                            className="route-inline-vehicle"
+                            onClick={() =>
+                              onFocusPoi?.(liveVehHere.lat, liveVehHere.lng, 'als_place', {
+                                zh: `${selectedRoute.route} 推算行駛位置`,
+                                en: `${selectedRoute.route} Inferred Position`,
+                              })
+                            }
+                          >
+                            <span className="route-veh-dot" style={{ background: details.color || '#dc2626' }} />
+                            <span style={{ fontWeight: 800 }}>
+                              {selectedRoute.op === 'mtr' || selectedRoute.op === 'lrt' ? '🚇' : '🚌'}{' '}
+                              {isZh ? '行駛中（推算位置）' : 'Live Vehicle (Inferred)'}
+                            </span>
+                            <span className="num" style={{ marginLeft: 'auto', fontWeight: 800 }}>
+                              {liveVehHere.etaMins <= 0
+                                ? isZh
+                                  ? '即將抵站'
+                                  : 'Arriving'
+                                : isZh
+                                ? `距此站 ${liveVehHere.etaMins} 分`
+                                : `${liveVehHere.etaMins}m away`}
+                            </span>
+                          </button>
+                        )}
+                        <button
+                          ref={assignRef ? highlightedStopRef : undefined}
+                          className="child-row"
+                          onClick={() => handleStopClick(st)}
+                          style={
+                            isHighlighted
+                              ? {
+                                  border: '1.5px solid #0c5496',
+                                  background: '#eff6ff',
+                                }
+                              : undefined
+                          }
+                        >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
                           <span
                             className="num"
@@ -735,6 +926,7 @@ export default function RouteSearchDrawer({
                           {isZh ? '詳情 ›' : 'Info ›'}
                         </span>
                       </button>
+                      </div>
                     );
                   })}
                 </div>

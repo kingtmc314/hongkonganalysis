@@ -27,12 +27,15 @@ export const CIVIC_DOMAINS = [
     descZh: '港鐵・輕鐵・巴士小巴・路況收費・口岸航班',
     descEn: 'MTR, Light Rail, Bus/GMB, Traffic Flow, Borders & Flights',
     tools: [
-      { id: 'route', zh: '全港路線搜尋', en: 'All Routes', subZh: '2,296+ 巴鐵渡輪', subEn: '2,296+ routes', badge: 'LIVE' },
+      { id: 'pulse_city', zh: '城市脈搏（行駛班次）', en: 'Live Bus Pulse', subZh: '自選8線實時架數與推算位置', subEn: 'Monitor 8 routes live', badge: 'LIVE' },
+      { id: 'pulse_mtr', zh: '港鐵實況（列車位置）', en: 'MTR Live Trains', subZh: '10線實時列車示意圖與總數', subEn: '10-line live schematic', badge: '10線' },
+      { id: 'pulse_board', zh: '車站顯示屏 (LED)', en: 'Station LED Board', subZh: '附近500m／任意站實時大牌', subEn: 'Live concourse board', badge: 'LIVE' },
+      { id: 'route', zh: '全港路線搜尋', en: 'All Routes', subZh: '2,296+ 巴鐵渡輪＋行駛架數', subEn: '2,296+ live routes' },
       { id: 'journey', zh: '車程與車資規劃', en: 'Journey & Fare', subZh: '點對點多模式轉乘', subEn: 'Multimodal planner' },
-      { id: 'transfer', zh: '21 大轉乘看板', en: 'Transfer Board', subZh: '港鐵＋輕鐵同步發車', subEn: '21 live hubs', badge: 'LIVE' },
+      { id: 'transfer', zh: '21 大轉乘看板', en: 'Transfer Board', subZh: '港鐵＋輕鐵同步發車', subEn: '21 live hubs' },
       { id: 'tunnels', zh: '隧道大橋與幹線', en: 'Tunnels & Roads', subZh: '66段實時路況及收費', subEn: '66 live segments', badge: '66' },
-      { id: 'border', zh: '12 口岸實時人流', en: 'Border Ports', subZh: '入境處輪候與客流', subEn: '12 checkpoints', badge: 'LIVE' },
-      { id: 'airport', zh: '香港機場航班', en: 'HKIA Flights', subZh: '實時抵離港＋65線巴士', subEn: 'Live flights & buses', badge: 'LIVE' },
+      { id: 'border', zh: '12 口岸實時人流', en: 'Border Ports', subZh: '入境處輪候與客流', subEn: '12 checkpoints' },
+      { id: 'airport', zh: '香港機場航班', en: 'HKIA Flights', subZh: '實時抵離港＋65線巴士', subEn: 'Live flights & buses' },
     ],
     groups: [
       {
@@ -136,6 +139,7 @@ export const CIVIC_DOMAINS = [
     tools: [
       { id: 'alerts_news', zh: '即時香港新聞', en: 'Live HK News', subZh: 'RTHK / 政府新聞地圖定位', subEn: 'Geocoded live feed', badge: 'LIVE' },
       { id: 'alerts_incidents', zh: '全港突發事故中心', en: 'City Alerts Center', subZh: '意外・道路維修・停水電', subEn: 'Traffic, water & power', badge: 'LIVE' },
+      { id: 'pulse_stats', zh: '出門指數與求助報位', en: 'Commute Index & SOS', subZh: '1–10評分・最近街燈・999/992', subEn: 'Score & lamppost SOS', badge: 'SOS' },
     ],
     groups: [
       {

@@ -75,6 +75,7 @@ export default function TopBar({
   onOpenAlertsDrawer,
   onOpenTunnelsDrawer,
   onOpenTransferDrawer,
+  onOpenPulseDrawer,
   onOpenChangelog,
   hasUnreadVersion,
 }) {
@@ -348,6 +349,18 @@ export default function TopBar({
           <span className="kpi-label">{isZh ? '路況幹線' : 'Traffic'}</span>
           <span className="kpi-value num" style={{ color: '#0c5496' }}>66</span>
         </button>
+
+        {onOpenPulseDrawer && (
+          <button
+            type="button"
+            className={`kpi-chip ${activeDrawer === 'pulse' ? 'kpi-chip-active' : ''}`}
+            onClick={() => runMapAction(() => onOpenPulseDrawer('pulse'))}
+            title={isZh ? '實時交通脈搏：行駛中巴士架數、港鐵10線實況、車站LED顯示屏與求助報位' : 'Live Transit Pulse: Bus Fleet, 10-Line MTR Live, LED Board & SOS'}
+          >
+            <span className="kpi-label">{isZh ? '實時班次' : 'Pulse'}</span>
+            <span className="kpi-value num" style={{ color: '#0c5496' }}>LIVE</span>
+          </button>
+        )}
 
         {onOpenTransferDrawer && (
           <button
