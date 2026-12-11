@@ -13,6 +13,7 @@ export default function EnvironmentFengShuiDrawer({
   lang,
   simConfig,
   setSimConfig,
+  mapSimActive = false,
   onEnableMapSim,
   onClose,
 }) {
@@ -79,11 +80,25 @@ export default function EnvironmentFengShuiDrawer({
         <button
           type="button"
           className="btn btn-primary"
-          style={{ width: '100%', justifyContent: 'center', gap: 6, background: '#0f766e', borderColor: '#0f766e' }}
+          style={{
+            width: '100%',
+            justifyContent: 'center',
+            gap: 6,
+            background: mapSimActive ? '#d97706' : '#0f766e',
+            borderColor: mapSimActive ? '#d97706' : '#0f766e',
+          }}
           onClick={() => onEnableMapSim?.()}
         >
           <Layers size={14} />
-          <span>{isZh ? '在地圖開關「風向粒子＋日照陰影＋龍脈」模擬圖層' : 'Toggle Wind, Sun Ray & Dragon Vein Map Layer'}</span>
+          <span>
+            {isZh
+              ? mapSimActive
+                ? '✓ 已開啟地圖模擬圖層（點擊關閉）'
+                : '在地圖開啟「風向箭頭＋日照陰影＋龍脈」模擬圖層'
+              : mapSimActive
+              ? '✓ Map Simulation Layer ON (Click to Hide)'
+              : 'Show Wind, Sun Ray & Dragon Vein Map Layer'}
+          </span>
         </button>
 
         {/* TAB 1: SOLAR & DAYLIGHT */}

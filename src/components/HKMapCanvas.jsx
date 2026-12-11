@@ -3720,7 +3720,9 @@ export default function HKMapCanvas({
 
     // 1. HK Dragon Veins (風水龍脈走勢)
     HK_DRAGON_VEINS.forEach((v) => {
-      const poly = L.polyline(v.path, {
+      const pts = v.coords || v.path;
+      if (!Array.isArray(pts) || pts.length < 2) return;
+      const poly = L.polyline(pts, {
         color: v.color || '#d97706',
         weight: 3.5,
         opacity: 0.85,
@@ -3729,7 +3731,7 @@ export default function HKMapCanvas({
       poly.bindPopup(
         `<div style="font-size:12px;line-height:1.5;max-width:240px">
           <div style="font-weight:800;color:#b45309">🐉 ${isZh ? v.zh : v.en}</div>
-          <div style="color:#334155;margin-top:3px">${v.descZh}</div>
+          <div style="color:#334155;margin-top:3px">${v.noteZh || v.descZh || ''}</div>
         </div>`
       );
       poly.addTo(group);

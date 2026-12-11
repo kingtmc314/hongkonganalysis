@@ -1,11 +1,32 @@
-export const APP_VERSION = 'v4.4.0';
+export const APP_VERSION = 'v4.4.1';
 export const APP_RELEASE_DATE = '2026-12-11';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v4.4.0',
+    version: 'v4.4.1',
     date: '2026-12-11',
     latest: true,
+    titleZh: '修正開啟「風向＋日照陰影＋龍脈」模擬圖層白屏錯誤並支援一鍵開關狀態提示',
+    titleEn: 'Hotfix: Fixed Blank Screen When Enabling Wind/Sun/Dragon Vein Map Layer + Live Toggle State',
+    highlightsZh: '修正 HKMapCanvas 讀取香港龍脈座標屬性名不匹配（`coords` vs `path`）導致開啟模擬圖層時出現空白頁的問題，並為模擬開關按鈕加入實時開啟／關閉狀態切換。',
+    highlightsEn: 'Fixed HK_DRAGON_VEINS coordinate property mismatch (`coords` vs `path`) in HKMapCanvas that crashed Leaflet polyline rendering, and added live ON/OFF toggle state.',
+    items: [
+      {
+        type: 'fix',
+        zh: '修正「日照・風向模擬與香港風水」地圖圖層繪製龍脈折線時讀取 `v.coords` 及 `v.noteZh`，徹底解決按下後出現空白頁問題。',
+        en: 'Fixed Leaflet polyline coordinate lookup (`v.coords` & `v.noteZh`) in the Wind/Sun/Feng Shui map overlay.',
+      },
+      {
+        type: 'improvement',
+        zh: '「風向箭頭＋日照陰影＋龍脈」按鈕現支援雙向開關並即時顯示開啟／關閉狀態。',
+        en: 'Map simulation button now toggles ON/OFF with clear visual active state.',
+      },
+    ],
+  },
+  {
+    version: 'v4.4.0',
+    date: '2026-12-11',
+    latest: false,
     titleZh: '全港 13 私院 vs 公立手術價錢排期 · 日照風向風水模擬 · 港美中股市 · CPI物價/餐廳排隊/新舊曆 · 修正錯誤資訊',
     titleEn: '13 Private vs Public Surgery Fees · Solar/Wind/Feng Shui Sim · HK/US/CN Stocks · CPI/Dining/Lunar · Accuracy Fixes',
     highlightsZh: '一次過新增五大重磅生活及金融分析模組：① 全港 13 間私家醫院 vs 醫管局公立 2026 收費及輪候期（12 項常見手術＋房價對比）；② 天文日照方位/陰影模擬、季節風向流場及 2026 丙午年九宮飛星／八宅羅盤／香港龍脈地圖；③ 新曆舊曆節氣假期、12 大食區餐廳即時排隊估算、政府 CPI 通脹與 18 區日常物價比較；④ 港股／美股／A股實時指數、重磅藍籌及跨市場動能分析；⑤ 修正側邊欄與頂欄多處舊數字標示（97 實時港鐵站、66 段隧道公路、936 地質填海多邊形）。',

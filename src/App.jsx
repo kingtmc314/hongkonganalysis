@@ -1722,9 +1722,13 @@ export default function App() {
               lang={lang}
               simConfig={envSimConfig}
               setSimConfig={setEnvSimConfig}
+              mapSimActive={!!overlays.wind_sun_fengshui}
               onEnableMapSim={() => {
-                setOverlays((p) => ({ ...p, wind_sun_fengshui: true }));
-                setFlyTarget({ center: [envSimConfig.lat || 22.3193, envSimConfig.lng || 114.1694], zoom: 12, ts: Date.now() });
+                const next = !overlays.wind_sun_fengshui;
+                setOverlays((p) => ({ ...p, wind_sun_fengshui: next }));
+                if (next) {
+                  setFlyTarget({ center: [envSimConfig.lat || 22.3193, envSimConfig.lng || 114.1694], zoom: 12, ts: Date.now() });
+                }
               }}
               onClose={() => setShowEnvSimDrawer(false)}
             />
