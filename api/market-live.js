@@ -134,12 +134,16 @@ async function fetchOne(item, range = '5d') {
     const result = json?.chart?.result?.[0];
     const meta = result?.meta;
     if (!meta || !Number.isFinite(meta.regularMarketPrice)) return null;
-    const price = meta.regularMarketPrice;
-    const prev = meta.chartPreviousClose || meta.previousClose || price;
-    const change = price - prev;
-    const changePct = prev ? (change / prev) * 100 : 0;
     const q = result?.indicators?.quote?.[0] || {};
     const closes = (q.close || []).filter((v) => typeof v === 'number' && Number.isFinite(v));
+    const price = meta.regularMarketPrice;
+    const prev =
+      (Number.isFinite(meta.previousClose) ? meta.previousClose : null) ||
+      (closes.length >= 2 ? closes[closes.length - 2] : null) ||
+      meta.chartPreviousClose ||
+      price;
+    const change = price - prev;
+    const changePct = prev ? (change / prev) * 100 : 0;
 
     const base = {
       ...item,

@@ -77,7 +77,7 @@ def main():
     print(f"Fetched live EPD directory: {len(tc_rows)} TC entries, {len(en_rows)} EN entries")
 
     data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
-    old_items = data.get("greenStations", [])
+    old_items = data.get("green_items", [])
 
     # Index existing station/store items by normalized name & address for fast coordinate reuse
     old_by_name = {}
@@ -161,8 +161,10 @@ def main():
         }
         new_ss.append(item)
 
-    data["greenStations"] = new_ss + kept_other
-    data["updatedAt"] = "2026-12-11 (EPD Live Directory Sync)"
+    from datetime import datetime, timezone
+    data["green_items"] = new_ss + kept_other
+    data.pop("greenStations", None)
+    data["updatedAt"] = f"{datetime.now(timezone.utc).strftime('%Y-%m-%d')} (EPD Live Directory Sync)"
     DATA_PATH.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     st_cnt = sum(1 for x in new_ss if x["cat"] == "station")

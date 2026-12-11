@@ -66,7 +66,7 @@ def fetch_one(item):
             price = meta.get("regularMarketPrice") if isinstance(meta.get("regularMarketPrice"), (int, float)) else (closes[-1] if closes else None)
             if price is None:
                 continue
-            prev = meta.get("chartPreviousClose") or meta.get("previousClose") or (closes[-2] if len(closes) >= 2 else price)
+            prev = meta.get("previousClose") or (closes[-2] if len(closes) >= 2 else None) or meta.get("chartPreviousClose") or price
             chg = round(price - prev, 4)
             chg_pct = round(((price - prev) / prev) * 100, 2) if prev else 0.0
             return {
