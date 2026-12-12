@@ -17,6 +17,7 @@ import JourneyPlannerDrawer from './components/JourneyPlannerDrawer';
 import LeftControlPanel from './components/LeftControlPanel';
 import LifeMarketDrawer from './components/LifeMarketDrawer';
 import LiveTransitPulseDrawer from './components/LiveTransitPulseDrawer';
+import TransitGuideDrawer from './components/TransitGuideDrawer';
 import MtrLiveDrawer from './components/MtrLiveDrawer';
 import NearbyLocationDrawer from './components/NearbyLocationDrawer';
 import PoiDetailDrawer from './components/PoiDetailDrawer';
@@ -205,6 +206,8 @@ export default function App() {
   const [showPulseDrawer, setShowPulseDrawer] = useState(false);
   const [pulseTab, setPulseTab] = useState('pulse');
   const [pulseMapVehicles, setPulseMapVehicles] = useState([]);
+  const [showGuideDrawer, setShowGuideDrawer] = useState(false);
+  const [guideTab, setGuideTab] = useState('directory');
   const [showTunnelsDrawer, setShowTunnelsDrawer] = useState(false);
   const [showSopcDrawer, setShowSopcDrawer] = useState(false);
   const [sopcInitSpec, setSopcInitSpec] = useState('med');
@@ -595,6 +598,7 @@ export default function App() {
     setShowAtlasDrawer(false);
     setShowTransferDrawer(false);
     setShowPulseDrawer(false);
+    setShowGuideDrawer(false);
     setShowTunnelsDrawer(false);
     setShowSopcDrawer(false);
     setShowLifeMarketDrawer(false);
@@ -836,6 +840,17 @@ export default function App() {
     }
     setActiveView('map');
   }, [showPulseDrawer, pulseTab, closeAllDrawers]);
+
+  const handleOpenGuideDrawer = useCallback((requestedTab = 'directory') => {
+    const targetTab = typeof requestedTab === 'string' ? requestedTab : 'directory';
+    const next = !(showGuideDrawer && guideTab === targetTab);
+    closeAllDrawers();
+    if (next) {
+      setGuideTab(targetTab);
+      setShowGuideDrawer(true);
+    }
+    setActiveView('map');
+  }, [showGuideDrawer, guideTab, closeAllDrawers]);
 
   const handleOpenLifeMarketDrawer = useCallback((tab = 'markets') => {
     const next = !(showLifeMarketDrawer && lifeMarketTab === tab);
@@ -1245,6 +1260,21 @@ export default function App() {
         case 'pulse_stats':
           handleOpenPulseDrawer('stats');
           break;
+        case 'guide_directory':
+          handleOpenGuideDrawer('directory');
+          break;
+        case 'guide_changes':
+          handleOpenGuideDrawer('changes');
+          break;
+        case 'guide_report':
+          handleOpenGuideDrawer('report');
+          break;
+        case 'guide_districts':
+          handleOpenGuideDrawer('districts');
+          break;
+        case 'guide_landmarks':
+          handleOpenGuideDrawer('landmarks');
+          break;
         case 'route':
           handleOpenRouteSearch();
           break;
@@ -1320,6 +1350,7 @@ export default function App() {
     },
     [
       handleOpenPulseDrawer,
+      handleOpenGuideDrawer,
       handleOpenRouteSearch,
       handleOpenJourneyPlanner,
       handleOpenTransferDrawer,
@@ -1503,6 +1534,8 @@ export default function App() {
     ? 'transfer'
     : showPulseDrawer
     ? 'pulse'
+    : showGuideDrawer
+    ? 'guide'
     : showTunnelsDrawer
     ? 'tunnels'
     : showSopcDrawer
@@ -1553,6 +1586,7 @@ export default function App() {
         onOpenAlertsDrawer={handleOpenAlertsDrawer}
         onOpenTransferDrawer={handleOpenTransferDrawer}
         onOpenPulseDrawer={handleOpenPulseDrawer}
+        onOpenGuideDrawer={handleOpenGuideDrawer}
         onOpenTunnelsDrawer={handleOpenTunnelsDrawer}
         onOpenChangelog={handleOpenChangelog}
         hasUnreadVersion={hasUnreadVersion}
@@ -1892,6 +1926,41 @@ export default function App() {
                   setPulseMapVehicles([]);
                   setShowPulseDrawer(false);
                 }}
+              />
+            </ErrorBoundary>
+          )}
+
+          {!selectedPoi && !showPulseDrawer && showGuideDrawer && (
+            <ErrorBoundary resetKey="guide" onClose={() => setShowGuideDrawer(false)}>
+              <TransitGuideDrawer
+                lang={lang}
+                initialTab={guideTab}
+                routeIndex={routeIndex}
+                busStops={busStopsAll}
+                districts={enrichedDistricts}
+                peaksAttractions={peaksAttractionsData}
+                userLocation={userLocation}
+                onInspectRoute={(req) => {
+                  setShowGuideDrawer(false);
+                  handleInspectRoute(req);
+                }}
+                onSelectDistrict={(d) => {
+                  setShowGuideDrawer(false);
+                  handleSelectEntity(d);
+                }}
+                onSelectMtrStation={(code) => {
+                  setShowGuideDrawer(false);
+                  handleSelectMtrStation(code);
+                }}
+                onFocusPoi={(lat, lng, key, poi) => {
+                  setShowGuideDrawer(false);
+                  handleFocusPoi(lat, lng, key, poi);
+                }}
+                onPlanJourneyTo={(dest) => {
+                  setShowGuideDrawer(false);
+                  handlePlanJourneyTo(dest);
+                }}
+                onClose={() => setShowGuideDrawer(false)}
               />
             </ErrorBoundary>
           )}

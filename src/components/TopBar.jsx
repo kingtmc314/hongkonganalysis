@@ -76,6 +76,7 @@ export default function TopBar({
   onOpenTunnelsDrawer,
   onOpenTransferDrawer,
   onOpenPulseDrawer,
+  onOpenGuideDrawer,
   onOpenChangelog,
   hasUnreadVersion,
 }) {
@@ -359,6 +360,18 @@ export default function TopBar({
           >
             <span className="kpi-label">{isZh ? '實時班次' : 'Pulse'}</span>
             <span className="kpi-value num" style={{ color: '#0c5496' }}>LIVE</span>
+          </button>
+        )}
+
+        {onOpenGuideDrawer && (
+          <button
+            type="button"
+            className={`kpi-chip ${activeDrawer === 'guide' ? 'kpi-chip-active' : ''}`}
+            onClick={() => runMapAction(() => onOpenGuideDrawer('directory'))}
+            title={isZh ? '交通指南：路線目錄、路線改動、交通月報、十八區及地標點去' : 'Transit Guide: Directory, Changes, Monthly Digest, Districts & Landmarks'}
+          >
+            <span className="kpi-label">{isZh ? '交通指南' : 'Guide'}</span>
+            <span className="kpi-value num" style={{ color: '#0c5496' }}>5</span>
           </button>
         )}
 

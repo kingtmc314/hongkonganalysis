@@ -245,6 +245,12 @@ export default function CivicHubView({
                 <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('route')}>
                   {isZh ? '搜路線' : 'Routes'}
                 </button>
+                <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('guide_changes')}>
+                  {isZh ? '路線改動' : 'Changes'}
+                </button>
+                <button type="button" className="civic-mini-btn" onClick={() => onLaunchTool('guide_landmarks')}>
+                  {isZh ? '點去？' : 'Get There'}
+                </button>
               </div>
             </div>
 

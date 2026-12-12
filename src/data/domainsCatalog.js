@@ -36,6 +36,10 @@ export const CIVIC_DOMAINS = [
       { id: 'tunnels', zh: '隧道大橋與幹線', en: 'Tunnels & Roads', subZh: '66段實時路況及收費', subEn: '66 live segments', badge: '66' },
       { id: 'border', zh: '12 口岸實時人流', en: 'Border Ports', subZh: '入境處輪候與客流', subEn: '12 checkpoints' },
       { id: 'airport', zh: '香港機場航班', en: 'HKIA Flights', subZh: '實時抵離港＋65線巴士', subEn: 'Live flights & buses' },
+      { id: 'guide_directory', zh: '路線目錄（按營辦商/地區）', en: 'Route Directory', subZh: '2,296 路線方向・按區瀏覽', subEn: 'Browse by operator & area' },
+      { id: 'guide_changes', zh: '路線改動與交通安排', en: 'Route Changes', subZh: '新增/取消路線・政府公告', subEn: 'New/withdrawn + notices', badge: 'NEW' },
+      { id: 'guide_report', zh: '交通月報（運輸署）', en: 'Monthly Transport Digest', subZh: '乘客量・隧道車流・意外', subEn: 'Patronage, tunnels, accidents' },
+      { id: 'guide_landmarks', zh: '點去？地標交通指南', en: 'Landmark: Get There', subZh: '最近港鐵・巴士實時・規劃', subEn: 'Nearest MTR & live buses' },
     ],
     groups: [
       {
@@ -340,6 +344,7 @@ export const CIVIC_DOMAINS = [
     descEn: 'CEDD Geology, 1841–2026 History, 2,495 Schools & 18-District Stats',
     tools: [
       { id: 'atlas', zh: '香港簡介・地質與古蹟年表', en: 'HK Atlas & Heritage', subZh: '地質公園・法定古蹟・40地標', subEn: '40 geology & heritage sites' },
+      { id: 'guide_districts', zh: '十八區交通與民生概覽', en: '18 District Profiles', subZh: '港鐵站・巴士站・地標・實況', subEn: 'Stations, stops & landmarks' },
       { id: 'view_analytics', zh: '18 區 / 54 分區數據排名', en: 'District Rankings', subZh: '人口・收入・樓價・民生圖表', subEn: 'Territory analytics & charts' },
       { id: 'view_compare', zh: '多區多維度對比', en: 'Multi-District Compare', subZh: '最多 4 區並排指標比較', subEn: 'Compare up to 4 areas' },
       { id: 'view_finder', zh: '智能理想選區配對', en: 'Smart District Finder', subZh: '按預算・校網・交通自動推薦', subEn: 'Weighted area recommender' },

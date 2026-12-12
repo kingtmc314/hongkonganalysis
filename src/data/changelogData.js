@@ -1,11 +1,27 @@
-export const APP_VERSION = 'v5.1.0';
+export const APP_VERSION = 'v5.2.0';
 export const APP_RELEASE_DATE = '2026-12-12';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v5.1.0',
+    version: 'v5.2.0',
     date: '2026-12-12',
     latest: true,
+    titleZh: '全新「交通指南・資料庫」：路線目錄 · 路線改動 · 運輸署交通月報 · 十八區交通民生概覽 · 「點去？」地標交通指南',
+    titleEn: 'New Transit Guide: Route Directory · Route Changes · TD Monthly Digest · 18 District Profiles · Landmark "Get There" Guide',
+    highlightsZh: '補齊 EnRoute 其餘參考頁面並全部改用官方開放數據：① 路線目錄按營辦商及 15 個地區瀏覽全港 2,296 個路線方向；② 路線改動每小時比對九巴／城巴官方路線清單，自動記錄新增／取消路線，並收集政府新聞公報及運輸署特別交通消息；③ 交通月報直接讀取運輸署 DATA.GOV.HK CSV，圖表化各營辦商每日乘客量（按年變幅）、16 條隧道大橋車流、交通意外、領牌車輛及駕駛考試輪候；④ 十八區交通民生概覽（港鐵站、巴士站、路線、地標、實時天氣／AQHI）；⑤「點去？」近 500 個地標景點、商場、醫院，顯示最近港鐵站步行時間、附近巴士站實時班次及一鍵規劃路線。',
+    highlightsEn: 'Completes the remaining EnRoute reference pages on official open data: (1) Route Directory by operator & 15 areas; (2) Route Changes — hourly KMB/CTB route-list diff plus GovHK & TD notices; (3) TD Monthly Traffic & Transport Digest charts (patronage YoY, 16 tunnels/bridges, accidents, vehicles, driving-test waits); (4) 18 District transit & livelihood profiles; (5) "Get There" guide for ~500 landmarks with nearest MTR walk time, live nearby bus ETAs and one-tap journey planning.',
+    items: [
+      { type: 'feat', zh: '路線目錄：按九巴／城巴／專線小巴／港鐵巴士／輕鐵／港鐵及 15 個地區篩選，按號碼排序，點擊即開實時班次及推算位置。', en: 'Route Directory filterable by operator and 15 service areas, tap to open live ETAs & inferred positions.' },
+      { type: 'feat', zh: '路線改動：每小時自動比對官方路線清單，記錄 90 日內新增／取消路線，並整合 60 日內政府交通安排公告及運輸署特別交通消息。', en: 'Route Changes: hourly official route-list diff (90-day history) plus 60 days of government transport notices.' },
+      { type: 'feat', zh: '交通月報：運輸署《交通運輸資料月報》圖表化——各營辦商每日乘客量、交通模式佔比、隧道大橋車流、意外走勢、領牌車輛、駕駛考試輪候及歷年指標。', en: 'TD Monthly Digest dashboards: operator patronage, modal split, tunnel flows, accident trend, licensed vehicles, driving-test waits & annual indicators.' },
+      { type: 'feat', zh: '十八區交通民生概覽：各區港鐵站、巴士站數目、相關路線、地標數量、人口／入息／樓價及實時氣溫／AQHI，可直接跳至地圖、該區路線或地標。', en: '18 District profiles with MTR stations, bus stops, routes, landmarks, demographics and live weather/AQHI.' },
+      { type: 'feat', zh: '「點去？」地標交通指南：景點、山峰、大型商場、公立醫院，顯示最近港鐵站及步行時間、450 米內巴士站實時班次，一鍵規劃路線或在地圖定位。', en: '"Get There" landmark guide with nearest MTR walk time, live bus ETAs within 450m and one-tap journey planning.' },
+    ],
+  },
+  {
+    version: 'v5.1.0',
+    date: '2026-12-12',
+    latest: false,
     titleZh: '全面補齊「在途 EnRoute」實時交通脈搏：行駛中巴士架數與推算位置 · 港鐵 10 線列車實況示意圖 · 車站 LED 顯示屏 · 今日出門指數與街燈求助報位',
     titleEn: 'EnRoute-Grade Real-Time Transit Suite · Live Active Bus Counts & Positions · 10-Line MTR Train Schematic · Station LED Board · Commute Score & SOS Lamppost',
     highlightsZh: '全面引入並強化香港實時交通追蹤功能（剔除玩樂／小說）：① 新增「實時交通脈搏中心」，支援自選監察最多 8 條巴士路線，即時顯示各方向行駛中巴士總數、推算班距並同步標示推算位置於地圖；② 新增「港鐵實況」全 10 條港鐵線橫向車站示意圖與實時推算行駛中列車位置及總數；③ 新增「車站顯示屏」高對比全屏 LED 電子報站大牌（自動支援附近 500 米或全港任意車站，每 20 秒刷新）；④ 升級全港路線詳情頁，直接顯示「N 架行駛中（推算）」「實時平均班距」「全程約分鐘」，並於站點列表及地圖走線上實時標示推算車輛位置，附設一鍵「最近站」「加入脈搏」；⑤ 加入實時「今日出門指數 (1–10)」及「求助報位」（自動定位＋查詢路政署官方街燈編號 LAMP_NO 與 999/992 緊急報位）。',
