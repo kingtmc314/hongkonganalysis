@@ -40,6 +40,7 @@ export const CIVIC_DOMAINS = [
       { id: 'guide_changes', zh: '路線改動與交通安排', en: 'Route Changes', subZh: '新增/取消路線・政府公告', subEn: 'New/withdrawn + notices', badge: 'NEW' },
       { id: 'guide_report', zh: '交通月報（運輸署）', en: 'Monthly Transport Digest', subZh: '乘客量・隧道車流・意外', subEn: 'Patronage, tunnels, accidents' },
       { id: 'guide_landmarks', zh: '點去？地標交通指南', en: 'Landmark: Get There', subZh: '最近港鐵・巴士實時・規劃', subEn: 'Nearest MTR & live buses' },
+      { id: 'future_infra_all', zh: '規劃及興建中鐵路／道路', en: 'Planned & U/C Rail & Roads', subZh: '4大分類・44項淺灰虛線圖層', subEn: '4 categories · 44 dashed corridors', badge: '4類' },
     ],
     groups: [
       {
@@ -50,6 +51,17 @@ export const CIVIC_DOMAINS = [
           { key: 'mtr', zh: '港鐵全線', en: 'MTR All Lines', count: '10線 · 97站', dot: '#0075c2', live: true },
           { key: 'light_rail', zh: '新界輕鐵', en: 'Light Rail', count: '11線 · 68站', dot: '#d97706', live: true },
           { key: 'tram', zh: '香港電車', en: 'HK Tramways', count: '6線 · 115站', dot: '#047857' },
+        ],
+      },
+      {
+        id: 'future_infra',
+        zh: '規劃及興建中鐵路與道路（4類・淺灰虛線）',
+        en: 'Planned & Under-Construction Rail & Roads (4)',
+        layers: [
+          { key: 'rail_construction', zh: '興建中鐵路', en: 'Railways Under Construction', count: '6項', dot: '#94a3b8', dashed: true },
+          { key: 'rail_planned', zh: '規劃中鐵路及集體運輸', en: 'Planned Railways & SGMTS', count: '15項', dot: '#aeb7c4', dashed: true },
+          { key: 'road_construction', zh: '興建中道路', en: 'Roads Under Construction', count: '8項', dot: '#9ca3af', dashed: true },
+          { key: 'road_planned', zh: '規劃中道路', en: 'Planned Major Roads', count: '15項', dot: '#b8c0cc', dashed: true },
         ],
       },
       {

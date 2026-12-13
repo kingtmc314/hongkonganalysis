@@ -108,6 +108,7 @@ export default function LeftControlPanel({
   protectedCatFilter,
   setProtectedCatFilter,
   peaksAttractionsData,
+  futureInfraData,
   attractionCatFilter,
   setAttractionCatFilter,
   bbqSitesData,
@@ -157,6 +158,7 @@ export default function LeftControlPanel({
   const [localDomain, setLocalDomain] = useState('transit');
   const [mtrLinesOpen, setMtrLinesOpen] = useState(false);
   const [lrtLinesOpen, setLrtLinesOpen] = useState(false);
+  const [futureOpenCat, setFutureOpenCat] = useState({});
   const [medicalSubTab, setMedicalSubTab] = useState('clinics');
   const [medicalQuery, setMedicalQuery] = useState('');
   const [openSec, setOpenSec] = useState({ geo: false, basemap: false });
@@ -321,6 +323,36 @@ export default function LeftControlPanel({
     scanPois(airportData?.facilities, 'airport', '機場', 'HKIA', 2);
     scanPois(energyStations?.petrol_stations, 'petrol_stations', '油站', 'Fuel', 2);
     scanPois(energyStations?.ev_chargers, 'ev_chargers', 'EV充電', 'EV', 2);
+    if (futureInfraData?.items?.length && q.length >= 2) {
+      const fMeta = {
+        rail_construction: ['興建中鐵路', 'Rail U/C'],
+        rail_planned: ['規劃中鐵路', 'Rail Planned'],
+        road_construction: ['興建中道路', 'Road U/C'],
+        road_planned: ['規劃中道路', 'Road Planned'],
+      };
+      let fCount = 0;
+      for (const fi of futureInfraData.items) {
+        if (fCount >= 5) break;
+        const stTxt = (fi.stations || []).map((st) => `${st.zh} ${st.en}`).join(' ');
+        const hay = `${fi.zh} ${fi.en} ${fi.subTypeZh || ''} ${fi.descZh || ''} ${stTxt}`.toLowerCase();
+        if (hay.includes(q)) {
+          const [tZh, tEn] = fMeta[fi.category] || ['未來基建', 'Future'];
+          results.push({
+            ...fi,
+            name_zh: fi.zh,
+            name_en: fi.en,
+            lat: fi.mid?.[0],
+            lng: fi.mid?.[1],
+            level: 'poi',
+            overlayKey: fi.category,
+            tagZh: tZh,
+            tagEn: tEn,
+            subInfo: fi.targetYear ? (isZh ? `目標 ${fi.targetYear}` : `Target ${fi.targetYear}`) : '',
+          });
+          fCount++;
+        }
+      }
+    }
 
     alsResults.forEach((a) => {
       const dup = results.some(
@@ -350,6 +382,7 @@ export default function LeftControlPanel({
     allSearchableItems,
     eventsData,
     peaksAttractionsData,
+    futureInfraData,
     bbqSitesData,
     protectedAreasGeo,
     cityPlacesData,
@@ -727,7 +760,19 @@ export default function LeftControlPanel({
                       <div key={item.key} className="studio-layer-item">
                         <label className={`studio-switch-row ${checked ? 'is-on' : ''}`}>
                           <span className="studio-switch-left">
-                            <span className="studio-dot" style={{ background: item.dot }} />
+                            {item.dashed ? (
+                              <span
+                                style={{
+                                  width: 16,
+                                  height: 0,
+                                  borderTop: `2.5px dashed ${item.dot}`,
+                                  flexShrink: 0,
+                                  display: 'inline-block',
+                                }}
+                              />
+                            ) : (
+                              <span className="studio-dot" style={{ background: item.dot }} />
+                            )}
                             <span className="studio-switch-name">{isZh ? item.zh : item.en}</span>
                             {item.count && <span className="studio-layer-count num">{item.count}</span>}
                             {item.live && <span className="live-tag">{isZh ? '實時' : 'LIVE'}</span>}
@@ -936,6 +981,71 @@ export default function LeftControlPanel({
                             </div>
                           );
                         })()}
+
+                        {/* Future Railways & Roads (4 Categories) Quick Project List */}
+                        {['rail_construction', 'rail_planned', 'road_construction', 'road_planned'].includes(item.key) &&
+                          overlays[item.key] &&
+                          futureInfraData?.items?.length > 0 && (() => {
+                            const catItems = futureInfraData.items.filter((x) => x.category === item.key);
+                            if (!catItems.length) return null;
+                            const isOpen = !!futureOpenCat[item.key];
+                            return (
+                              <div className="studio-subpanel" style={{ borderColor: '#cbd5e1', background: '#f8fafc' }}>
+                                <button
+                                  type="button"
+                                  className="studio-subpanel-toggle"
+                                  onClick={() => setFutureOpenCat((p) => ({ ...p, [item.key]: !p[item.key] }))}
+                                >
+                                  <span style={{ color: '#475569', fontSize: 11, fontWeight: 700 }}>
+                                    {isZh ? `展開項目清單（${catItems.length}項·點擊定位）` : `Projects (${catItems.length} · tap to locate)`}
+                                  </span>
+                                  {isOpen ? <ChevronUp size={13} color="#64748b" /> : <ChevronDown size={13} color="#64748b" />}
+                                </button>
+                                {isOpen && (
+                                  <div className="studio-subpanel-body" style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                    {catItems.map((proj) => (
+                                      <button
+                                        key={proj.id}
+                                        type="button"
+                                        onClick={() => {
+                                          if (proj.mid) {
+                                            onFocusPoi?.(proj.mid[0], proj.mid[1], proj.category, {
+                                              ...proj,
+                                              name_zh: proj.zh,
+                                              name_en: proj.en,
+                                              overlayKey: proj.category,
+                                            });
+                                            onCloseSidebar?.();
+                                          }
+                                        }}
+                                        style={{
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'space-between',
+                                          gap: 6,
+                                          padding: '5px 7px',
+                                          borderRadius: 7,
+                                          border: '1px solid #e2e8f0',
+                                          background: '#ffffff',
+                                          color: '#1e293b',
+                                          fontSize: 11,
+                                          textAlign: 'left',
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                          {isZh ? proj.zh : proj.en}
+                                        </span>
+                                        <span style={{ fontSize: 10, color: '#64748b', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                                          {proj.targetYear || (proj.lengthKm ? `${proj.lengthKm}km` : '')}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
 
                         {/* Trunk Routes 1-10 Picker */}
                         {item.key === 'trunk_routes' && overlays.trunk_routes && (

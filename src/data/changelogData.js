@@ -1,11 +1,25 @@
-export const APP_VERSION = 'v5.2.0';
-export const APP_RELEASE_DATE = '2026-12-12';
+export const APP_VERSION = 'v5.3.0';
+export const APP_RELEASE_DATE = '2026-12-13';
 
 export const CHANGELOG_RELEASES = [
   {
+    version: 'v5.3.0',
+    date: '2026-12-13',
+    latest: true,
+    titleZh: '新增全港「規劃及興建中鐵路與道路」4 大分類圖層（44 項・淺灰色虛線）',
+    titleEn: 'New 4-Category Planned & Under-Construction Railways & Roads Layers (44 Projects · Light Grey Dashed Lines)',
+    highlightsZh: '根據運輸署《交通運輸年報 2026》、運輸及物流局（2026年11月）、路政署及土木工程拓展署最新資料，全面收錄全港 44 項未通車鐵路、智慧綠色集體運輸及主要道路工程，清楚劃分為 4 個獨立可切換圖層，統一以清晰易讀的淺灰色虛線顯示於地圖：① 興建中鐵路（6 項：古洞站、東涌綫延綫、屯門南延綫、小蠔灣站、洪水橋站、北環綫主綫）；② 規劃中鐵路及集體運輸（15 項：北環綫支綫／東延綫、港深西部鐵路、中鐵綫、將軍澳綫南延綫、新界東北綫、港島西至洪水橋鐵路、白石角站、東九龍／啟德／南港島西／洪水橋／交椅洲綠色集運、尖鼻咀至白泥走廊及北港島綫）；③ 興建中道路（8 項：沙田 T4 主幹路、粉嶺公路古洞段、粉嶺繞道西段、西貢公路二期、荃青交匯處、青山灣段、福亨村路、東涌東 P1 公路）；④ 規劃中道路（15 項：北都公路、十一號幹線／青龍大橋、沙田繞道、港島西至大嶼山東北連接路、屯門繞道、P1 公路、青衣至大嶼山連接路、將軍澳—油塘隧道、元朗公路擴闊、稔灣路／深灣路、荃灣路擴闊、獅子山隧道改善、T6 橋及錦田／林錦公路）。已自動剔除 2026 年已通車的粉嶺繞道東段及中九龍繞道九龍灣段。',
+    highlightsEn: 'Adds all 44 active Hong Kong planned & under-construction railway, SGMTS and major road projects (TD Annual Transport Digest 2026, TLB Nov 2026, HyD & CEDD) cleanly split into 4 independent map overlays rendered as light grey dashed lines: (1) Railways Under Construction (6); (2) Planned Railways & SGMTS (15); (3) Roads Under Construction (8); (4) Planned Major Roads (15). Includes interactive 4-category on-map legend/filter bar, sidebar project quick-jump lists, search indexing, and full 2-stage popups & detail cards.',
+    items: [
+      { type: 'feat', zh: '4 大獨立分類淺灰色虛線圖層：興建中鐵路 (6)、規劃中鐵路及集體運輸 (15)、興建中道路 (8)、規劃中道路 (15)，均配備透明間隙虛線與高辨識度節點標記。', en: '4 independent light grey dashed map layers: Railways U/C (6), Planned Railways & SGMTS (15), Roads U/C (8), and Planned Major Roads (15).' },
+      { type: 'feat', zh: '地圖即時 4 類篩選浮動圖例列與側欄展開清單：開啟任一分類即顯示 4 類快捷切換列，點擊任何走線、擬建車站或側欄項目即定位及顯示長度、預算、動工／目標通車年份與官方專頁。', en: 'On-map 4-category floating legend/toggle bar, collapsible sidebar project lists, full search indexing, and rich 2-stage popups & detail drawers.' },
+      { type: 'data', zh: '同步截至 2026 年 12 月實際進度：北環綫主綫（2025年10月已動工）歸類為興建中鐵路；已於 2026 年通車的粉嶺繞道東段（5月）及中九龍繞道九龍灣段（12月6日）不列入興建中清單。', en: 'Accurate as of Dec 2026: Northern Link Main Line (commenced Oct 2025) listed under construction; Fanling Bypass East (opened May 2026) and Central Kowloon Bypass Kowloon Bay Section (opened Dec 6, 2026) excluded.' },
+    ],
+  },
+  {
     version: 'v5.2.0',
     date: '2026-12-12',
-    latest: true,
+    latest: false,
     titleZh: '全新「交通指南・資料庫」：路線目錄 · 路線改動 · 運輸署交通月報 · 十八區交通民生概覽 · 「點去？」地標交通指南',
     titleEn: 'New Transit Guide: Route Directory · Route Changes · TD Monthly Digest · 18 District Profiles · Landmark "Get There" Guide',
     highlightsZh: '補齊 EnRoute 其餘參考頁面並全部改用官方開放數據：① 路線目錄按營辦商及 15 個地區瀏覽全港 2,296 個路線方向；② 路線改動每小時比對九巴／城巴官方路線清單，自動記錄新增／取消路線，並收集政府新聞公報及運輸署特別交通消息；③ 交通月報直接讀取運輸署 DATA.GOV.HK CSV，圖表化各營辦商每日乘客量（按年變幅）、16 條隧道大橋車流、交通意外、領牌車輛及駕駛考試輪候；④ 十八區交通民生概覽（港鐵站、巴士站、路線、地標、實時天氣／AQHI）；⑤「點去？」近 500 個地標景點、商場、醫院，顯示最近港鐵站步行時間、附近巴士站實時班次及一鍵規劃路線。',

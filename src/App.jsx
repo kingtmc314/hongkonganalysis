@@ -122,6 +122,10 @@ export default function App() {
     live_wind_field: false,
     live_weather_radar: false,
     bbq_sites: false,
+    rail_construction: false,
+    rail_planned: false,
+    road_construction: false,
+    road_planned: false,
   });
 
   const [cityPlacesData, setCityPlacesData] = useState({
@@ -155,6 +159,7 @@ export default function App() {
   const [protectedAreasGeo, setProtectedAreasGeo] = useState(null);
   const [protectedCatFilter, setProtectedCatFilter] = useState('all');
   const [peaksAttractionsData, setPeaksAttractionsData] = useState(null);
+  const [futureInfraData, setFutureInfraData] = useState(null);
   const [attractionCatFilter, setAttractionCatFilter] = useState('all');
   const [bbqSitesData, setBbqSitesData] = useState(null);
   const [bbqCatFilter, setBbqCatFilter] = useState('all');
@@ -479,10 +484,12 @@ export default function App() {
       fetch('./data/hk-protected-areas.geojson?v=1').then((r) => r.json()),
       fetch('./data/hk-peaks-attractions.json?v=1').then((r) => r.json()),
       fetch('./data/hk-bbq-sites.json?v=1').then((r) => r.json()),
-    ]).then(([paRes, pkRes, bbqRes]) => {
+      fetch('./data/hk-future-infra.json?v=1').then((r) => r.json()),
+    ]).then(([paRes, pkRes, bbqRes, fiRes]) => {
       if (paRes.status === 'fulfilled') setProtectedAreasGeo(paRes.value);
       if (pkRes.status === 'fulfilled') setPeaksAttractionsData(pkRes.value);
       if (bbqRes.status === 'fulfilled') setBbqSitesData(bbqRes.value);
+      if (fiRes.status === 'fulfilled') setFutureInfraData(fiRes.value);
     });
   }, []);
 
@@ -1275,6 +1282,17 @@ export default function App() {
         case 'guide_landmarks':
           handleOpenGuideDrawer('landmarks');
           break;
+        case 'future_infra_all':
+          closeAllDrawers();
+          setOverlays((prev) => ({
+            ...prev,
+            rail_construction: true,
+            rail_planned: true,
+            road_construction: true,
+            road_planned: true,
+          }));
+          setFlyTarget({ center: [22.36, 114.11], zoom: 11, ts: Date.now() });
+          break;
         case 'route':
           handleOpenRouteSearch();
           break;
@@ -1367,6 +1385,7 @@ export default function App() {
       handleOpenEventsDrawer,
       handleOpenRunningDrawer,
       handleOpenAtlasDrawer,
+      closeAllDrawers,
     ]
   );
 
@@ -1637,6 +1656,7 @@ export default function App() {
             protectedCatFilter={protectedCatFilter}
             setProtectedCatFilter={setProtectedCatFilter}
             peaksAttractionsData={peaksAttractionsData}
+            futureInfraData={futureInfraData}
             attractionCatFilter={attractionCatFilter}
             setAttractionCatFilter={setAttractionCatFilter}
             bbqSitesData={bbqSitesData}
@@ -1722,6 +1742,7 @@ export default function App() {
             protectedAreasGeo={protectedAreasGeo}
             protectedCatFilter={protectedCatFilter}
             peaksAttractionsData={peaksAttractionsData}
+            futureInfraData={futureInfraData}
             attractionCatFilter={attractionCatFilter}
             bbqSitesData={bbqSitesData}
             bbqCatFilter={bbqCatFilter}

@@ -556,10 +556,22 @@ export default function CivicHubView({
                                     }
                                     onClick={() => toggleLayer(layer.key)}
                                   >
-                                    <span
-                                      className="civic-layer-dot"
-                                      style={{ background: layer.dot }}
-                                    />
+                                    {layer.dashed ? (
+                                      <span
+                                        style={{
+                                          width: 14,
+                                          height: 0,
+                                          borderTop: `2.5px dashed ${layer.dot}`,
+                                          flexShrink: 0,
+                                          display: 'inline-block',
+                                        }}
+                                      />
+                                    ) : (
+                                      <span
+                                        className="civic-layer-dot"
+                                        style={{ background: layer.dot }}
+                                      />
+                                    )}
                                     <span className="civic-layer-chip-name">
                                       {isZh ? layer.zh : layer.en}
                                     </span>

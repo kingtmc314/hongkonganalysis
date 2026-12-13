@@ -118,6 +118,10 @@ export const CATEGORY_META = {
   hk_peaks: { emoji: '⛰️', zh: '香港山峰', en: 'HK Mountain Peak', color: '#ea580c' },
   hk_attractions: { emoji: '🌟', zh: '香港特色景點', en: 'HK Featured Attraction', color: '#2563eb' },
   bbq_sites: { emoji: '🔥', zh: '香港燒烤場（實時開放狀況）', en: 'HK BBQ Site (Live Status)', color: '#ea580c' },
+  rail_construction: { emoji: '🚇', zh: '興建中鐵路', en: 'Railway Under Construction', color: '#64748b' },
+  rail_planned: { emoji: '🚈', zh: '規劃中鐵路及集體運輸', en: 'Planned Railway / SGMTS', color: '#94a3b8' },
+  road_construction: { emoji: '🚧', zh: '興建中道路', en: 'Road Under Construction', color: '#6b7280' },
+  road_planned: { emoji: '🛣️', zh: '規劃中道路', en: 'Planned Major Road', color: '#9ca3af' },
   live_vehicles: { emoji: '🚌', zh: '實時行駛班次詳情', en: 'Live Transit Trip Detail', color: '#4f46e5' },
 };
 
@@ -346,6 +350,10 @@ export default function PoiDetailDrawer({
         'hk_peaks',
         'hk_attractions',
         'bbq_sites',
+        'rail_construction',
+        'rail_planned',
+        'road_construction',
+        'road_planned',
       ].includes(key)
     ) {
       return null;
@@ -1163,6 +1171,111 @@ export default function PoiDetailDrawer({
                   {isZh ? `尚有 ${hostedEvents.length - 6} 項未來活動，請於頂部「🎪 盛事活動」查看全部` : `+${hostedEvents.length - 6} more upcoming events in Major Events drawer`}
                 </div>
               )}
+            </div>
+          );
+        })()}
+
+        {/* 0D-2. PLANNED & UNDER-CONSTRUCTION RAILWAYS AND MAJOR ROADS (4 CATEGORIES) */}
+        {['rail_construction', 'rail_planned', 'road_construction', 'road_planned'].includes(key) && (() => {
+          const isConst = key.endsWith('_construction');
+          const isRail = key.startsWith('rail_');
+          const catLabel = isZh
+            ? (isRail ? (isConst ? '興建中鐵路' : '規劃中鐵路及集體運輸') : (isConst ? '興建中道路' : '規劃中道路'))
+            : (isRail ? (isConst ? 'Railway Under Construction' : 'Planned Railway / SGMTS') : (isConst ? 'Road Under Construction' : 'Planned Major Road'));
+          const lenText =
+            poi.lengthKm == null
+              ? (isZh ? '單站／點狀工程' : 'Station / Node')
+              : typeof poi.lengthKm === 'number'
+              ? `${poi.lengthKm} km`
+              : poi.lengthKm;
+          return (
+            <div className="stat-card" style={{ borderColor: '#cbd5e1', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: isConst ? '#475569' : '#94a3b8', color: '#ffffff' }}>
+                  <span style={{ width: 12, height: 0, borderTop: '2px dashed #ffffff', display: 'inline-block' }} />
+                  {catLabel}
+                </span>
+                {(poi.subTypeZh || poi.subTypeEn) && (
+                  <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#e2e8f0', color: '#334155' }}>
+                    {isZh ? poi.subTypeZh : poi.subTypeEn}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px' }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>{isZh ? '項目長度' : 'Length'}</div>
+                  <div className="num" style={{ fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginTop: 1 }}>{lenText}</div>
+                </div>
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px' }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>{isZh ? '目標通車／完工' : 'Target Opening'}</div>
+                  <div className="num" style={{ fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginTop: 1 }}>{poi.targetYear || (isZh ? '規劃中' : 'TBD')}</div>
+                </div>
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px' }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>{isZh ? '動工／最新階段' : 'Start / Stage'}</div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', marginTop: 1 }}>{poi.startYear || '—'}</div>
+                </div>
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '7px 9px' }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>{isZh ? '核准預算 / 負責機構' : 'Budget / Agency'}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginTop: 1 }}>
+                    {poi.costB != null ? `HK$${poi.costB}B · ` : ''}
+                    {isZh ? poi.agencyZh : poi.agencyEn}
+                  </div>
+                </div>
+              </div>
+
+              {(poi.descZh || poi.descEn) && (
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '8px 10px', fontSize: 12, lineHeight: 1.55, color: '#1e293b' }}>
+                  {isZh ? poi.descZh : poi.descEn}
+                </div>
+              )}
+
+              {poi.stations?.length > 0 && (
+                <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '8px 10px' }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#334155', marginBottom: 6 }}>
+                    {isZh ? `沿線擬建／興建車站與主要節點 (${poi.stations.length})` : `Key Planned / U/C Stations & Nodes (${poi.stations.length})`}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {poi.stations.map((stn, idx) => (
+                      <span
+                        key={`${stn.zh}-${idx}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          padding: '3px 8px',
+                          borderRadius: 999,
+                          border: `1.5px dashed ${stn.interchange ? '#64748b' : '#94a3b8'}`,
+                          background: '#f8fafc',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: '#1e293b',
+                        }}
+                      >
+                        {isZh ? stn.zh : stn.en}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 10, color: '#64748b' }}>
+                  {isZh ? '來源：運輸署《交通運輸年報2026》/ 運物局 / 路政署 / 土拓署' : 'Source: TD ATD 2026 / TLB / HyD / CEDD'}
+                </span>
+                {poi.url && (
+                  <a
+                    href={poi.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-sm"
+                    style={{ fontSize: 11, textDecoration: 'none' }}
+                  >
+                    <ExternalLink size={12} />
+                    <span>{isZh ? '官方專頁' : 'Official Page'}</span>
+                  </a>
+                )}
+              </div>
             </div>
           );
         })()}

@@ -257,6 +257,7 @@ export default function HKMapCanvas({
   protectedAreasGeo,
   protectedCatFilter,
   peaksAttractionsData,
+  futureInfraData,
   attractionCatFilter,
   bbqSitesData,
   bbqCatFilter,
@@ -363,6 +364,7 @@ export default function HKMapCanvas({
   const cctvLayerRef = useRef(null);
   const extraPoiLayerRef = useRef(null);
   const trunkLayerRef = useRef(null);
+  const futureInfraLayerRef = useRef(null);
   const airportLayerRef = useRef(null);
   const borderLayerRef = useRef(null);
   const canvasRendererRef = useRef(null);
@@ -2927,6 +2929,225 @@ export default function HKMapCanvas({
     group.addTo(map);
     trunkLayerRef.current = group;
   }, [overlays.trunk_routes, trunkRoutes, selectedTrunkNums, trunkColorMode, liveTrafficAvgKmh, isZh]);
+
+  // Render Planned & Under-Construction Railways and Roads (4 Categories — Light Grey Dashed Lines 淺灰色虛線)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (futureInfraLayerRef.current) {
+      map.removeLayer(futureInfraLayerRef.current);
+      futureInfraLayerRef.current = null;
+    }
+    const anyOn =
+      overlays.rail_construction ||
+      overlays.rail_planned ||
+      overlays.road_construction ||
+      overlays.road_planned;
+    if (!anyOn || !futureInfraData?.items?.length) return;
+
+    const CAT_STYLE = {
+      rail_construction: {
+        color: '#94a3b8',
+        hoverColor: '#64748b',
+        weight: 4.5,
+        dashArray: '10 6',
+        lineCap: 'round',
+        zh: '興建中鐵路',
+        en: 'Railway Under Construction',
+        shortZh: '興建中鐵路',
+        icon: '🚇',
+        badgeBg: '#64748b',
+      },
+      rail_planned: {
+        color: '#aeb7c4',
+        hoverColor: '#64748b',
+        weight: 3.6,
+        dashArray: '5 6',
+        lineCap: 'round',
+        zh: '規劃中鐵路及集體運輸',
+        en: 'Planned Railway / SGMTS',
+        shortZh: '規劃中鐵路',
+        icon: '🚈',
+        badgeBg: '#94a3b8',
+      },
+      road_construction: {
+        color: '#9ca3af',
+        hoverColor: '#6b7280',
+        weight: 4.5,
+        dashArray: '14 6',
+        lineCap: 'butt',
+        zh: '興建中道路',
+        en: 'Road Under Construction',
+        shortZh: '興建中道路',
+        icon: '🚧',
+        badgeBg: '#6b7280',
+      },
+      road_planned: {
+        color: '#b8c0cc',
+        hoverColor: '#6b7280',
+        weight: 3.6,
+        dashArray: '4 6',
+        lineCap: 'butt',
+        zh: '規劃中道路',
+        en: 'Planned Major Road',
+        shortZh: '規劃中道路',
+        icon: '🛣️',
+        badgeBg: '#9ca3af',
+      },
+    };
+
+    const group = L.layerGroup();
+
+    futureInfraData.items.forEach((item) => {
+      if (!overlays[item.category]) return;
+      const st = CAT_STYLE[item.category];
+      if (!st || !item.corridors?.length) return;
+
+      const title = isZh ? item.zh : item.en;
+      const subType = isZh ? item.subTypeZh : item.subTypeEn;
+      const lenStr =
+        item.lengthKm == null
+          ? ''
+          : typeof item.lengthKm === 'number'
+          ? `${item.lengthKm} km`
+          : item.lengthKm;
+      const costStr = item.costB != null ? `HK$${item.costB}B` : '';
+      const timeParts = [
+        item.startYear ? (isZh ? `動工/階段：${item.startYear}` : `Start: ${item.startYear}`) : '',
+        item.targetYear ? (isZh ? `目標通車：${item.targetYear}` : `Target: ${item.targetYear}`) : '',
+      ].filter(Boolean);
+      const stnListHtml = item.stations?.length
+        ? `<div style="font-size:10.5px;color:#475569;margin-top:4px"><strong>${isZh ? '主要車站／節點：' : 'Key Stations/Nodes: '}</strong>${item.stations
+            .map((x) => (isZh ? x.zh : x.en))
+            .join(' · ')}</div>`
+        : '';
+
+      const popupHtml =
+        `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">` +
+        `<span style="background:${st.badgeBg};color:#fff;padding:1px 7px;border-radius:999px;font-weight:800;font-size:10px">${st.icon} ${isZh ? st.zh : st.en}</span>` +
+        `<span style="font-size:10px;color:#64748b;font-weight:700">${subType || ''}</span></div>` +
+        `<div style="font-weight:800;font-size:13px;color:#0f172a;margin-top:4px">${title}</div>` +
+        `<div style="font-size:11px;color:#334155;margin-top:3px;line-height:1.45">${isZh ? item.descZh : item.descEn}</div>` +
+        `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;font-size:10.5px;color:#475569;font-weight:600">` +
+        (lenStr ? `<span>📏 ${lenStr}</span>` : '') +
+        (costStr ? `<span>💰 ${costStr}</span>` : '') +
+        (timeParts.length ? `<span>🗓️ ${timeParts.join(' · ')}</span>` : '') +
+        `</div>` +
+        stnListHtml +
+        `<div style="font-size:10px;color:#94a3b8;margin-top:4px">${isZh ? `負責機構：${item.agencyZh}` : `Agency: ${item.agencyEn}`}</div>`;
+
+      const selectFuturePoi = (e, focusLatLng) => {
+        if (e) L.DomEvent.stopPropagation(e);
+        const pt = focusLatLng || item.mid || item.corridors[0]?.[0];
+        onSelectPoiRef.current?.({
+          ...item,
+          zh: item.zh,
+          en: item.en,
+          name_zh: item.zh,
+          name_en: item.en,
+          desc_zh: item.descZh,
+          desc_en: item.descEn,
+          lat: pt?.[0],
+          lng: pt?.[1],
+          overlayKey: item.category,
+        });
+      };
+
+      const drawnLines = [];
+      item.corridors.forEach((coords) => {
+        if (!coords || coords.length < 2) return;
+        // Matching dashed white halo so gaps stay transparent and light grey stays legible on all basemaps
+        L.polyline(coords, {
+          pane: 'mtrTrackPane',
+          color: '#ffffff',
+          weight: st.weight + 2.4,
+          opacity: 0.78,
+          dashArray: st.dashArray,
+          lineCap: st.lineCap,
+          interactive: false,
+        }).addTo(group);
+
+        const core = L.polyline(coords, {
+          pane: 'mtrTrackPane',
+          color: st.color,
+          weight: st.weight,
+          opacity: 0.94,
+          dashArray: st.dashArray,
+          lineCap: st.lineCap,
+        });
+        drawnLines.push(core);
+        core.addTo(group);
+
+        // Wide invisible hit-target makes clicking dashed corridors effortless on mobile & desktop
+        const hit = L.polyline(coords, {
+          pane: 'mtrTrackPane',
+          color: '#000000',
+          weight: 14,
+          opacity: 0,
+        });
+        hit.bindTooltip(`${st.icon} ${isZh ? st.shortZh : st.en} · ${title}`, {
+          sticky: true,
+          direction: 'top',
+          opacity: 0.94,
+        });
+        hit.bindPopup(popupHtml, { maxWidth: 310, autoPanPaddingTopLeft: [20, 118] });
+        hit.on('mouseover', () => {
+          drawnLines.forEach((l) => l.setStyle({ color: st.hoverColor, weight: st.weight + 1.5, opacity: 1 }));
+        });
+        hit.on('mouseout', () => {
+          drawnLines.forEach((l) => l.setStyle({ color: st.color, weight: st.weight, opacity: 0.94 }));
+        });
+        hit.on('click', (ev) => selectFuturePoi(ev, ev.latlng ? [ev.latlng.lat, ev.latlng.lng] : item.mid));
+        hit.addTo(group);
+      });
+
+      // Midpoint compact icon badge
+      if (item.mid) {
+        const isConst = item.category.endsWith('_construction');
+        const midIcon = L.divIcon({
+          className: 'hk-compact-divicon',
+          html: `<div class="hk-future-pin ${isConst ? 'is-uc' : 'is-plan'}" title="${title}"><span>${st.icon}</span></div>`,
+          iconSize: [0, 0],
+        });
+        L.marker(item.mid, { icon: midIcon, pane: 'mtrStationPane' })
+          .bindTooltip(`${isZh ? st.shortZh : st.en}：${title}`, { direction: 'top', offset: [0, -10] })
+          .bindPopup(popupHtml, { maxWidth: 310, autoPanPaddingTopLeft: [20, 118] })
+          .on('click', (ev) => selectFuturePoi(ev, item.mid))
+          .addTo(group);
+      }
+
+      // Future stations / key interchange nodes (hollow light-grey dashed/solid rings)
+      (item.stations || []).forEach((stn) => {
+        if (!Number.isFinite(stn.lat) || !Number.isFinite(stn.lng)) return;
+        const stnName = isZh ? stn.zh : stn.en;
+        const stnIcon = L.divIcon({
+          className: 'hk-compact-divicon',
+          html: `<div class="hk-future-stn-dot${stn.interchange ? ' interchange' : ''}" style="border-color:${st.color}"></div>`,
+          iconSize: [0, 0],
+        });
+        const stnPopup =
+          `<div style="font-size:10px;font-weight:800;color:${st.badgeBg}">${st.icon} ${isZh ? st.zh : st.en} · ${title}</div>` +
+          `<div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:2px">${stnName}</div>` +
+          (item.targetYear ? `<div style="font-size:11px;color:#475569;margin-top:3px">🗓️ ${isZh ? `目標：${item.targetYear}` : `Target: ${item.targetYear}`}</div>` : '') +
+          `<div style="font-size:10.5px;color:#64748b;margin-top:3px">${isZh ? item.descZh : item.descEn}</div>`;
+        L.marker([stn.lat, stn.lng], { icon: stnIcon, pane: 'mtrStationPane' })
+          .bindTooltip(`${stnName} (${title})`, { direction: 'top', offset: [0, -7] })
+          .bindPopup(stnPopup, { maxWidth: 290, autoPanPaddingTopLeft: [20, 118] })
+          .on('click', (ev) => selectFuturePoi(ev, [stn.lat, stn.lng]))
+          .addTo(group);
+      });
+    });
+
+    group.addTo(map);
+    futureInfraLayerRef.current = group;
+  }, [
+    overlays.rail_construction,
+    overlays.rail_planned,
+    overlays.road_construction,
+    overlays.road_planned,
+    futureInfraData,
+    isZh,
+  ]);
 
   // Render HKIA Hong Kong International Airport Facilities (13 Points — Diamond Aviation Pins)
   useEffect(() => {
@@ -5727,6 +5948,31 @@ export default function HKMapCanvas({
         </button>
 
         <button
+          id="btn-quick-future-infra"
+          className={`btn btn-sm hud-card desktop-only-tool ${
+            overlays.rail_construction || overlays.rail_planned || overlays.road_construction || overlays.road_planned
+              ? 'btn-active'
+              : ''
+          }`}
+          onClick={() =>
+            setOverlays((p) => {
+              const any = p.rail_construction || p.rail_planned || p.road_construction || p.road_planned;
+              return {
+                ...p,
+                rail_construction: !any,
+                rail_planned: !any,
+                road_construction: !any,
+                road_planned: !any,
+              };
+            })
+          }
+          title={isZh ? '顯示/隱藏 4 類規劃及興建中鐵路與道路（淺灰色虛線）' : 'Toggle 4 categories of planned & under-construction railways & roads'}
+        >
+          <span style={{ width: 14, height: 0, borderTop: '2.5px dashed #94a3b8', display: 'inline-block' }} />
+          <span>{isZh ? '規劃路網' : 'Future Net'}</span>
+        </button>
+
+        <button
           id="btn-reset-map"
           className="btn btn-sm hud-card"
           onClick={handleResetView}
@@ -5816,6 +6062,57 @@ export default function HKMapCanvas({
                 {trunkColorMode === 'route' ? (isZh ? '🎨10色' : '🎨10c') : (isZh ? '🚦車速' : '🚦Spd')}
               </button>
             </div>
+        </div>
+      )}
+
+      {/* Floating On-Map 4-Category Future Railway & Road Selector / Legend Bar */}
+      {(overlays.rail_construction || overlays.rail_planned || overlays.road_construction || overlays.road_planned) && (
+        <div className="map-selector-stack" style={overlays.trunk_routes ? { top: 96 } : undefined}>
+          <div className="trunk-selector-bar hud-card future-infra-bar">
+            <span style={{ fontSize: 11, fontWeight: 800, color: '#334155', whiteSpace: 'nowrap' }}>
+              {isZh ? '未來路網 (4類)：' : 'Future Net (4):'}
+            </span>
+            {[
+              { key: 'rail_construction', icon: '🚇', zh: '興建中鐵路', en: 'Rail U/C', dash: '#94a3b8', cnt: futureInfraData?.counts?.rail_construction ?? 6 },
+              { key: 'rail_planned', icon: '🚈', zh: '規劃中鐵路', en: 'Rail Plan', dash: '#aeb7c4', cnt: futureInfraData?.counts?.rail_planned ?? 15 },
+              { key: 'road_construction', icon: '🚧', zh: '興建中道路', en: 'Road U/C', dash: '#9ca3af', cnt: futureInfraData?.counts?.road_construction ?? 8 },
+              { key: 'road_planned', icon: '🛣️', zh: '規劃中道路', en: 'Road Plan', dash: '#b8c0cc', cnt: futureInfraData?.counts?.road_planned ?? 15 },
+            ].map((c) => {
+              const on = !!overlays[c.key];
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  className={`future-cat-chip ${on ? 'active' : ''}`}
+                  onClick={() => setOverlays((p) => ({ ...p, [c.key]: !p[c.key] }))}
+                >
+                  <span style={{ width: 13, height: 0, borderTop: `2.5px dashed ${on ? '#ffffff' : c.dash}`, display: 'inline-block' }} />
+                  <span>{c.icon} {isZh ? c.zh : c.en}</span>
+                  <span className="num" style={{ opacity: 0.8, fontSize: 9.5 }}>{c.cnt}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="future-cat-chip"
+              onClick={() =>
+                setOverlays((p) => {
+                  const allOn = p.rail_construction && p.rail_planned && p.road_construction && p.road_planned;
+                  return {
+                    ...p,
+                    rail_construction: !allOn,
+                    rail_planned: !allOn,
+                    road_construction: !allOn,
+                    road_planned: !allOn,
+                  };
+                })
+              }
+            >
+              {overlays.rail_construction && overlays.rail_planned && overlays.road_construction && overlays.road_planned
+                ? (isZh ? '全關' : 'Hide')
+                : (isZh ? '全選4類' : 'All 4')}
+            </button>
+          </div>
         </div>
       )}
 
