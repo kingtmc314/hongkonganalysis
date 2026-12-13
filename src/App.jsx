@@ -484,7 +484,7 @@ export default function App() {
       fetch('./data/hk-protected-areas.geojson?v=1').then((r) => r.json()),
       fetch('./data/hk-peaks-attractions.json?v=1').then((r) => r.json()),
       fetch('./data/hk-bbq-sites.json?v=1').then((r) => r.json()),
-      fetch('./data/hk-future-infra.json?v=1').then((r) => r.json()),
+      fetch('./data/hk-future-infra.json?v=2').then((r) => r.json()),
     ]).then(([paRes, pkRes, bbqRes, fiRes]) => {
       if (paRes.status === 'fulfilled') setProtectedAreasGeo(paRes.value);
       if (pkRes.status === 'fulfilled') setPeaksAttractionsData(pkRes.value);

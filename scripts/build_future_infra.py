@@ -183,8 +183,9 @@ def build_items():
     items.append({
         "id": "rc-tuen-mun-south",
         "category": "rail_construction",
-        "zh": "屯門南延綫",
-        "en": "Tuen Mun South Extension",
+        "zh": "屯門南延綫（第16區・屯門南）",
+        "en": "Tuen Mun South Extension (A16 & Tuen Mun South)",
+        "aliases": ["屯門南線", "屯門南延線", "屯門南", "第16區站"],
         "subTypeZh": "重鐵高架延綫",
         "subTypeEn": "Heavy Rail Extension",
         "lengthKm": 2.4,
@@ -193,7 +194,7 @@ def build_items():
         "targetYear": "2030",
         "agencyZh": "港鐵公司",
         "agencyEn": "MTR Corp",
-        "descZh": "由屯馬綫屯門站沿屯門河向南伸延約2.4公里，增設「第16區站」（近屯門泳池）及「屯門南站」（近屯門碼頭）兩個高架車站。",
+        "descZh": "由屯馬綫屯門站沿屯門河跨河高架橋向南伸延約2.4公里，經湖山遊樂場及湖景路，增設「第16區站」（原屯門泳池用地，已展開主體結構工程）及「屯門南站」（近屯門碼頭，兆禧橋已於2026年6月重置重開）。",
         "descEn": "2.4 km southern viaduct extension of the Tuen Ma Line from Tuen Mun Station along Tuen Mun River with two new stations at Area 16 and Tuen Mun South (near Ferry Pier).",
         "corridors": [
             catmull_rom([
@@ -292,8 +293,67 @@ def build_items():
         "url": "https://mtrnorthernlink.hk/",
     })
 
+    items.append({
+        "id": "rc-hk-overrun-tunnel",
+        "category": "rail_construction",
+        "zh": "機場鐵路掉頭隧道延展段（香港站掉車隧道）",
+        "en": "Airport Railway Extended Overrun Tunnel (HK Station)",
+        "aliases": ["香港站掉車隧道", "掉頭隧道", "東涌線掉車隧道"],
+        "subTypeZh": "興建中地下鐵路隧道",
+        "subTypeEn": "Underground Overrun Tunnel",
+        "lengthKm": 0.46,
+        "costB": None,
+        "startYear": "2023",
+        "targetYear": "2032",
+        "agencyZh": "港鐵公司",
+        "agencyEn": "MTR Corp",
+        "descZh": "於中環香港站東面龍和道地底建造長約460米地下掉頭隧道，讓東涌綫及機場快綫列車更頻密轉換路軌掉頭，全面釋放載客量。",
+        "descEn": "460 m underground overrun tunnel under Lung Wo Road east of Hong Kong Station enabling higher train frequencies for Tung Chung Line & Airport Express (target 2032).",
+        "corridors": [
+            catmull_rom([
+                [22.2849, 114.1583],  # Hong Kong Station east end
+                [22.2836, 114.1610],  # Lung Wo Road underground
+                [22.2824, 114.1636],  # Near Tamar
+            ], 5),
+        ],
+        "stations": [
+            {"zh": "香港站掉車隧道（龍和道地底）", "en": "HK Station Overrun Tunnel", "lat": 22.2836, "lng": 114.1610},
+        ],
+        "url": "https://www.legco.gov.hk/yr2026/chinese/panels/tp/tp_rsc/papers/tp_rsc20261030cb3-1239-3-c.pdf",
+    })
+
+    items.append({
+        "id": "rc-airportcity-link-p1",
+        "category": "rail_construction",
+        "zh": "機場「航天走廊」自動駕駛運輸系統（一期）",
+        "en": "HKIA Airportcity Link Autonomous Transit (Phase 1)",
+        "aliases": ["航天走廊", "機場無人駕駛", "港珠澳大橋航天城"],
+        "subTypeZh": "興建中自動駕駛集體運輸",
+        "subTypeEn": "Autonomous Transit Bridge",
+        "lengthKm": 1.5,
+        "costB": None,
+        "startYear": "2022",
+        "targetYear": "2026年底/2027初",
+        "agencyZh": "香港機場管理局",
+        "agencyEn": "Airport Authority HK",
+        "descZh": "專屬橋樑自動駕駛運輸系統，約3分鐘直達港珠澳大橋香港口岸人工島與機場 SKYTOPIA 航天城／亞洲國際博覽館。",
+        "descEn": "Dedicated autonomous mass transit bridge linking HZMB Hong Kong Port directly with SKYCITY / AsiaWorld-Expo in ~3 minutes.",
+        "corridors": [
+            catmull_rom([
+                [22.3168, 113.9498],  # HZMB HK Port Island
+                [22.3175, 113.9448],  # Dedicated bridge
+                [22.3186, 113.9398],  # SKYCITY / 11 SKIES / AWE
+            ], 5),
+        ],
+        "stations": [
+            {"zh": "港珠澳大橋香港口岸站", "en": "HZMB HK Port", "lat": 22.3168, "lng": 113.9498},
+            {"zh": "航天城站 (SKYTOPIA)", "en": "SKYCITY / SKYTOPIA", "lat": 22.3186, "lng": 113.9398},
+        ],
+        "url": "https://www.hongkongairport.com/",
+    })
+
     # =========================================================================
-    # CATEGORY 2: rail_planned — 規劃中鐵路及集體運輸 (15 items)
+    # CATEGORY 2: rail_planned — 規劃中鐵路及集體運輸 (18 items)
     # =========================================================================
     items.append({
         "id": "rp-nol-spur",
@@ -798,8 +858,93 @@ def build_items():
         "url": "https://www.tlb.gov.hk/tc/publications/transport/publications/rds.html",
     })
 
+    items.append({
+        "id": "rp-hswrl-south-ext",
+        "category": "rail_planned",
+        "zh": "港深西部鐵路南延段（洪水橋至香港國際機場）",
+        "en": "HSWRL Southern Extension (Hung Shui Kiu – HKIA Air-Rail)",
+        "aliases": ["港深西部鐵路南延", "空鐵聯運", "洪水橋機場鐵路"],
+        "subTypeZh": "《運輸策略藍圖》八縱八橫規劃",
+        "subTypeEn": "2026 Blueprint Air-Rail Link",
+        "lengthKm": 16.0,
+        "costB": None,
+        "startYear": "2027提出初步方案",
+        "targetYear": "長遠規劃",
+        "agencyZh": "運輸及物流局",
+        "agencyEn": "TLB",
+        "descZh": "2026年《運輸策略藍圖》提出「八縱八橫」重要一縱，將港深西部鐵路由洪水橋向南延伸至香港國際機場（途經屯門西），實現北都與前海「空鐵聯運」。",
+        "descEn": "Proposed in the Feb 2026 Transport Strategy Blueprint (preliminary plan in 2027) extending HSWRL south from Hung Shui Kiu to HKIA for Greater Bay Area air-rail connectivity.",
+        "corridors": [
+            catmull_rom([
+                [22.43357, 113.98934],  # Hung Shui Kiu
+                [22.4030, 113.9620],    # Tuen Mun West
+                [22.3710, 113.9515],    # Pillar Point / Coast
+                [22.3400, 113.9410],    # Under Urmston Road
+                [22.3155, 113.9365],    # HKIA / SKYTOPIA
+            ], 6),
+        ],
+        "stations": [
+            {"zh": "香港國際機場接駁站（構思）", "en": "HKIA Air-Rail Hub (Concept)", "lat": 22.3155, "lng": 113.9365},
+        ],
+        "url": "https://www.legco.gov.hk/yr2026/chinese/panels/tp/papers/tp20260211cb3-89-4-c.pdf",
+    })
+
+    items.append({
+        "id": "rp-airportcity-link-p2",
+        "category": "rail_planned",
+        "zh": "航天走廊延伸段（航天城至東涌市中心）",
+        "en": "Airportcity Link Phase 2 (SKYCITY – Tung Chung)",
+        "aliases": ["航天走廊二期", "機場無人駕駛東涌"],
+        "subTypeZh": "規劃中自動駕駛集體運輸",
+        "subTypeEn": "Autonomous Transit Extension",
+        "lengthKm": 3.8,
+        "costB": None,
+        "startYear": "規劃及設計中",
+        "targetYear": "2028",
+        "agencyZh": "香港機場管理局",
+        "agencyEn": "Airport Authority HK",
+        "descZh": "機管局「航天走廊」第二期延伸，把自動駕駛運輸系統由航天城／港珠澳大橋口岸進一步沿東涌北延伸至東涌市中心，預計2028年通車。",
+        "descEn": "Phase 2 extension of HKIA's Airportcity Link autonomous transit system from SKYCITY / HZMB Port south to Tung Chung Town Centre (target 2028).",
+        "corridors": [
+            catmull_rom([
+                [22.3186, 113.9398],   # SKYCITY
+                [22.3105, 113.9438],
+                [22.3005, 113.9455],   # Tung Chung North waterfront
+                [22.28924, 113.94137], # Tung Chung Town Centre
+            ], 5),
+        ],
+        "stations": [
+            {"zh": "東涌北站（規劃）", "en": "Tung Chung North (Planned)", "lat": 22.3005, "lng": 113.9455},
+        ],
+        "url": "https://www.hongkongairport.com/",
+    })
+
+    lws_clip = load_mtr_track_clip("EAL", [22.5210, 114.1190], radius_km=0.9)
+    items.append({
+        "id": "rp-lo-wu-south",
+        "category": "rail_planned",
+        "zh": "東鐵綫羅湖南站（規劃研究中）",
+        "en": "East Rail Line — Lo Wu South Station (Under Study)",
+        "aliases": ["羅湖南站", "羅湖南"],
+        "subTypeZh": "規劃研究中新增車站",
+        "subTypeEn": "Infill Station Under Study",
+        "lengthKm": None,
+        "costB": None,
+        "startYear": "規劃研究中",
+        "targetYear": "配合新界北新市鎮",
+        "agencyZh": "發展局 / 運輸及物流局",
+        "agencyEn": "DEVB / TLB",
+        "descZh": "納入新界北新市鎮及文錦渡規劃研究，擬於東鐵綫上水站與羅湖站之間增設羅湖南站，接駁未來北環綫東延綫。",
+        "descEn": "Proposed infill station on the East Rail Line between Sheung Shui and Lo Wu under the New Territories North New Town planning study, linking with NOL Eastern Extension.",
+        "corridors": [lws_clip or [[22.5130, 114.1225], [22.5210, 114.1190], [22.5280, 114.1135]]],
+        "stations": [
+            {"zh": "羅湖南站（東鐵綫研究）", "en": "Lo Wu South (Under Study)", "lat": 22.5210, "lng": 114.1190},
+        ],
+        "url": "https://www.nm.gov.hk/tc/transport-infrastructure",
+    })
+
     # =========================================================================
-    # CATEGORY 3: road_construction — 興建中道路 (8 items)
+    # CATEGORY 3: road_construction — 興建中道路 (12 items)
     # =========================================================================
     items.append({
         "id": "rdc-shatin-t4",
@@ -1012,8 +1157,126 @@ def build_items():
         "url": "https://www.tung-chung.hk/",
     })
 
+    items.append({
+        "id": "rdc-yuen-long-hwy-widen",
+        "category": "road_construction",
+        "zh": "元朗公路（藍地至唐人新村段）擴闊工程",
+        "en": "Widening of Yuen Long Highway (Lam Tei – Tong Yan San Tsuen)",
+        "aliases": ["元朗公路擴闊", "藍地至唐人新村"],
+        "subTypeZh": "興建中公路擴闊",
+        "subTypeEn": "Highway Widening Under Construction",
+        "lengthKm": 3.0,
+        "costB": None,
+        "startYear": "2026年6月",
+        "targetYear": "2031",
+        "agencyZh": "路政署",
+        "agencyEn": "HyD",
+        "descZh": "合約 HY/2025/13 已於2026年6月29日動工，全長約3.0公里，把元朗公路介乎藍地至唐人新村交匯處擴闊為雙程四線行車道，預計2031年啟用。",
+        "descEn": "Contract HY/2025/13 commenced 29 Jun 2026: 3.0 km widening of Yuen Long Highway from dual 3-lane to dual 4-lane between Lam Tei and Tong Yan San Tsuen (target 2031).",
+        "corridors": [
+            osrm_road_snap([
+                [22.4215, 113.9875],
+                [22.4310, 113.9985],
+                [22.4388, 114.0120],
+            ]),
+        ],
+        "stations": [],
+        "url": "https://www.hyd.gov.hk/tc/our_projects/road_projects/6888th/index.html",
+    })
+
+    items.append({
+        "id": "rdc-ktn-fln-roads",
+        "category": "road_construction",
+        "zh": "古洞北及粉嶺北新發展區主幹道路網",
+        "en": "Kwu Tung North & Fanling North NDA Primary Roads",
+        "aliases": ["古洞北道路", "粉嶺北道路", "古洞北主幹路"],
+        "subTypeZh": "興建中新發展區幹道",
+        "subTypeEn": "NDA Primary Road Network",
+        "lengthKm": 6.5,
+        "costB": None,
+        "startYear": "2021",
+        "targetYear": "2027–2031分期",
+        "agencyZh": "土木工程拓展署",
+        "agencyEn": "CEDD",
+        "descZh": "古洞北及粉嶺北新發展區第一及餘下階段主要地區幹道（D1/D2/L1路），貫穿古洞站周邊及粉嶺北新市鎮並接駁粉嶺繞道與粉嶺公路。",
+        "descEn": "Primary district distributor road network (Roads D1/D2/L1) under construction across Kwu Tung North and Fanling North NDAs connecting to Fanling Bypass & Fanling Highway.",
+        "corridors": [
+            catmull_rom([
+                [22.5025, 114.0955],
+                [22.5088, 114.1045],
+                [22.5135, 114.1135],
+            ], 5),
+            catmull_rom([
+                [22.5045, 114.1365],
+                [22.5095, 114.1425],
+                [22.5128, 114.1485],
+            ], 5),
+        ],
+        "stations": [],
+        "url": "https://www.cedd.gov.hk/tc/our-projects/major-projects/index.html",
+    })
+
+    items.append({
+        "id": "rdc-hsk-yls-roads",
+        "category": "road_construction",
+        "zh": "洪水橋／厦村及元朗南新發展區主要道路網",
+        "en": "Hung Shui Kiu / Ha Tsuen & Yuen Long South NDA Roads",
+        "aliases": ["洪水橋道路", "元朗南道路", "洪水橋D1D2路"],
+        "subTypeZh": "興建中新發展區幹道",
+        "subTypeEn": "NDA Primary Road Network",
+        "lengthKm": 8.0,
+        "costB": None,
+        "startYear": "2020",
+        "targetYear": "2027–2032分期",
+        "agencyZh": "土木工程拓展署",
+        "agencyEn": "CEDD",
+        "descZh": "洪水橋／厦村（第一及二期）及元朗南新發展區核心主幹道（D1/D2/P1路及交匯處），預計配合2031–2032年全面落成並銜接元朗公路與智慧綠色集運。",
+        "descEn": "Core distributor road network (D1/D2/P1 roads & interchanges) under construction across Hung Shui Kiu/Ha Tsuen and Yuen Long South NDAs (completing 2027–2032).",
+        "corridors": [
+            catmull_rom([
+                [22.4310, 113.9860],
+                [22.4415, 113.9895],
+                [22.4510, 113.9920],
+            ], 5),
+            catmull_rom([
+                [22.4325, 114.0055],
+                [22.4265, 114.0185],
+                [22.4330, 114.0285],
+            ], 5),
+        ],
+        "stations": [],
+        "url": "https://www.cedd.gov.hk/tc/our-projects/major-projects/index.html",
+    })
+
+    items.append({
+        "id": "rdc-anderson-quarry-roads",
+        "category": "road_construction",
+        "zh": "安達臣道石礦場發展區道路改善及新連接橋",
+        "en": "Anderson Road Quarry — Road Improvements & New Bridge",
+        "aliases": ["安達臣道", "安達臣道石礦場道路"],
+        "subTypeZh": "興建中地區道路改善",
+        "subTypeEn": "District Road & Bridge Works",
+        "lengthKm": 3.0,
+        "costB": None,
+        "startYear": "2016",
+        "targetYear": "2027年中（主橋）",
+        "agencyZh": "土木工程拓展署",
+        "agencyEn": "CEDD",
+        "descZh": "安達臣道石礦場發展區對外道路改善、寶琳路／清水灣道路口擴闊及新連接行車橋，主體橋樑工程預計2027年年中具備通車條件。",
+        "descEn": "External road improvements, junction upgrades and new vehicular bridge for Anderson Road Quarry Development (main bridge structure targeted mid-2027).",
+        "corridors": [
+            catmull_rom([
+                [22.3315, 114.2310],  # Clear Water Bay Rd / On Sau Rd north
+                [22.3248, 114.2355],  # Anderson Road Quarry core
+                [22.3185, 114.2412],  # Po Lam Road junction
+            ], 5),
+        ],
+        "stations": [],
+        "url": "https://www.cedd.gov.hk/tc/our-projects/major-projects/index-id-67.html",
+    })
+
     # =========================================================================
-    # CATEGORY 4: road_planned — 規劃中道路 (15 items)
+    # CATEGORY 4: road_planned — 規劃中道路 (16 items)
     # =========================================================================
     items.append({
         "id": "rdp-nm-highway",
@@ -1254,29 +1517,57 @@ def build_items():
     })
 
     items.append({
-        "id": "rdp-yuen-long-hwy-widen",
+        "id": "rdp-hetao-east-road",
         "category": "road_planned",
-        "zh": "元朗公路（藍地至唐人新村段）擴闊工程",
-        "en": "Widening of Yuen Long Highway (Lam Tei – Tong Yan San Tsuen)",
-        "subTypeZh": "規劃中公路擴闊",
-        "subTypeEn": "Highway Widening",
-        "lengthKm": 3.0,
+        "zh": "河套區發展—東面連接道路（河套至古洞北）",
+        "en": "Lok Ma Chau Loop — Eastern Connection Road",
+        "aliases": ["河套東面連接道路", "河套道路"],
+        "subTypeZh": "規劃中創科園區幹道",
+        "subTypeEn": "Innovation Park Connection Road",
+        "lengthKm": 3.2,
         "costB": None,
-        "startYear": "規劃及設計中",
-        "targetYear": "配合十一號幹線",
-        "agencyZh": "路政署",
-        "agencyEn": "HyD",
-        "descZh": "長約3.0公里，將元朗公路介乎藍地石礦場至唐人新村交匯處一段擴闊為雙程四線行車道，以承接未來十一號幹線及屯門繞道車流。",
-        "descEn": "3.0 km widening of Yuen Long Highway from dual 3-lane to dual 4-lane between Lam Tei and Tong Yan San Tsuen Interchange.",
+        "startYear": "環評及設計中",
+        "targetYear": "配合河套二期",
+        "agencyZh": "土木工程拓展署 / 路政署",
+        "agencyEn": "CEDD / HyD",
+        "descZh": "繼西面連接道路後，興建河套香港園區第二條對外通道，由河套東端以高架橋及隧道直接駁通古洞北新發展區及北都公路。",
+        "descEn": "Second external vehicular link for Hetao HK Park (CE 35/2023(HY)), connecting the eastern end of the Loop via viaducts/tunnel to Kwu Tung North NDA & Northern Metropolis Highway.",
         "corridors": [
-            osrm_road_snap([
-                [22.4215, 113.9875],  # Lam Tei
-                [22.4310, 113.9985],  # Hung Shui Kiu
-                [22.4388, 114.0120],  # Tong Yan San Tsuen Interchange
-            ]),
+            catmull_rom([
+                [22.5198, 114.0825],  # Hetao HK Park East
+                [22.5180, 114.0935],
+                [22.5145, 114.1045],  # Kwu Tung North NDA road tie-in
+            ], 5),
         ],
         "stations": [],
-        "url": "https://www.hyd.gov.hk/tc/our_projects/road_projects/projects_under_planning.html",
+        "url": "https://www.nm.gov.hk/tc/transport-infrastructure",
+    })
+
+    items.append({
+        "id": "rdp-tko-137-road",
+        "category": "road_planned",
+        "zh": "將軍澳第137區及第132區對外連接道路",
+        "en": "TKO Area 137 & 132 External Road Link (Wan Po Rd Ext)",
+        "aliases": ["將軍澳137區道路", "環保大道延長段"],
+        "subTypeZh": "規劃中新發展區幹道",
+        "subTypeEn": "NDA External Road Link",
+        "lengthKm": 3.5,
+        "costB": None,
+        "startYear": "2026撥款及詳細設計",
+        "targetYear": "配合137區入伙",
+        "agencyZh": "土木工程拓展署",
+        "agencyEn": "CEDD",
+        "descZh": "配合將軍澳第137區約5萬伙住宅及第132區設施發展，擴建環保大道並興建對外連接路銜接將軍澳跨灣連接路及未來將軍澳—油塘隧道。",
+        "descEn": "External trunk road network & Wan Po Road extension serving Tseung Kwan O Area 137 & 132, connecting to Cross Bay Link and future TKO–Yau Tong Tunnel.",
+        "corridors": [
+            catmull_rom([
+                [22.2950, 114.2705],  # Wan Po Rd / LOHAS Park
+                [22.2815, 114.2720],  # TKO Industrial Estate
+                [22.2665, 114.2755],  # TKO Area 137
+            ], 5),
+        ],
+        "stations": [],
+        "url": "https://www.cedd.gov.hk/tc/our-projects/major-projects/index-id-35.html",
     })
 
     items.append({

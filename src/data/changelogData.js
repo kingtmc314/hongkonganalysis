@@ -1,11 +1,26 @@
-export const APP_VERSION = 'v5.3.0';
+export const APP_VERSION = 'v5.3.1';
 export const APP_RELEASE_DATE = '2026-12-13';
 
 export const CHANGELOG_RELEASES = [
   {
-    version: 'v5.3.0',
+    version: 'v5.3.1',
     date: '2026-12-13',
     latest: true,
+    titleZh: '補齊全港 54 項規劃及興建中鐵路與道路＋支援「線／綫」別名搜尋',
+    titleEn: 'Complete 54-Project Planned & U/C Rail & Road Network + Alias Search',
+    highlightsZh: '全面補齊 10 項 2026 年最新立法會及政府基建項目（總數由 44 項增至 54 項）：新增興建中的「香港站掉車隧道延展段」「機場航天走廊一期」「古洞北／粉嶺北、洪水橋／元朗南新發展區主幹道」「安達臣道石礦場道路及新橋」，並把 2026 年 6 月已動工的「元朗公路（藍地至唐人新村段）擴闊」升級歸入興建中道路；另新增規劃中的「港深西部鐵路南延段（空鐵聯運）」「航天走廊二期（延至東涌）」「東鐵綫羅湖南站」「河套東面連接道路」及「將軍澳第 137／132 區對外道路」。同時支援「線／綫」互通及別名搜尋（例如搜尋「屯門南線」即可定位「屯門南延綫」）。',
+    highlightsEn: 'Expands the 4-category light grey dashed future infrastructure map from 44 to 54 official projects as of Dec 2026 (adds HK Station Overrun Tunnel, Airportcity Link Ph1 & Ph2, HSWRL Southern Extension to HKIA, Lo Wu South Station, NDA primary roads, Anderson Road Quarry bridge, Hetao Eastern Connection Road & TKO Area 137 external road; upgrades Yuen Long Highway widening to Under Construction after its Jun 2026 start) and adds 綫/線 alias search matching.',
+    items: [
+      { type: 'feat', zh: '興建中鐵路擴至 8 項：含屯門南延綫（第16區・屯門南）、香港站掉車隧道延展段、機場「航天走廊」自動駕駛系統一期等。', en: 'Railways U/C expanded to 8 projects (incl. Tuen Mun South Ext, HK Station Overrun Tunnel, Airportcity Link Ph1).' },
+      { type: 'feat', zh: '規劃中鐵路及集運擴至 18 項：新增 2026《運輸策略藍圖》港深西部鐵路南延段（洪水橋至機場空鐵聯運）、航天走廊二期（至東涌）及東鐵綫羅湖南站。', en: 'Planned Railways & SGMTS expanded to 18 (adds HSWRL Southern Ext to HKIA, Airportcity Link Ph2 to Tung Chung & Lo Wu South Station).' },
+      { type: 'feat', zh: '興建中道路 12 項 / 規劃中道路 16 項：將 2026 年 6 月動工的元朗公路（藍地至唐人新村）擴闊升級為興建中，並補齊北都各新發展區、安達臣道、河套東面及將軍澳 137 區連接道路。', en: 'Roads U/C (12) & Planned Roads (16): upgrades Yuen Long Hwy widening to U/C and adds NDA, Anderson Rd, Hetao East & TKO Area 137 links.' },
+      { type: 'improve', zh: '側欄搜尋自動互通「線／綫」與常用簡稱（輸入「屯門南線」「北環線」「航天走廊」等即時命中）。', en: 'Sidebar search normalizes 綫/線 variants and matches common project aliases.' },
+    ],
+  },
+  {
+    version: 'v5.3.0',
+    date: '2026-12-13',
+    latest: false,
     titleZh: '新增全港「規劃及興建中鐵路與道路」4 大分類圖層（44 項・淺灰色虛線）',
     titleEn: 'New 4-Category Planned & Under-Construction Railways & Roads Layers (44 Projects · Light Grey Dashed Lines)',
     highlightsZh: '根據運輸署《交通運輸年報 2026》、運輸及物流局（2026年11月）、路政署及土木工程拓展署最新資料，全面收錄全港 44 項未通車鐵路、智慧綠色集體運輸及主要道路工程，清楚劃分為 4 個獨立可切換圖層，統一以清晰易讀的淺灰色虛線顯示於地圖：① 興建中鐵路（6 項：古洞站、東涌綫延綫、屯門南延綫、小蠔灣站、洪水橋站、北環綫主綫）；② 規劃中鐵路及集體運輸（15 項：北環綫支綫／東延綫、港深西部鐵路、中鐵綫、將軍澳綫南延綫、新界東北綫、港島西至洪水橋鐵路、白石角站、東九龍／啟德／南港島西／洪水橋／交椅洲綠色集運、尖鼻咀至白泥走廊及北港島綫）；③ 興建中道路（8 項：沙田 T4 主幹路、粉嶺公路古洞段、粉嶺繞道西段、西貢公路二期、荃青交匯處、青山灣段、福亨村路、東涌東 P1 公路）；④ 規劃中道路（15 項：北都公路、十一號幹線／青龍大橋、沙田繞道、港島西至大嶼山東北連接路、屯門繞道、P1 公路、青衣至大嶼山連接路、將軍澳—油塘隧道、元朗公路擴闊、稔灣路／深灣路、荃灣路擴闊、獅子山隧道改善、T6 橋及錦田／林錦公路）。已自動剔除 2026 年已通車的粉嶺繞道東段及中九龍繞道九龍灣段。',

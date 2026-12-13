@@ -330,12 +330,16 @@ export default function LeftControlPanel({
         road_construction: ['興建中道路', 'Road U/C'],
         road_planned: ['規劃中道路', 'Road Planned'],
       };
+      const normQ = q.replace(/綫/g, '線');
       let fCount = 0;
       for (const fi of futureInfraData.items) {
-        if (fCount >= 5) break;
+        if (fCount >= 6) break;
         const stTxt = (fi.stations || []).map((st) => `${st.zh} ${st.en}`).join(' ');
-        const hay = `${fi.zh} ${fi.en} ${fi.subTypeZh || ''} ${fi.descZh || ''} ${stTxt}`.toLowerCase();
-        if (hay.includes(q)) {
+        const aliasTxt = (fi.aliases || []).join(' ');
+        const hay = `${fi.zh} ${fi.en} ${aliasTxt} ${fi.subTypeZh || ''} ${fi.descZh || ''} ${stTxt}`
+          .toLowerCase()
+          .replace(/綫/g, '線');
+        if (hay.includes(normQ)) {
           const [tZh, tEn] = fMeta[fi.category] || ['未來基建', 'Future'];
           results.push({
             ...fi,

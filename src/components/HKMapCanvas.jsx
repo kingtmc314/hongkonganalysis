@@ -6073,10 +6073,10 @@ export default function HKMapCanvas({
               {isZh ? '未來路網 (4類)：' : 'Future Net (4):'}
             </span>
             {[
-              { key: 'rail_construction', icon: '🚇', zh: '興建中鐵路', en: 'Rail U/C', dash: '#94a3b8', cnt: futureInfraData?.counts?.rail_construction ?? 6 },
-              { key: 'rail_planned', icon: '🚈', zh: '規劃中鐵路', en: 'Rail Plan', dash: '#aeb7c4', cnt: futureInfraData?.counts?.rail_planned ?? 15 },
-              { key: 'road_construction', icon: '🚧', zh: '興建中道路', en: 'Road U/C', dash: '#9ca3af', cnt: futureInfraData?.counts?.road_construction ?? 8 },
-              { key: 'road_planned', icon: '🛣️', zh: '規劃中道路', en: 'Road Plan', dash: '#b8c0cc', cnt: futureInfraData?.counts?.road_planned ?? 15 },
+              { key: 'rail_construction', icon: '🚇', zh: '興建中鐵路', en: 'Rail U/C', dash: '#94a3b8', cnt: futureInfraData?.counts?.rail_construction ?? 8 },
+              { key: 'rail_planned', icon: '🚈', zh: '規劃中鐵路', en: 'Rail Plan', dash: '#aeb7c4', cnt: futureInfraData?.counts?.rail_planned ?? 18 },
+              { key: 'road_construction', icon: '🚧', zh: '興建中道路', en: 'Road U/C', dash: '#9ca3af', cnt: futureInfraData?.counts?.road_construction ?? 12 },
+              { key: 'road_planned', icon: '🛣️', zh: '規劃中道路', en: 'Road Plan', dash: '#b8c0cc', cnt: futureInfraData?.counts?.road_planned ?? 16 },
             ].map((c) => {
               const on = !!overlays[c.key];
               return (
