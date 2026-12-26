@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layers, LayoutGrid, Map as MapIcon, Newspaper, Search } from 'lucide-react';
 import AirportDrawer from './components/AirportDrawer';
 import AnalyticsView from './components/AnalyticsView';
@@ -12,6 +12,8 @@ import ErrorBoundary from './components/ErrorBoundary';
 import EventsDrawer from './components/EventsDrawer';
 import HKAtlasDrawer from './components/HKAtlasDrawer';
 import HKMapCanvas from './components/HKMapCanvas';
+
+const Map3DView = lazy(() => import('./components/Map3DView'));
 import InspectorDrawer from './components/InspectorDrawer';
 import JourneyPlannerDrawer from './components/JourneyPlannerDrawer';
 import LeftControlPanel from './components/LeftControlPanel';
@@ -2342,6 +2344,12 @@ export default function App() {
             setActiveView('compare');
           }}
         />
+      )}
+
+      {activeView === 'map3d' && (
+        <Suspense fallback={<main className="workspace"><p style={{ padding: 24 }}>{lang === 'zh' ? '載入 3D 地圖…' : 'Loading 3D map…'}</p></main>}>
+          <Map3DView lang={lang} />
+        </Suspense>
       )}
 
       {activeView === 'analytics' && (

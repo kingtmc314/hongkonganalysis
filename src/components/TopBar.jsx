@@ -1,4 +1,5 @@
 import {
+  Box,
   AlertTriangle,
   BarChart3,
   CloudSun,
@@ -178,6 +179,16 @@ export default function TopBar({
           >
             <MapIcon size={14} />
             <span>{isZh ? '互動地圖' : 'Map'}</span>
+          </button>
+
+          <button
+            id="tab-map3d"
+            type="button"
+            className={`nav-tab ${activeView === 'map3d' ? 'active' : ''}`}
+            onClick={() => setActiveView('map3d')}
+          >
+            <Box size={14} />
+            <span>{isZh ? '3D 地圖' : '3D Map'}</span>
           </button>
 
           <button
